@@ -161,9 +161,6 @@ Clients call `https://app.mampio.com/mcp`. Host and origin checks use `DJANGO_AL
 
 ## Local process
 
-```sh
-DJANGO_SETTINGS_MODULE=project.settings.development PYTHONPATH=src POSTGRES_HOST=localhost \
-  uv run --env-file .env python -m mampio.mcp_server
-```
+`bin/run` starts the MCP server next to the app, with the development settings and the local database, at `http://127.0.0.1:8051/mcp` (another port: `MCP_PORT=…`).
 
-Cursor can point `mcp.json` at `http://127.0.0.1:8001/mcp` or at a tunnel in front of that port. Use a token created on the same database the process is using.
+Cursor can point `mcp.json` at `http://127.0.0.1:8051/mcp` or at a tunnel in front of that port. Use a token created on the same database the process is using.

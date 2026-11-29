@@ -173,34 +173,14 @@ Recipe responses expose only `picture_url` for images: the uploaded file address
 
 ## Local development
 
-Start the local PostgreSQL service:
-
 ```sh
-cp .env.example .env
-# Set POSTGRES_PASSWORD and DJANGO_SECRET_KEY in .env.
-docker compose up -d
+bin/setup   # dependencies, .env with new secrets, local PostgreSQL (Docker), migrations; safe to run again
+bin/run     # app at http://127.0.0.1:8050/, MCP server at http://127.0.0.1:8051/mcp
+bin/test    # everything CI checks: ruff, pyright, Sphinx, JavaScript, pytest with browser tests, PostgreSQL regressions
 ```
 
-The service is available only at `localhost:5432` and stores its data in the `easykitchen_postgres` Docker volume. Check its status with:
-
-```sh
-docker compose ps
-```
-
-Then start Mampio locally:
-
-```sh
-cp .env.example .env
-# Set DJANGO_SECRET_KEY in .env.
-uv sync --all-groups
-uv run --env-file .env python src/manage.py migrate
-uv run --env-file .env python src/manage.py createsuperuser
-uv run --env-file .env python src/manage.py runserver
-```
-
-`uv` loads the local `.env`; Django does not require a dotenv library. The application is then available at `http://localhost:8000`. The development settings deliberately enable `DEBUG` so Django serves source static files directly from `src/mampio/static/`.
-
-A database backup can be imported into the running local PostgreSQL container. Run `migrate` afterwards to apply any missing migrations.
+Create a user once with `uv run --env-file .env python src/manage.py createsuperuser`. The local PostgreSQL listens
+on `127.0.0.1:5450` and keeps its data in the Docker volume `mampio_postgres`; `docker compose stop` stops it.
 
 ## Production: existing iqpp Compose stack
 
@@ -250,22 +230,15 @@ uv run --env-file .env python src/manage.py drf_create_token <email>
 Example:
 
 ```sh
-curl -H "Authorization: Bearer <token>" http://localhost:8000/api/v1/shopping-lists/
+curl -H "Authorization: Bearer <token>" http://127.0.0.1:8050/api/v1/shopping-lists/
 curl -X POST -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
   -d '{"lists":[{"title":"Pasta","date":"2026-10-30","items":[{"name":"Pasta","quantity":"500 g"}]}]}' \
-  http://localhost:8000/api/v1/shopping-lists/import_json/
+  http://127.0.0.1:8050/api/v1/shopping-lists/import_json/
 ```
 
-The API accepts and returns lists with nested items. The import document is the [JSON import](#json-import) format. Shopping-list endpoints are restricted to the authenticated user. Open `http://localhost:8000/api/v1/` in a browser for Swagger UI. The OpenAPI document is at `http://localhost:8000/api/v1/schema/`.
+The API accepts and returns lists with nested items. The import document is the [JSON import](#json-import) format. Shopping-list endpoints are restricted to the authenticated user. Open `http://127.0.0.1:8050/api/v1/` in a browser for Swagger UI. The OpenAPI document is at `http://127.0.0.1:8050/api/v1/schema/`.
 
-Run the MCP server locally with the development settings:
-
-```sh
-DJANGO_SETTINGS_MODULE=project.settings.development PYTHONPATH=src \
-  uv run --env-file .env python -m mampio.mcp_server
-```
-
-It listens on `http://127.0.0.1:8001/mcp`. Create a token with `drf_create_token` and send it as `Authorization: Bearer <token>`.
+`bin/run` starts the MCP server next to the app at `http://127.0.0.1:8051/mcp`. Create a token with `drf_create_token` and send it as `Authorization: Bearer <token>`.
 
 ## Documentation
 
