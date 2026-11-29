@@ -1,5 +1,38 @@
 {% extends "mampio/base.html" %}
 {% load i18n static %}
+{% partialdef meal_plan %}
+<section id="{{ section_id }}" class="mb-5" aria-labelledby="{{ section_id }}-title">
+  <div class="d-flex justify-content-between align-items-center gap-3 mb-3">
+    <div>
+      <h2 id="{{ section_id }}-title" class="h3 mb-1">{{ heading }}</h2>
+      <span class="text-secondary small">{{ week_start|date:"SHORT_DATE_FORMAT" }} – {{ week_end|date:"SHORT_DATE_FORMAT" }}</span>
+    </div>
+    <a class="btn btn-outline-secondary ms-auto flex-shrink-0" href="{% url 'mampio:planner' %}{% if planner_week %}?week={{ planner_week|date:'Y-m-d' }}{% endif %}" aria-label="{% translate 'View meal planner' %}">
+      <i class="bi bi-calendar-week" aria-hidden="true"></i>
+      <span class="d-none d-md-inline">{% translate "View meal planner" %}</span>
+    </a>
+  </div>
+  {% if planned_meals %}
+    <div class="row g-3">
+      {% for entry in planned_meals %}
+        <div class="col-12 col-lg-6 col-xxl-4">
+          <article class="card h-100 list-card position-relative">
+            <div class="card-body d-flex align-items-start gap-3">
+              <img class="planner-recipe-picture" src="{% if entry.recipe.picture_url %}{{ entry.recipe.picture_url }}{% else %}{% static 'mampio/recipe-placeholder.svg' %}{% endif %}" alt="" width="96" height="96">
+              <div>
+                <div class="text-secondary small mb-1">{{ entry.date|date:"l" }}, {{ entry.date|date:"SHORT_DATE_FORMAT" }}</div>
+                <h3 class="h5 mb-0"><a class="stretched-link text-decoration-none link-dark" href="{% url 'mampio:recipe-detail' entry.recipe.pk %}">{{ entry.recipe.title }}</a></h3>
+              </div>
+            </div>
+          </article>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="text-secondary mb-0">{{ empty_message }}</p>
+  {% endif %}
+</section>
+{% endpartialdef %}
 {% block content %}
 <section class="mb-5 pb-5 border-bottom border-secondary-subtle">
   <div class="d-flex justify-content-between align-items-center gap-3 mb-3">
@@ -22,16 +55,16 @@
           <article class="card h-100 list-card list-accent list-accent-{{ list.icon }} position-relative">
             <div class="card-header">
               <div class="d-flex align-items-center gap-2">
-                {% include "mampio/lists/partials/icon.html" with shopping_list=list %}
+                {% include "mampio/components/list_icon.html" with shopping_list=list %}
                 <h2 class="h5 mb-0"><a class="stretched-link text-decoration-none link-dark" href="{% url 'mampio:detail' list.pk %}">{{ list.title }}</a></h2>
               </div>
             </div>
             {% if list.items.all %}
               <div class="card-body">
-                {% include "mampio/lists/partials/preview.html" %}
+                {% include "mampio/components/list_preview.html" %}
               </div>
             {% endif %}
-            {% include "mampio/lists/partials/card_date.html" %}
+            {% include "mampio/components/list_date.html" %}
           </article>
         </div>
       {% endfor %}
@@ -63,7 +96,7 @@
             <div class="card-body">
               <h3 class="h5 mb-0"><a class="stretched-link text-decoration-none link-dark" href="{% url 'mampio:recipe-detail' recipe.pk %}">{{ recipe.title }}</a></h3>
             </div>
-            {% include "mampio/recipes/partials/card_facts.html" %}
+            {% include "mampio/components/recipe_card_facts.html" %}
           </article>
         </div>
       {% endfor %}
@@ -74,8 +107,8 @@
 </section>
 {% translate "Planned meals this week" as current_week_heading %}
 {% translate "No meals planned for this week yet." as current_week_empty %}
-{% include "mampio/partials/home_meal_plan.html" with section_id="home-meal-plan" heading=current_week_heading empty_message=current_week_empty %}
+{% with section_id="home-meal-plan" heading=current_week_heading empty_message=current_week_empty %}{% partial meal_plan %}{% endwith %}
 {% translate "Planned meals next week" as next_week_heading %}
 {% translate "No meals planned for next week yet." as next_week_empty %}
-{% include "mampio/partials/home_meal_plan.html" with section_id="home-next-week-meal-plan" heading=next_week_heading empty_message=next_week_empty week_start=next_week_start week_end=next_week_end planned_meals=next_week_planned_meals planner_week=next_week_start %}
+{% with section_id="home-next-week-meal-plan" heading=next_week_heading empty_message=next_week_empty week_start=next_week_start week_end=next_week_end planned_meals=next_week_planned_meals planner_week=next_week_start %}{% partial meal_plan %}{% endwith %}
 {% endblock %}

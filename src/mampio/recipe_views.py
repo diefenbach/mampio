@@ -14,6 +14,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.text import slugify
 from django.utils.translation import gettext as _, ngettext
@@ -243,9 +244,14 @@ class RecipeDetailView(UserRecipeMixin, View):
             self.get_queryset().prefetch_related("ingredients", "steps"), pk=pk
         )
         servings = self._chosen_servings(request, recipe)
-        return render(
-            request, "mampio/recipes/detail.html", self._context(request, recipe, servings=servings)
-        )
+        context = self._context(request, recipe, servings=servings)
+        if request.headers.get("HX-Target") == "ingredients-section":
+            # The servings control swaps only the ingredients and updates the servings sent to a list.
+            return HttpResponse(
+                render_to_string("mampio/recipes/detail.html#ingredients", context, request)
+                + render_to_string("mampio/recipes/detail.html#servings_input", context, request)
+            )
+        return render(request, "mampio/recipes/detail.html", context)
 
     @staticmethod
     def _chosen_servings(request: HttpRequest, recipe: Recipe) -> int | None:

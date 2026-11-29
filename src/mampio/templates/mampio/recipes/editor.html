@@ -1,5 +1,73 @@
 {% extends "mampio/base.html" %}
 {% load i18n static %}
+{% partialdef editor_line %}
+<div class="editor-line border rounded p-3 mb-3"{% if line.cleaned_data.DELETE %} hidden{% endif %}>
+  {% for hidden in line.hidden_fields %}{{ hidden }}{{ hidden.errors }}{% endfor %}
+  {{ line.non_field_errors }}
+  <div class="d-flex align-items-center gap-2 mb-3">
+    <span class="text-secondary" data-editor-number></span>
+    <button type="button" class="btn btn-sm btn-outline-secondary editor-drag" disabled aria-label="{% translate 'Move' %}"><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-editor-up disabled aria-label="{% translate 'Move up' %}"><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-editor-down disabled aria-label="{% translate 'Move down' %}"><i class="bi bi-arrow-down" aria-hidden="true"></i></button>
+    <button type="button" class="btn btn-sm btn-outline-danger ms-auto" data-editor-remove disabled aria-label="{% if kind == 'ingredient' %}{% translate 'Remove ingredient' %}{% else %}{% translate 'Remove step' %}{% endif %}"><i class="bi bi-trash" aria-hidden="true"></i></button>
+  </div>
+  <div class="row g-3">
+    {% for field in line.visible_fields %}
+      <div class="{% if kind == 'ingredient' and field.name == 'quantity' %}col-12 col-sm-4{% elif kind == 'ingredient' %}col-12 col-sm-8{% else %}col-12{% endif %}">
+        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}{{ field.errors }}
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endpartialdef %}
+{% partialdef editor_lines %}
+<section class="card shadow-sm mb-4" data-editor-lines="{{ formset.prefix }}">
+  <div class="card-body">
+    <h2 class="h4 mb-3">{% if kind == "ingredient" %}{% translate "Ingredients" %}{% else %}{% translate "Steps" %}{% endif %}</h2>
+    {{ formset.management_form }}
+    {{ formset.non_form_errors }}
+    <div data-editor-rows>
+      {% for line in formset %}
+        {% partial editor_line %}
+      {% endfor %}
+    </div>
+    <template data-editor-empty>
+      {% with line=formset.empty_form %}{% partial editor_line %}{% endwith %}
+    </template>
+    <button type="button" class="btn btn-outline-secondary" data-editor-add disabled>
+      <i class="bi bi-plus-lg" aria-hidden="true"></i>
+      {% if kind == "ingredient" %}{% translate "Add ingredient" %}{% else %}{% translate "Add step" %}{% endif %}
+    </button>
+  </div>
+</section>
+{% endpartialdef %}
+{% partialdef delete_modal %}
+<div class="modal fade" id="delete-recipe-modal" tabindex="-1" aria-labelledby="delete-recipe-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="delete-recipe-title">{% translate "Delete recipe?" %}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% translate 'Close' %}"></button>
+      </div>
+      <div class="modal-body">{% blocktranslate with title=recipe.title %}"{{ title }}" and its ingredients and steps will be permanently deleted.{% endblocktranslate %}</div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" aria-label="{% translate 'Cancel' %}">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+                <span class="d-none d-md-inline">{% translate "Cancel" %}</span>
+              </button>
+        <form method="post" data-editor-delete action="{% url 'mampio:recipe-delete' recipe.pk %}">
+          {% csrf_token %}
+          <button class="btn btn-danger" aria-label="{% translate 'Delete permanently' %}">
+                  <i class="bi bi-trash" aria-hidden="true"></i>
+                  <span class="d-none d-md-inline">{% translate "Delete permanently" %}</span>
+                </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endpartialdef %}
 {% block title %}{% translate "Edit recipe" %} · Mampio{% endblock %}
 {% block content %}
 <div class="row justify-content-center">
@@ -36,8 +104,8 @@
           </div>
         </div>
       </section>
-      {% include "mampio/recipes/partials/editor_lines.html" with formset=ingredient_formset kind="ingredient" %}
-      {% include "mampio/recipes/partials/editor_lines.html" with formset=step_formset kind="step" %}
+      {% with formset=ingredient_formset kind="ingredient" %}{% partial editor_lines %}{% endwith %}
+      {% with formset=step_formset kind="step" %}{% partial editor_lines %}{% endwith %}
       <div class="recipe-editor-footer d-flex justify-content-end gap-2 rounded border shadow-sm p-3">
         <a href="{{ cancel_url }}" class="btn btn-outline-secondary" data-editor-cancel hx-get="{{ cancel_url }}" hx-target="main" hx-select="main" hx-swap="outerHTML show:none focus-scroll:false" hx-push-url="true">{% translate "Cancel" %}</a>
         <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
@@ -45,7 +113,7 @@
     </form>
   </div>
 </div>
-{% include "mampio/recipes/partials/delete_modal.html" %}
+{% partial delete_modal %}
 {% endblock %}
 {% block scripts %}
 <script type="module" src="{% static 'mampio/recipe-editor.js' %}"></script>

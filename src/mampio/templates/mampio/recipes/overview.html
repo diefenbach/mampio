@@ -5,7 +5,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
   <h1 class="h2 mb-0">{% translate "Recipes" %}</h1>
   <div class="d-flex flex-wrap gap-2">
-    {% if recipes %}{% include "mampio/partials/edit_mode_button.html" %}{% endif %}
+    {% if recipes %}{% include "mampio/components/edit_mode_button.html" %}{% endif %}
     <a href="{% url 'mampio:recipe-create' %}" class="btn btn-primary" aria-label="{% translate 'New recipe' %}">
       <i class="bi bi-plus-lg" aria-hidden="true"></i>
       <span class="d-none d-md-inline">{% translate "New recipe" %}</span>
@@ -36,7 +36,7 @@
         <article class="card h-100 shadow-sm list-card position-relative">
           <img class="card-img-top recipe-card-picture" src="{% if recipe.picture_url %}{{ recipe.picture_url }}{% else %}{% static 'mampio/recipe-placeholder.svg' %}{% endif %}" alt="">
           <div class="recipe-card-actions" role="group" aria-label="{% translate 'Use recipe' %}: {{ recipe.title }}">
-            {% include "mampio/recipes/partials/favorite_button.html" with favorite_return_to="overview" %}
+            {% include "mampio/components/favorite_button.html" with favorite_return_to="overview" %}
             <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#add-to-list-modal" data-recipe-action="{% url 'mampio:recipe-add-to-list' recipe.pk %}" data-recipe-title="{{ recipe.title }}" aria-label="{% translate 'Add to a shopping list' %}" title="{% translate 'Add to a shopping list' %}">
               <i class="bi bi-cart-plus" aria-hidden="true"></i>
             </button>
@@ -47,11 +47,11 @@
           <div class="card-body">
             <h2 class="h5 mb-0"><a class="stretched-link text-decoration-none link-dark" href="{% url 'mampio:recipe-detail' recipe.pk %}">{{ recipe.title }}</a></h2>
           </div>
-          {% include "mampio/recipes/partials/card_facts.html" %}
+          {% include "mampio/components/recipe_card_facts.html" %}
           <div class="card-footer bg-white d-flex flex-nowrap align-items-center gap-2 edit-only position-relative z-2">
             {% if not filters_active %}<button class="drag-handle btn btn-sm text-secondary" type="button" aria-label="{% translate 'Move' %}">
               <i class="bi bi-grip-vertical" aria-hidden="true"></i>
-            </button>{% include "mampio/partials/card_order_buttons.html" %}{% endif %}
+            </button>{% include "mampio/components/card_order_buttons.html" %}{% endif %}
             <a href="{% url 'mampio:recipe-update' recipe.pk %}?return_to=overview" class="btn btn-outline-secondary ms-auto" aria-label="{% translate 'Edit' %}">
               <i class="bi bi-pencil" aria-hidden="true"></i>
               <span class="d-none d-md-inline">{% translate "Edit" %}</span>
@@ -65,8 +65,8 @@
       </div>
     {% endfor %}
   </div>
-  {% include 'mampio/recipes/partials/add_to_list_modal.html' with modal_action="" %}
-  {% include 'mampio/recipes/partials/add_to_planner_modal.html' with modal_action="" %}
+  {% include 'mampio/components/add_to_list_modal.html' with modal_action="" %}
+  {% include 'mampio/components/add_to_planner_modal.html' with modal_action="" %}
   {% for recipe in recipes %}
       <div class="modal fade" id="delete-recipe-modal-{{ recipe.pk }}" tabindex="-1" aria-labelledby="delete-recipe-title-{{ recipe.pk }}" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">

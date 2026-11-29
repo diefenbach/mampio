@@ -1,5 +1,34 @@
 {% extends "mampio/base.html" %}
 {% load i18n static %}
+{% partialdef read_line %}
+<div class="recipe-line card mb-2">
+  <div class="card-body py-2 px-3 d-flex align-items-start gap-2">
+    {% if kind == "step" %}<span class="step-number text-secondary"></span>{% endif %}
+    <div class="recipe-line-text flex-grow-1">
+      {% if kind == "ingredient" %}
+        <span class="item-name">{{ line.name }}</span>
+        {% if line.quantity %}<small class="item-quantity text-secondary ms-2">{{ line.quantity }}</small>{% endif %}
+      {% else %}{{ line.text|linebreaksbr }}{% endif %}
+    </div>
+  </div>
+</div>
+{% endpartialdef %}
+{% partialdef servings_control %}
+{% comment %}Change the servings shown on the recipe page. Plain links; with HTMX the view answers with the ingredients partial and servings_input.{% endcomment %}
+<div class="servings-control d-flex align-items-center gap-2" data-servings="{{ servings }}" role="group" aria-label="{% translate 'Servings' %}">
+  <span class="text-secondary">{% translate "Servings" %}</span>
+  {% with fewer=servings|add:"-1" more=servings|add:"1" %}
+  <a class="btn btn-outline-secondary btn-sm{% if servings <= 1 %} disabled{% endif %}" href="?servings={{ fewer }}"{% if servings <= 1 %} aria-disabled="true" tabindex="-1"{% endif %}
+     hx-get="?servings={{ fewer }}" hx-target="#ingredients-section" hx-swap="outerHTML" hx-push-url="true"
+     aria-label="{% translate 'Fewer servings' %}"><i class="bi bi-dash" aria-hidden="true"></i></a>
+  <strong class="servings-count" aria-live="polite">{{ servings }}</strong>
+  <a class="btn btn-outline-secondary btn-sm{% if servings >= 100 %} disabled{% endif %}" href="?servings={{ more }}"{% if servings >= 100 %} aria-disabled="true" tabindex="-1"{% endif %}
+     hx-get="?servings={{ more }}" hx-target="#ingredients-section" hx-swap="outerHTML" hx-push-url="true"
+     aria-label="{% translate 'More servings' %}"><i class="bi bi-plus" aria-hidden="true"></i></a>
+  {% endwith %}
+</div>
+{% endpartialdef %}
+{% partialdef servings_input %}<input type="hidden" name="servings" value="{{ servings }}" id="id_servings" hx-swap-oob="true">{% endpartialdef %}
 {% block title %}{{ recipe.title }} · Mampio{% endblock %}
 {% block content %}
 <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
@@ -39,28 +68,30 @@
   <div class="position-relative">
     <img class="recipe-picture" src="{% if recipe.picture_url %}{{ recipe.picture_url }}{% else %}{% static 'mampio/recipe-placeholder.svg' %}{% endif %}" alt="">
     <div class="recipe-card-actions">
-      {% include "mampio/recipes/partials/favorite_button.html" with favorite_return_to="detail" %}
+      {% include "mampio/components/favorite_button.html" with favorite_return_to="detail" %}
     </div>
   </div>
-  {% include "mampio/recipes/partials/facts.html" with facts_class="card-body pt-3" %}
+  {% include "mampio/components/recipe_facts.html" with facts_class="card-body pt-3" %}
 </header>
 
+{% partialdef ingredients inline %}
 <section id="ingredients-section" class="card shadow-sm mb-4">
   <div class="card-body">
     <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-2">
       <h2 class="h4 mb-0">{% translate "Ingredients" %}</h2>
-      {% if servings %}{% include "mampio/recipes/partials/servings_control.html" %}{% endif %}
+      {% if servings %}{% partial servings_control %}{% endif %}
     </div>
     {% if not ingredients %}
       <p id="empty-ingredients" class="text-secondary">{% translate "No ingredients yet." %}</p>
     {% endif %}
     <div id="ingredients">
       {% for line in ingredients %}
-        {% include "mampio/recipes/partials/read_line.html" with kind="ingredient" %}
+        {% with kind="ingredient" %}{% partial read_line %}{% endwith %}
       {% endfor %}
     </div>
   </div>
 </section>
+{% endpartialdef %}
 
 <section class="card shadow-sm mb-4">
   <div class="card-body">
@@ -70,7 +101,7 @@
     {% endif %}
     <div id="steps">
       {% for line in recipe.steps.all %}
-        {% include "mampio/recipes/partials/read_line.html" with kind="step" %}
+        {% with kind="step" %}{% partial read_line %}{% endwith %}
       {% endfor %}
     </div>
   </div>
@@ -79,10 +110,10 @@
 <div class="recipe-actions-spacer" aria-hidden="true"></div>
 
 {% url 'mampio:recipe-add-to-list' recipe.pk as list_modal_action %}
-{% include 'mampio/recipes/partials/add_to_list_modal.html' with modal_action=list_modal_action %}
+{% include 'mampio/components/add_to_list_modal.html' with modal_action=list_modal_action %}
 
 {% url 'mampio:recipe-add-to-planner' recipe.pk as planner_modal_action %}
-{% include 'mampio/recipes/partials/add_to_planner_modal.html' with modal_action=planner_modal_action %}
+{% include 'mampio/components/add_to_planner_modal.html' with modal_action=planner_modal_action %}
 
 {% endblock %}
 {% block scripts %}

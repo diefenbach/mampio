@@ -201,3 +201,21 @@ def test_servings_for_a_recipe_without_servings_are_refused(user):
     with pytest.raises(ToolError):
         mcp_add_recipe_to_list(ctx=ctx, recipe_id=recipe.pk, list_title="Einkauf", servings=4)
     assert not user.shopping_lists.filter(title="Einkauf").exists()
+
+
+@pytest.mark.django_db
+def test_htmx_servings_change_returns_only_the_ingredients_and_the_list_servings(client, user):
+    recipe = _curry(user)
+    client.force_login(user)
+    response = client.get(
+        reverse("mampio:recipe-detail", args=[recipe.pk]),
+        {"servings": 4},
+        HTTP_HX_REQUEST="true",
+        HTTP_HX_TARGET="ingredients-section",
+    )
+    content = response.content.decode()
+    assert response.status_code == 200
+    assert content.lstrip().startswith('<section id="ingredients-section"')
+    assert "400 g" in content
+    assert '<input type="hidden" name="servings" value="4" id="id_servings" hx-swap-oob="true">' in content
+    assert "<html" not in content and "recipe-actions" not in content
