@@ -11,8 +11,8 @@ A list has a title, a date, an icon, and ordered items. An item has a name, a qu
 - Items are grouped by department, in the order of your departments. Each department is one card with its item count; within it, open items come first and completed ones move to the end. A department whose items are all completed is marked done and disappears when completed items are hidden.
 - Hide completed items, or delete every completed item after confirmation.
 - Adding an item whose name already exists updates that row. Matching ignores case and extra spaces.
-- Quantities with the same unit are added. `1 l` plus `2 l` becomes `3 l`. A decimal comma is accepted, so `1,5 kg` plus `0,5 kg` becomes `2 kg`.
-- A different unit stays beside the others. `1 l` plus `500 ml` stays `1 l, 500 ml`.
+- Quantities with the same unit are added. `1 l` plus `2 l` becomes `3 l`, and `6` plus `2` becomes `8`. A decimal comma is accepted, so `1,5 kg` plus `0,5 kg` becomes `2 kg`.
+- A different unit stays beside the others. `1 l` plus `500 ml` stays `1 l, 500 ml`, and `2 packs` plus `2` stays `2 packs, 2`.
 - Adding the item again clears its completed state, so it returns to the open list.
 
 ## Articles
