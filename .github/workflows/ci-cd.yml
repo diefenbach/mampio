@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
         with:
-          python-version: "3.13"
+          python-version: "3.15"
           enable-cache: true
       - run: uv sync --frozen --all-groups
       - run: uv run ruff check src e2e
@@ -99,7 +99,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
         with:
-          python-version: '3.13'
+          python-version: '3.15'
           enable-cache: true
       - run: uv sync --frozen --all-groups
       - run: >-
