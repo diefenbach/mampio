@@ -30,7 +30,7 @@ The normal suite uses SQLite. To verify row locking, concurrent article creation
 and merged quantity limits, run against a dedicated local PostgreSQL instance:
 
 ```sh
-POSTGRES_DB=easykitchen_test POSTGRES_USER=easykitchen_test \
+POSTGRES_DB=mampio_test POSTGRES_USER=mampio_test \
 POSTGRES_PASSWORD=test-only-password POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=5432 \
 uv run python -m pytest --ds=project.settings.postgresql_test -n 0 \
   src/mampio/tests/test_postgresql_writes.py \
@@ -130,10 +130,10 @@ Open `docs/_build/html/index.html`. Read the Docs reads `.readthedocs.yaml` and 
 
 - **javascript** — ESLint, Prettier, vendor build tests, and vendor consistency checks using locked npm dependencies.
 - **test** — Ruff (including docstrings, `ruff check src e2e`), pyright (`uv run pyright`, must report no errors), pytest, and the browser suite (every pull request and every push to `main`).
-- **build** — on every pull request and push. Builds the image, then probes it under the production settings against an empty Postgres service: `check`, `migrate`, `import project.wsgi`, and `collectstatic`. Only a push to `main` with runtime changes (`src/`, `Dockerfile`, lockfiles) pushes `ghcr.io/diefenbach/easy-kitchen:<tag>`, where `<tag>` is the commit date and short SHA, for example `20261125-02f9793`. The last 10 versions stay on ghcr.io.
-- **deploy** — same gate as the push. Calls `.github/workflows/deploy.yml`, which runs `deploy kitchen <tag>` over SSH. The secrets live in the GitHub environment `production`, which accepts only runs from `main`. The server key may only start `iqpp_prod/scripts/deploy.sh --only kitchen`. That script backs up the database, migrates, collects static files, restarts `kitchen` and `kitchen-mcp`, checks the site, and starts the previous image again if anything fails.
+- **build** — on every pull request and push. Builds the image, then probes it under the production settings against an empty Postgres service: `check`, `migrate`, `import project.wsgi`, and `collectstatic`. Only a push to `main` with runtime changes (`src/`, `Dockerfile`, lockfiles) pushes `ghcr.io/diefenbach/mampio:<tag>`, where `<tag>` is the commit date and short SHA, for example `20261125-02f9793`. The last 10 versions stay on ghcr.io.
+- **deploy** — same gate as the push. Calls `.github/workflows/deploy.yml`, which runs `deploy mampio <tag>` over SSH. The secrets live in the GitHub environment `production`, which accepts only runs from `main`. The server key may only start `iqpp_prod/scripts/deploy.sh --only mampio`. That script backs up the database, migrates, collects static files, restarts `mampio` and `mampio-mcp`, checks the site, and starts the previous image again if anything fails.
 
-Roll back to an older image with `gh workflow run deploy.yml -R diefenbach/easy-kitchen -f tag=<tag>`. The full description lives in `iqpp_prod/docs/deploy.md`.
+Roll back to an older image with `gh workflow run deploy.yml -R diefenbach/mampio -f tag=<tag>`. The full description lives in `iqpp_prod/docs/deploy.md`.
 
 Documentation-only changes (for example `docs/`, `AGENTS.md`, or `README.md`) still run **test** and the **build** probe, but push no image and skip **deploy**. Read the Docs publishes the docs tree separately.
 

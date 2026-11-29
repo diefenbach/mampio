@@ -51,7 +51,7 @@ EMAIL_USE_SSL = os.environ.get("EMAIL_USE_SSL", "false").lower() == "true"
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
 ACCOUNT_DEFAULT_HTTP_PROTOCOL = "https"
 # Without this, Django sends errors only by mail to ADMINS (empty) and shows nothing: log warnings and errors,
-# with traceback, to stderr, where `docker logs kitchen` shows them next to gunicorn's output.
+# with traceback, to stderr, where `docker logs mampio` shows them next to gunicorn's output.
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,

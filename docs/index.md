@@ -26,4 +26,4 @@ development
 
 ## Source
 
-The code lives at [github.com/diefenbach/easy-kitchen](https://github.com/diefenbach/easy-kitchen). English is the source language. German is the default interface language.
+The code lives at [github.com/diefenbach/mampio](https://github.com/diefenbach/mampio). English is the source language. German is the default interface language.

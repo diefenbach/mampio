@@ -1,16 +1,16 @@
 name: Deploy
 
 # Deploys an image that is already on ghcr.io: iqpp_prod/scripts/deploy.sh on the server backs up the database,
-# pulls the image, migrates, collects static files, starts kitchen and kitchen-mcp and checks the site; on failure
+# pulls the image, migrates, collects static files, starts mampio and mampio-mcp and checks the site; on failure
 # the previous image runs again. See iqpp_prod/docs/deploy.md.
 #
 # Started by "CI/CD" after a push to main with runtime changes, or by hand with an older tag to roll back:
-#   gh workflow run deploy.yml -R diefenbach/easy-kitchen -f tag=20261124-7929fde
+#   gh workflow run deploy.yml -R diefenbach/mampio -f tag=20261124-7929fde
 # Every run shows up under the environment "production" (repository → Deployments) with its tag.
 #
 # Secrets of the environment "production":
 #   DEPLOY_SSH_KEY     private key; its public key is in the server's ~/.ssh/authorized_keys, restricted with
-#                      command="/home/iqpp/iqpp_prod/scripts/deploy.sh --only kitchen" (it can deploy only kitchen)
+#                      command="/home/iqpp/iqpp_prod/scripts/deploy.sh --only mampio" (it can deploy only mampio)
 #   DEPLOY_KNOWN_HOSTS the server's host key line (ssh-keyscan -p 22 46.101.162.117)
 
 on:
@@ -30,7 +30,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: kitchen-production
+  group: mampio-production
   cancel-in-progress: false
 
 jobs:
@@ -39,7 +39,7 @@ jobs:
     timeout-minutes: 20
     environment:
       name: production
-      url: https://kitchen.iqpp.de/
+      url: https://app.mampio.com/
     steps:
       - name: Run deploy script on the server
         env:
@@ -47,9 +47,9 @@ jobs:
           KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
           TAG: ${{ inputs.tag }}
         run: |
-          echo "Image: \`ghcr.io/diefenbach/easy-kitchen:$TAG\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Image: \`ghcr.io/diefenbach/mampio:$TAG\`" >> "$GITHUB_STEP_SUMMARY"
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           ssh -i ~/.ssh/deploy -p 22 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes \
-            iqpp@46.101.162.117 deploy kitchen "$TAG"
+            iqpp@46.101.162.117 deploy mampio "$TAG"

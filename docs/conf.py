@@ -40,7 +40,7 @@ html_title = "Mampio"
 html_context = {
     "display_github": True,
     "github_user": "diefenbach",
-    "github_repo": "easy-kitchen",
+    "github_repo": "mampio",
     "github_version": "main",
     "conf_py_path": "/docs/",
 }

@@ -7,7 +7,7 @@ info:
     read lists and create a new list with its items. Never expose the API token
     in responses.
 servers:
-  - url: https://kitchen.iqpp.de/api/v1
+  - url: https://app.mampio.com/api/v1
     description: Production
 security:
   - MampioToken: []

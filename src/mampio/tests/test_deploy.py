@@ -32,7 +32,7 @@ def test_images_are_tagged_with_commit_date_and_short_sha():
 
     assert "--date=format-local:%Y%m%d" in workflow
     assert "git rev-parse --short=7 HEAD" in workflow
-    assert "ghcr.io/diefenbach/easy-kitchen" in workflow
+    assert "ghcr.io/diefenbach/mampio" in workflow
 
 
 def test_every_build_is_probed_under_production_settings():
@@ -76,7 +76,7 @@ def test_deploy_runs_the_restricted_server_script_with_a_tag():
     assert "workflow_dispatch:" in workflow
     assert "StrictHostKeyChecking=yes" in workflow
     assert "BatchMode=yes" in workflow
-    assert 'iqpp@46.101.162.117 deploy kitchen "$TAG"' in workflow
+    assert 'iqpp@46.101.162.117 deploy mampio "$TAG"' in workflow
     assert "scp " not in workflow
 
 

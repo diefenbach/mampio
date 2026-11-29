@@ -204,22 +204,22 @@ A database backup can be imported into the running local PostgreSQL container. R
 
 ## Production: existing iqpp Compose stack
 
-The image is built as `registry.iqpp.de/iqpp/easykitchen:latest` and listens internally on port `8000`. It is added to the existing `iqpp_prod` Compose stack. Compose loads `./kitchen/.env` through `env_file`; Django reads only standard environment variables.
+The image is built as `registry.iqpp.de/iqpp/mampio:latest` and listens internally on port `8000`. It is added to the existing `iqpp_prod` Compose stack. Compose loads `./mampio/.env` through `env_file`; Django reads only standard environment variables.
 
 The production environment file requires at least:
 
 ```dotenv
 DJANGO_SECRET_KEY=<long-random-value>
-DJANGO_ALLOWED_HOSTS=kitchen.iqpp.de
-DJANGO_CSRF_TRUSTED_ORIGINS=https://kitchen.iqpp.de
-POSTGRES_DB=easykitchen
+DJANGO_ALLOWED_HOSTS=app.mampio.com
+DJANGO_CSRF_TRUSTED_ORIGINS=https://app.mampio.com
+POSTGRES_DB=mampio
 POSTGRES_USER=<user>
 POSTGRES_PASSWORD=<password>
 POSTGRES_HOST=postgres
 POSTGRES_PORT=5432
 ```
 
-The container runs migrations and `collectstatic` when it starts. The output is placed in a shared `easykitchen_static` volume that Nginx serves at `/static/`. Uploaded recipe pictures are stored in `easykitchen_media` and served at `/media/`. Do not commit `src/staticfiles/` or `src/media/`.
+The container runs migrations and `collectstatic` when it starts. The output is placed in a shared `mampio_static` volume that Nginx serves at `/static/`. Uploaded recipe pictures are stored in `mampio_media` and served at `/media/`. Do not commit `src/staticfiles/` or `src/media/`.
 
 The MCP server is a second process from the same image. It listens on port `8001` at `/mcp` and creates lists for whichever user owns the DRF token on that request. Publish it only through Nginx, on the internal Docker network:
 
@@ -229,7 +229,7 @@ command: ["python", "-m", "mampio.mcp_server"]
 
 ```nginx
 location /mcp {
-    proxy_pass http://kitchen-mcp:8001;
+    proxy_pass http://mampio-mcp:8001;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header Authorization $http_authorization;
@@ -237,7 +237,7 @@ location /mcp {
 }
 ```
 
-Clients call `https://kitchen.iqpp.de/mcp` with `Authorization: Bearer <token>`. There is no user argument. `DJANGO_ALLOWED_HOSTS` is accepted as the MCP host allowlist. Override it with `MCP_ALLOWED_HOSTS` when the proxy host differs.
+Clients call `https://app.mampio.com/mcp` with `Authorization: Bearer <token>`. There is no user argument. `DJANGO_ALLOWED_HOSTS` is accepted as the MCP host allowlist. Override it with `MCP_ALLOWED_HOSTS` when the proxy host differs.
 
 ## API
 
