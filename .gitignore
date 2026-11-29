@@ -5,6 +5,7 @@ __pycache__/
 .pytest_cache/
 docs/_build/
 .coverage
+coverage.json
 htmlcov/
 staticfiles/
 media/

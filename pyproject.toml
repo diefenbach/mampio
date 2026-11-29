@@ -22,6 +22,7 @@ dev = [
   "djangorestframework-stubs>=3.16,<4",
   "pyright>=1.1.414,<1.2",
   "pytest>=8.3,<10",
+  "pytest-cov>=7,<8",
   "pytest-django>=4.9,<5",
   "pytest-playwright>=0.7,<1",
   "pytest-xdist>=3.6,<4",
@@ -42,6 +43,11 @@ addopts = ["-n", "auto"]
 markers = [
   "e2e: browser-based end-to-end tests",
 ]
+
+[tool.coverage.run]
+# Application code only, as for pyright; CI publishes the total as the README badge.
+source = ["src/mampio", "src/project", "src/accounts"]
+omit = ["*/tests/*", "*/migrations/*"]
 
 [tool.ruff]
 line-length = 100
