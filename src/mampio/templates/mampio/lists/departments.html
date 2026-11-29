@@ -1,5 +1,22 @@
 {% extends "mampio/base.html" %}
 {% load i18n static %}
+{% partialdef editor_department %}
+<div class="editor-line border rounded p-3 mb-3"{% if line.cleaned_data.DELETE %} hidden{% endif %}>
+  {% for hidden in line.hidden_fields %}{{ hidden }}{{ hidden.errors }}{% endfor %}
+  {{ line.non_field_errors }}
+  <div class="row g-3 align-items-end">
+    {% for field in line.visible_fields %}
+      <div class="col-12 col-sm">
+        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}{{ field.errors }}
+      </div>
+    {% endfor %}
+    <div class="col-12 col-sm-auto">
+      <button type="button" class="btn btn-outline-danger" data-editor-remove disabled aria-label="{% translate 'Remove department' %}"><i class="bi bi-trash" aria-hidden="true"></i></button>
+    </div>
+  </div>
+</div>
+{% endpartialdef %}
 {% block title %}{% translate "Departments" %} · Mampio{% endblock %}
 {% block content %}
 <div class="row justify-content-center">
@@ -26,9 +43,9 @@
         <div class="card-body">
           {{ department_formset.management_form }}{{ department_formset.non_form_errors }}
           <div data-editor-rows>
-            {% for line in department_formset %}{% include "mampio/lists/partials/editor_department.html" %}{% endfor %}
+            {% for line in department_formset %}{% partial editor_department %}{% endfor %}
           </div>
-          <template data-editor-empty>{% include "mampio/lists/partials/editor_department.html" with line=department_formset.empty_form %}</template>
+          <template data-editor-empty>{% with line=department_formset.empty_form %}{% partial editor_department %}{% endwith %}</template>
           <button type="button" class="btn btn-outline-secondary" data-editor-add disabled><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Add department" %}</button>
         </div>
       </section>

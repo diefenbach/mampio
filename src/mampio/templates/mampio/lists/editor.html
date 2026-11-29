@@ -1,5 +1,53 @@
 {% extends "mampio/base.html" %}
 {% load i18n static %}
+{% partialdef editor_item %}
+<div class="editor-line border rounded p-3 mb-3"{% if line.cleaned_data.DELETE %} hidden{% endif %}>
+  {% for hidden in line.hidden_fields %}{{ hidden }}{{ hidden.errors }}{% endfor %}
+  {{ line.non_field_errors }}
+  <div class="d-flex align-items-center gap-2 mb-3">
+    <span class="text-secondary" data-editor-number></span>
+    <button type="button" class="btn btn-sm btn-outline-secondary editor-drag" disabled aria-label="{% translate 'Move' %}"><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-editor-up disabled aria-label="{% translate 'Move up' %}"><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-editor-down disabled aria-label="{% translate 'Move down' %}"><i class="bi bi-arrow-down" aria-hidden="true"></i></button>
+    <button type="button" class="btn btn-sm btn-outline-danger ms-auto" data-editor-remove disabled aria-label="{% translate 'Remove item' %}"><i class="bi bi-trash" aria-hidden="true"></i></button>
+  </div>
+  <div class="row g-3">
+    {% for field in line.visible_fields %}
+      {% if field.name == "checked" %}
+        <div class="col-12"><div class="form-check">{{ field }}<label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field.errors }}</div></div>
+      {% else %}
+        <div class="{% if field.name == 'quantity' %}col-12 col-sm-4{% else %}col-12 col-sm-8{% endif %}"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>
+      {% endif %}
+    {% endfor %}
+  </div>
+</div>
+{% endpartialdef %}
+{% partialdef delete_modal %}
+<div class="modal fade" id="delete-list-modal" tabindex="-1" aria-labelledby="delete-list-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="delete-list-title">{% translate "Delete list?" %}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% translate 'Close' %}"></button>
+      </div>
+      <div class="modal-body">{% blocktranslate with title=object.title %}"{{ title }}" and all items will be permanently deleted.{% endblocktranslate %}</div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" aria-label="{% translate 'Cancel' %}">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+                <span class="d-none d-md-inline">{% translate "Cancel" %}</span>
+              </button>
+        <form method="post" data-editor-delete action="{% url 'mampio:delete' object.pk %}">
+          {% csrf_token %}
+          <button class="btn btn-danger" aria-label="{% translate 'Delete permanently' %}">
+                  <i class="bi bi-trash" aria-hidden="true"></i>
+                  <span class="d-none d-md-inline">{% translate "Delete permanently" %}</span>
+                </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endpartialdef %}
 {% block title %}{% translate "Edit list" %} · Mampio{% endblock %}
 {% block content %}
 <div class="row justify-content-center">
@@ -12,7 +60,7 @@
         <button type="submit" form="list-editor-form" class="btn btn-primary">{% translate "Save" %}</button>
       </div>
     </div>
-    {% include "mampio/lists/partials/article_options.html" %}
+    {% include "mampio/components/article_options.html" %}
     <form id="list-editor-form" method="post" action="{{ request.get_full_path }}" hx-post="{{ request.get_full_path }}" hx-target="main" hx-select="main" hx-swap="outerHTML show:none focus-scroll:false" hx-push-url="false" hx-sync="this:drop" hx-history="false" data-bound="{{ form.is_bound|yesno:'true,false' }}" data-discard-message="{% translate 'Discard your unsaved shopping list changes?' %}">
       {% csrf_token %}
       {% if form.errors or item_formset.errors or item_formset.non_form_errors %}
@@ -22,7 +70,7 @@
         <div class="card-body">
           <h2 class="h4 mb-3">{% translate "List details" %}</h2>
           {{ form.non_field_errors }}
-          {% include "mampio/lists/partials/form_fields.html" %}
+          {% include "mampio/components/list_form_fields.html" %}
         </div>
       </section>
       <section class="card shadow-sm mb-4" data-editor-lines="items">
@@ -30,9 +78,9 @@
           <h2 class="h4 mb-3">{% translate "Items" %}</h2>
           {{ item_formset.management_form }}{{ item_formset.non_form_errors }}
           <div data-editor-rows>
-            {% for line in item_formset %}{% include "mampio/lists/partials/editor_item.html" %}{% endfor %}
+            {% for line in item_formset %}{% partial editor_item %}{% endfor %}
           </div>
-          <template data-editor-empty>{% include "mampio/lists/partials/editor_item.html" with line=item_formset.empty_form %}</template>
+          <template data-editor-empty>{% with line=item_formset.empty_form %}{% partial editor_item %}{% endwith %}</template>
           <button type="button" class="btn btn-outline-secondary" data-editor-add disabled><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Add item" %}</button>
         </div>
       </section>
@@ -43,6 +91,6 @@
     </form>
   </div>
 </div>
-{% include "mampio/lists/partials/delete_modal.html" %}
+{% partial delete_modal %}
 {% endblock %}
 {% block scripts %}<script type="module" src="{% static 'mampio/list-editor.js' %}"></script>{% endblock %}

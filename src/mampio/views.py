@@ -351,12 +351,12 @@ class ItemCreateView(LoginRequiredMixin, View):
             else:
                 if request.headers.get("HX-Request"):
                     response = render(
-                        request, "mampio/lists/partials/grouped_items.html",
+                        request, "mampio/lists/detail.html#items",
                         {"shopping_list": shopping_list},
                     )
                     response["HX-Reswap"] = "innerHTML"
                     response.content += render_to_string(
-                        "mampio/lists/partials/item_form.html",
+                        "mampio/lists/detail.html#item_form",
                         {
                             "form": ShoppingItemForm(user=request.user), "shopping_list": shopping_list,
                             "articles": request.user.articles.select_related("department"), "oob": True,
@@ -368,7 +368,7 @@ class ItemCreateView(LoginRequiredMixin, View):
         if request.headers.get("HX-Request"):
             response = render(
                 request,
-                "mampio/lists/partials/item_form.html",
+                "mampio/lists/detail.html#item_form",
                 {
                     "form": form,
                     "shopping_list": shopping_list,
@@ -402,7 +402,7 @@ class ItemToggleView(LoginRequiredMixin, View):
         if request.headers.get("HX-Request"):
             return render(
                 request,
-                "mampio/lists/partials/grouped_items.html",
+                "mampio/lists/detail.html#items",
                 {"shopping_list": item.shopping_list},
             )
         return redirect("mampio:detail", pk=list_pk)

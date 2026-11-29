@@ -1,5 +1,67 @@
 {% extends "mampio/base.html" %}
-{% load i18n static %}
+{% load departments i18n static %}
+{% partialdef item %}
+<div class="shopping-item{% if item.checked %} checked{% endif %}" data-item-id="{{ item.id }}">
+  <div class="shopping-item-body py-1 px-3 d-flex align-items-center gap-2">
+    <button class="btn btn-sm p-0 border-0 bg-transparent" hx-post="{% url 'mampio:item-toggle' shopping_list.pk item.pk %}" hx-target="#items" hx-swap="innerHTML" aria-label="{% translate 'Toggle completed' %}">
+      <span class="checkmark">{% if item.checked %}☑{% else %}☐{% endif %}</span>
+    </button>
+    <button type="button" class="item-title-toggle flex-grow-1" hx-post="{% url 'mampio:item-toggle' shopping_list.pk item.pk %}" hx-target="#items" hx-swap="innerHTML">
+      <span class="item-name">{{ item.name }}</span>
+      {% if item.quantity %}<small class="item-quantity text-secondary ms-2">{{ item.quantity }}</small>{% endif %}
+    </button>
+  </div>
+</div>
+{% endpartialdef %}
+{% partialdef items %}
+{% department_groups shopping_list as groups %}
+{% for group in groups %}
+  <section class="department-group{% if group.done %} is-done{% endif %}" data-department="{{ group.value }}" aria-labelledby="department-{{ group.value|default:'none' }}">
+    <h2 class="department-heading" id="department-{{ group.value|default:'none' }}">
+      <span class="department-label">{{ group.label }}</span>
+      <span class="department-count" aria-label="{% blocktranslate count count=group.count %}{{ count }} item{% plural %}{{ count }} items{% endblocktranslate %}">{{ group.count }}</span>
+      {% if group.done %}<span class="department-done"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "done" %}</span>{% endif %}
+    </h2>
+    <div class="department-items">
+      {% for item in group.items %}{% partial item %}{% endfor %}
+    </div>
+  </section>
+{% empty %}
+  <p id="empty-message" class="text-center text-secondary py-4 mb-0">{% translate "No items yet." %}</p>
+{% endfor %}
+{% endpartialdef %}
+{% partialdef item_form %}
+{% if oob %}<div id="item-form" hx-swap-oob="innerHTML">{% endif %}
+<form hx-post="{% url 'mampio:item-create' shopping_list.pk %}" hx-target="#items" hx-swap="innerHTML" hx-sync="this:drop" class="row g-2 align-items-end">
+  {% csrf_token %}
+  {{ form.non_field_errors }}
+  <div class="col-12 col-sm">
+    <label class="form-label" for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+    <div class="article-field">
+      {{ form.name }}
+      {{ form.name.errors }}
+      <ul class="article-suggestions" role="listbox" hidden aria-label="{% translate 'Articles' %}"></ul>
+    </div>
+    {% include "mampio/components/article_options.html" with oob=False %}
+  </div>
+  <div class="col-5 col-sm-2">
+    <label class="form-label" for="{{ form.quantity.id_for_label }}">{{ form.quantity.label }}</label>
+    {{ form.quantity }}
+    {{ form.quantity.errors }}
+  </div>
+  <div class="col-7 col-sm-3">
+    <label class="form-label" for="{{ form.department.id_for_label }}">{{ form.department.label }}</label>
+    {{ form.department }}{{ form.department.errors }}
+  </div>
+  <div class="col-12 col-sm-auto">
+    <button class="btn btn-primary w-100" aria-label="{% translate 'Add' %}">
+      <i class="bi bi-plus-lg" aria-hidden="true"></i>
+      <span class="d-none d-md-inline">{% translate "Add" %}</span>
+    </button>
+  </div>
+</form>
+{% if oob %}</div>{% endif %}
+{% endpartialdef %}
 {% block title %}{{ object.title }} · Mampio{% endblock %}
 {% block content %}
 <a class="btn btn-outline-secondary btn-sm list-back-button mb-3" href="{% url 'mampio:list' %}" aria-label="{% translate 'Shopping lists' %}">
@@ -10,7 +72,7 @@
   <div class="card-body p-4 detail-header-toolbar d-flex flex-row gap-2 gap-sm-3 align-items-start justify-content-between">
     <div class="flex-grow-1 min-w-0">
       <div class="d-flex align-items-center gap-2 gap-sm-3 min-w-0">
-        {% include "mampio/lists/partials/icon.html" with shopping_list=object %}
+        {% include "mampio/components/list_icon.html" with shopping_list=object %}
         <h1 class="h2 mb-0 min-w-0">{{ object.title }}</h1>
       </div>
     </div>
@@ -21,10 +83,10 @@
       </a>
     </div>
   </div>
-  {% include "mampio/lists/partials/card_date.html" with list=object %}
+  {% include "mampio/components/list_date.html" with list=object %}
 </header>
 <section class="card shadow-sm mb-3">
-  <div class="card-body" id="item-form">{% include "mampio/lists/partials/item_form.html" %}</div>
+  <div class="card-body" id="item-form">{% partial item_form %}</div>
 </section>
 <div class="d-flex flex-wrap gap-2 mb-3">
   <button id="toggle-checked-items" type="button" class="btn btn-outline-secondary btn-sm" aria-pressed="{% if object.hide_completed_items %}true{% else %}false{% endif %}" aria-label="{% if object.hide_completed_items %}{% translate 'Show completed' %}{% else %}{% translate 'Hide completed' %}{% endif %}" data-label-hide="{% translate 'Hide completed' %}" data-label-show="{% translate 'Show completed' %}">
@@ -37,7 +99,7 @@
   </button>
 </div>
 <div id="items" class="{% if object.hide_completed_items %}hide-completed{% endif %}" data-hide-completed-url="{% url 'mampio:list-hide-completed' object.pk %}">
-  {% include "mampio/lists/partials/grouped_items.html" %}
+  {% partial items %}
 </div>
 <div class="modal fade" id="delete-completed-modal" tabindex="-1" aria-labelledby="delete-completed-title" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">

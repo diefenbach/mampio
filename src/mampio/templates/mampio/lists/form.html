@@ -7,7 +7,7 @@
     <form method="post" class="card shadow-sm">
       <div class="card-body">
         {% csrf_token %}
-        {% include "mampio/lists/partials/form_fields.html" %}
+        {% include "mampio/components/list_form_fields.html" %}
       </div>
       <div class="card-footer bg-white d-flex gap-2">
         <button class="btn btn-primary" aria-label="{% translate 'Save' %}">
