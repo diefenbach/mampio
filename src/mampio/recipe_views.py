@@ -5,7 +5,6 @@ Every view requires a login and only finds the signed-in user's recipes.
 """
 
 import json
-from typing import Literal
 from urllib.parse import urlencode
 
 from django import forms
@@ -13,7 +12,7 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
 from django.db.models import Q
-from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest, HttpResponseRedirect
+from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.text import slugify
@@ -22,19 +21,16 @@ from django.views import View
 from django.views.generic import CreateView, DeleteView
 
 from .forms import (
-    AddRecipeToListForm, AddRecipeToPlannerForm, RecipeForm, RecipeLineForm,
+    AddRecipeToListForm, AddRecipeToPlannerForm, RecipeForm,
     RecipeIngredientEditorFormSet, RecipeStepEditorFormSet,
 )
-from .models import Recipe, RecipeIngredient
+from .models import Recipe
 from .recipe_pdf import build_recipe_pdf
 from .services import (
-    _normalized_name,
     copy_recipe_to_list,
     recipe_servings,
     scaled_ingredients,
     ServiceError,
-    add_recipe_line,
-    reorder_recipe_lines,
     reorder_recipes,
     set_meal_plan_recipe,
     set_owned_recipe_favorite,
@@ -271,8 +267,6 @@ class RecipeDetailView(UserRecipeMixin, View):
                 add_to_planner_form if add_to_planner_form is not None
                 else AddRecipeToPlannerForm(auto_id="planner_%s")
             ),
-            "ingredient_form": RecipeLineForm(kind="ingredient", auto_id="ingredient_%s"),
-            "step_form": RecipeLineForm(kind="step", auto_id="step_%s"),
             "add_to_list_form": (
                 add_to_list_form if add_to_list_form is not None
                 else AddRecipeToListForm(user=request.user, initial={"servings": servings})
@@ -301,212 +295,6 @@ class RecipeAddToPlannerView(UserRecipeMixin, View):
         day = form.cleaned_data["date"]
         set_meal_plan_recipe(request.user, day, recipe)
         return redirect(f"{reverse('mampio:planner')}?week={week_start_for(day).isoformat()}")
-
-
-class RecipeLineView(LoginRequiredMixin, View):
-    """Shared access to one ingredient or step of the signed-in user's recipe."""
-
-    kind: Literal["ingredient", "step"] = "ingredient"
-    update_name = "mampio:recipe-ingredient-update"
-    delete_name = "mampio:recipe-ingredient-delete"
-
-    def recipe(self, request, recipe_pk):
-        """Return the recipe, or 404 unless it belongs to the signed-in user."""
-        return get_object_or_404(Recipe, pk=recipe_pk, user=request.user)
-
-    def line(self, request, recipe_pk, pk):
-        """Return the ingredient or step `pk` of the user's recipe and the recipe; 404 otherwise.
-        """
-        recipe = self.recipe(request, recipe_pk)
-        manager = recipe.ingredients if self.kind == "ingredient" else recipe.steps
-        return get_object_or_404(manager, pk=pk), recipe
-
-    def line_initial(self, line):
-        """Return the form's initial data for an existing line."""
-        if self.kind == "ingredient":
-            return {"name": line.name, "quantity": line.quantity}
-        return {"text": line.text}
-
-    def line_context(self, recipe, line, form=None, include_modal=True):
-        """Return the template context for one line, with its edit form."""
-        return {
-            "recipe": recipe,
-            "line": line,
-            "kind": self.kind,
-            "form": form
-            or RecipeLineForm(
-                kind=self.kind, auto_id=f"edit_{line.pk}_%s", initial=self.line_initial(line)
-            ),
-            "update_url": reverse(self.update_name, args=[recipe.pk, line.pk]),
-            "delete_url": reverse(self.delete_name, args=[recipe.pk, line.pk]),
-            "include_modal": include_modal,
-        }
-
-
-class RecipeLineCreateView(RecipeLineView):
-    """Append an ingredient or step and return the new line for HTMX."""
-
-    def post(self, request, recipe_pk):
-        """Add an ingredient or step at the end of the recipe; invalid input answers 422 (HTMX: only
-        the form is replaced).
-        """
-        recipe = self.recipe(request, recipe_pk)
-        form = RecipeLineForm(request.POST, kind=self.kind, auto_id=f"{self.kind}_%s")
-        if form.is_valid():
-            if self.kind == "ingredient":
-                line = add_recipe_line(
-                    recipe,
-                    self.kind,
-                    name=form.cleaned_data["name"],
-                    quantity=form.cleaned_data.get("quantity", ""),
-                )
-            else:
-                line = add_recipe_line(recipe, self.kind, text=form.cleaned_data["text"])
-            if request.headers.get("HX-Request"):
-                response = render(
-                    request,
-                    "mampio/recipes/partials/line.html",
-                    self.line_context(recipe, line),
-                )
-                empty_id = "empty-ingredients" if self.kind == "ingredient" else "empty-steps"
-                response.content += f'<p id="{empty_id}" hx-swap-oob="delete"></p>'.encode()
-                return response
-            return redirect("mampio:recipe-detail", pk=recipe.pk)
-        if request.headers.get("HX-Request"):
-            response = render(
-                request,
-                "mampio/recipes/partials/line_form.html",
-                {"form": form, "recipe": recipe, "kind": self.kind},
-                status=422,
-            )
-            response["HX-Retarget"] = f"#{self.kind}-form"
-            response["HX-Reswap"] = "outerHTML"
-            return response
-        return redirect("mampio:recipe-detail", pk=recipe.pk)
-
-
-class RecipeLineUpdateView(RecipeLineView):
-    """Edit one ingredient or step of a recipe."""
-
-    def get(self, request, recipe_pk, pk):
-        """Show the inline edit form for one ingredient or step."""
-        line, recipe = self.line(request, recipe_pk, pk)
-        form = RecipeLineForm(
-            kind=self.kind, auto_id=f"edit_{line.pk}_%s", initial=self.line_initial(line)
-        )
-        return render(
-            request,
-            "mampio/recipes/partials/line_edit_form.html",
-            self.line_context(recipe, line, form=form),
-        )
-
-    def post(self, request, recipe_pk, pk):
-        """Save one ingredient or step; invalid input answers 422."""
-        line, recipe = self.line(request, recipe_pk, pk)
-        form = RecipeLineForm(request.POST, kind=self.kind, auto_id=f"edit_{line.pk}_%s")
-        if form.is_valid():
-            if isinstance(line, RecipeIngredient):
-                line.name = _normalized_name(form.cleaned_data["name"])
-                line.quantity = (form.cleaned_data.get("quantity") or "").strip()
-                line.save(update_fields=["name", "quantity"])
-            else:
-                line.text = _normalized_name(form.cleaned_data["text"])
-                line.save(update_fields=["text"])
-            return render(
-                request,
-                "mampio/recipes/partials/line.html",
-                self.line_context(recipe, line, include_modal=False),
-            )
-        return render(
-            request,
-            "mampio/recipes/partials/line_edit_form.html",
-            self.line_context(recipe, line, form=form),
-            status=422,
-        )
-
-
-class RecipeLineDeleteView(RecipeLineView):
-    """Delete one ingredient or step of a recipe."""
-
-    def post(self, request, recipe_pk, pk):
-        """Delete one ingredient or step of the user's recipe."""
-        line, recipe = self.line(request, recipe_pk, pk)
-        line.delete()
-        if request.headers.get("HX-Request"):
-            return HttpResponseRedirect("")
-        return redirect("mampio:recipe-detail", pk=recipe.pk)
-
-
-class RecipeLineReorderView(LoginRequiredMixin, View):
-    """Save a new order for the ingredients or steps of one recipe."""
-
-    kind: Literal["ingredient", "step"] = "ingredient"
-
-    def post(self, request, recipe_pk):
-        """Save a new order of ingredients or steps from a JSON body `{"line_ids": [...]}`; 400 for
-        invalid input.
-        """
-        recipe = get_object_or_404(Recipe, pk=recipe_pk, user=request.user)
-        try:
-            payload = json.loads(request.body)
-            reorder_recipe_lines(recipe, self.kind, [int(value) for value in payload["line_ids"]])
-        except (ValueError, KeyError, TypeError, json.JSONDecodeError):
-            return HttpResponseBadRequest(_("Invalid order."))
-        return HttpResponseRedirect(reverse("mampio:recipe-detail", kwargs={"pk": recipe.pk}))
-
-
-class IngredientCreateView(RecipeLineCreateView):
-    """Add an ingredient to a recipe."""
-
-    kind = "ingredient"
-
-
-class IngredientUpdateView(RecipeLineUpdateView):
-    """Edit one ingredient of a recipe."""
-
-    kind = "ingredient"
-
-
-class IngredientDeleteView(RecipeLineDeleteView):
-    """Delete one ingredient of a recipe."""
-
-    kind = "ingredient"
-
-
-class IngredientReorderView(RecipeLineReorderView):
-    """Save a new order for a recipe's ingredients."""
-
-    kind = "ingredient"
-
-
-class StepCreateView(RecipeLineCreateView):
-    """Add a preparation step to a recipe."""
-
-    kind = "step"
-    update_name = "mampio:recipe-step-update"
-    delete_name = "mampio:recipe-step-delete"
-
-
-class StepUpdateView(RecipeLineUpdateView):
-    """Edit one preparation step of a recipe."""
-
-    kind = "step"
-    update_name = "mampio:recipe-step-update"
-    delete_name = "mampio:recipe-step-delete"
-
-
-class StepDeleteView(RecipeLineDeleteView):
-    """Delete one preparation step of a recipe."""
-
-    kind = "step"
-    update_name = "mampio:recipe-step-update"
-    delete_name = "mampio:recipe-step-delete"
-
-
-class StepReorderView(RecipeLineReorderView):
-    """Save a new order for a recipe's preparation steps."""
-
-    kind = "step"
 
 
 class RecipeAddToListView(LoginRequiredMixin, View):

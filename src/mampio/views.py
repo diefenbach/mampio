@@ -43,7 +43,6 @@ from .services import (
     meal_plan_for_week,
     week_start_for,
     remember_article,
-    reorder_items,
     reorder_shopping_lists,
     update_owned_shopping_item,
 )
@@ -466,21 +465,6 @@ class ItemDeleteView(LoginRequiredMixin, View):
         if request.headers.get("HX-Request"):
             return HttpResponseRedirect("")
         return redirect("mampio:detail", pk=list_pk)
-
-
-class ItemReorderView(LoginRequiredMixin, View):
-    """Save a new order for the items of one list."""
-
-    def post(self, request, list_pk):
-        """Save a new item order from a JSON body `{"item_ids": [...]}`; 204, or 400 for invalid input.
-        """
-        shopping_list = get_object_or_404(ShoppingList, pk=list_pk, user=request.user)
-        try:
-            payload = json.loads(request.body)
-            reorder_items(shopping_list, [int(value) for value in payload["item_ids"]])
-        except (ValueError, KeyError, TypeError, json.JSONDecodeError):
-            return HttpResponseBadRequest(_("Invalid order."))
-        return HttpResponse(status=204)
 
 
 def return_list_for(request):
