@@ -7,7 +7,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from easy_kitchen.models import ShoppingItem, ShoppingList
+from mampio.models import ShoppingItem, ShoppingList
 
 
 def wait_for_editor_swap(page):

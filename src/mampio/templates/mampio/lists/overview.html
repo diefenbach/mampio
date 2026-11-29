@@ -1,0 +1,86 @@
+{% extends "mampio/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Shopping lists" %} · EasyKitchen{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <h1 class="h2 mb-0">{% translate "Shopping lists" %}</h1>
+  <div class="d-flex flex-wrap gap-2">
+    {% if shopping_lists %}{% include "mampio/partials/edit_mode_button.html" %}{% endif %}
+    <a href="{% url 'mampio:create' %}" class="btn btn-primary" aria-label="{% translate 'New list' %}">
+      <i class="bi bi-plus-lg" aria-hidden="true"></i>
+      <span class="d-none d-md-inline">{% translate "New list" %}</span>
+    </a>
+  </div>
+</div>
+{% if shopping_lists %}
+  <div id="shopping-lists" class="row g-3" data-card-reorder="{% url 'mampio:list-reorder' %}" data-id-field="list_ids">
+    {% for list in shopping_lists %}
+      <div class="col-12 col-lg-6 col-xxl-4" data-list-id="{{ list.pk }}">
+        <article class="card h-100 list-card list-accent list-accent-{{ list.icon }} position-relative">
+          <div class="card-header">
+            <div class="d-flex align-items-center gap-2">
+              {% include "mampio/lists/partials/icon.html" with shopping_list=list %}
+              <h2 class="h5 mb-0"><a class="stretched-link text-decoration-none link-dark" href="{% url 'mampio:detail' list.pk %}">{{ list.title }}</a></h2>
+            </div>
+          </div>
+          {% if list.items.all %}
+            <div class="card-body">
+              {% include "mampio/lists/partials/preview.html" %}
+            </div>
+          {% endif %}
+          {% include "mampio/lists/partials/card_date.html" %}
+          <div class="card-footer bg-white d-flex flex-nowrap align-items-center gap-2 edit-only position-relative z-2">
+            <button class="drag-handle btn btn-sm text-secondary" type="button" aria-label="{% translate 'Move' %}">
+              <i class="bi bi-grip-vertical" aria-hidden="true"></i>
+            </button>
+            {% include "mampio/partials/card_order_buttons.html" %}
+            <a href="{% url 'mampio:update' list.pk %}?return_to=overview" class="btn btn-outline-secondary ms-auto" aria-label="{% translate 'Edit' %}">
+              <i class="bi bi-pencil" aria-hidden="true"></i>
+              <span class="d-none d-md-inline">{% translate "Edit" %}</span>
+            </a>
+            <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#delete-list-modal-{{ list.pk }}" aria-label="{% translate 'Delete list' %}">
+              <i class="bi bi-trash" aria-hidden="true"></i>
+              <span class="d-none d-md-inline">{% translate "Delete list" %}</span>
+            </button>
+          </div>
+        </article>
+      </div>
+    {% endfor %}
+  </div>
+  {% for list in shopping_lists %}
+      <div class="modal fade" id="delete-list-modal-{{ list.pk }}" tabindex="-1" aria-labelledby="delete-list-title-{{ list.pk }}" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h2 class="modal-title fs-5" id="delete-list-title-{{ list.pk }}">{% translate "Delete list?" %}</h2>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% translate 'Close' %}"></button>
+            </div>
+            <div class="modal-body">{% blocktranslate with title=list.title %}"{{ title }}" and all items will be permanently deleted.{% endblocktranslate %}</div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" aria-label="{% translate 'Cancel' %}">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+                <span class="d-none d-md-inline">{% translate "Cancel" %}</span>
+              </button>
+              <form method="post" action="{% url 'mampio:delete' list.pk %}">
+                {% csrf_token %}
+                <button class="btn btn-danger" aria-label="{% translate 'Delete permanently' %}">
+                  <i class="bi bi-trash" aria-hidden="true"></i>
+                  <span class="d-none d-md-inline">{% translate "Delete permanently" %}</span>
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+{% else %}
+  <div class="text-center py-5 bg-white rounded shadow-sm">
+    <h2 class="h4">{% translate "No shopping list yet" %}</h2>
+    <p class="text-secondary">{% translate "Create your first list." %}</p>
+    <a href="{% url 'mampio:create' %}" class="btn btn-primary" aria-label="{% translate 'Create list' %}">
+      <i class="bi bi-plus-lg" aria-hidden="true"></i>
+      <span class="d-none d-md-inline">{% translate "Create list" %}</span>
+    </a>
+  </div>
+{% endif %}
+{% endblock %}

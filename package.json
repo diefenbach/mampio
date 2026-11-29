@@ -6,9 +6,9 @@
     "node": ">=24"
   },
   "scripts": {
-    "lint": "eslint src/easy_kitchen/static/easy_kitchen scripts eslint.config.js --max-warnings=0",
-    "format": "prettier --write \"src/easy_kitchen/static/easy_kitchen/**/*.js\" \"scripts/**/*.mjs\" eslint.config.js package.json package-lock.json .prettierrc.json",
-    "format:check": "prettier --check \"src/easy_kitchen/static/easy_kitchen/**/*.js\" \"scripts/**/*.mjs\" eslint.config.js package.json package-lock.json .prettierrc.json",
+    "lint": "eslint src/mampio/static/mampio scripts eslint.config.js --max-warnings=0",
+    "format": "prettier --write \"src/mampio/static/mampio/**/*.js\" \"scripts/**/*.mjs\" eslint.config.js package.json package-lock.json .prettierrc.json",
+    "format:check": "prettier --check \"src/mampio/static/mampio/**/*.js\" \"scripts/**/*.mjs\" eslint.config.js package.json package-lock.json .prettierrc.json",
     "vendor:build": "node scripts/vendor.mjs",
     "vendor:check": "node scripts/vendor.mjs --check",
     "test:vendor": "node --test scripts/vendor.test.mjs"

@@ -1,6 +1,6 @@
 # MCP server
 
-A second process of the same image serves streamable HTTP at `/mcp` on port `8001`. It uses the shared database and `easy_kitchen/services.py`. It does not call the HTTP API.
+A second process of the same image serves streamable HTTP at `/mcp` on port `8001`. It uses the shared database and `mampio/services.py`. It does not call the HTTP API.
 
 Tools have no user argument. Records belong to the owner of the DRF token in `Authorization: Bearer <token>`.
 
@@ -144,7 +144,7 @@ Setting and clearing a date are idempotent. Their annotations indicate that they
 Nginx proxies `/mcp` to the MCP container:
 
 ```yaml
-command: ["python", "-m", "easy_kitchen.mcp_server"]
+command: ["python", "-m", "mampio.mcp_server"]
 ```
 
 ```nginx
@@ -163,7 +163,7 @@ Clients call `https://kitchen.iqpp.de/mcp`. Host and origin checks use `DJANGO_A
 
 ```sh
 DJANGO_SETTINGS_MODULE=project.settings.development PYTHONPATH=src POSTGRES_HOST=localhost \
-  uv run --env-file .env python -m easy_kitchen.mcp_server
+  uv run --env-file .env python -m mampio.mcp_server
 ```
 
 Cursor can point `mcp.json` at `http://127.0.0.1:8001/mcp` or at a tunnel in front of that port. Use a token created on the same database the process is using.

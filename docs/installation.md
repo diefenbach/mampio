@@ -33,7 +33,7 @@ POSTGRES_HOST=localhost uv run --env-file .env python src/manage.py createsuperu
 POSTGRES_HOST=localhost uv run --env-file .env python src/manage.py runserver
 ```
 
-The site is at `http://localhost:8000`. Development settings enable `DEBUG`, so Django serves static files from `src/easy_kitchen/static/`.
+The site is at `http://localhost:8000`. Development settings enable `DEBUG`, so Django serves static files from `src/mampio/static/`.
 
 ## Accounts
 
@@ -58,7 +58,7 @@ A Google sign-in with an address that already has an account signs in to that ac
 
 ```sh
 DJANGO_SETTINGS_MODULE=project.settings.development PYTHONPATH=src POSTGRES_HOST=localhost \
-  uv run --env-file .env python -m easy_kitchen.mcp_server
+  uv run --env-file .env python -m mampio.mcp_server
 ```
 
 It listens on `http://127.0.0.1:8001/mcp`. Create a token with `drf_create_token` and send it as `Authorization: Bearer <token>`. See {doc}`mcp`.

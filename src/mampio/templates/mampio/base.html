@@ -1,0 +1,106 @@
+{% load i18n static %}
+{% get_current_language as LANGUAGE_CODE %}
+<!doctype html>
+<html lang="{{ LANGUAGE_CODE }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}EasyKitchen{% endblock %}</title>
+  <link rel="icon" href="{% static 'mampio/logo.png' %}" type="image/png">
+  <link rel="apple-touch-icon" href="{% static 'mampio/logo.png' %}">
+  <link href="{% static 'mampio/vendor/bootstrap/css/bootstrap.min.css' %}" rel="stylesheet">
+  <link href="{% static 'mampio/vendor/bootstrap-icons/font/bootstrap-icons.min.css' %}" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560&family=Nunito:wght@500;700&display=swap" rel="stylesheet">
+  <script src="{% static 'mampio/vendor/htmx/htmx.min.js' %}"></script>
+  <script src="{% static 'mampio/vendor/sortablejs/Sortable.min.js' %}"></script>
+  <link href="{% static 'mampio/mampio.css' %}" rel="stylesheet">
+</head>
+<body{% if user.is_authenticated %} hx-history="false"{% endif %}>
+  <nav class="navbar navbar-expand mb-4">
+    <div class="container">
+      <a class="navbar-brand" href="{% url 'mampio:home' %}" aria-label="Easy Kitchen">
+        <img class="brand-mark" src="{% static 'mampio/logo.png' %}" alt="" width="512" height="512">
+        <span class="brand-word">Easy Kitchen</span>
+      </a>
+      {% if user.is_authenticated %}
+        {% with url_name=request.resolver_match.url_name %}
+        <div class="ms-auto d-flex align-items-center gap-2">
+          <a class="btn btn-sm btn-outline-secondary{% if url_name == 'home' %} is-active{% endif %}" href="{% url 'mampio:home' %}" aria-label="{% translate 'Overview' %}">
+            <i class="bi bi-house" aria-hidden="true"></i>
+            <span class="d-none d-md-inline">{% translate "Overview" %}</span>
+          </a>
+          <a class="btn btn-sm btn-outline-secondary{% if url_name == 'recipes' or 'recipe-' in url_name %} is-active{% endif %}" href="{% url 'mampio:recipes' %}" aria-label="{% translate 'Recipes' %}">
+            <i class="bi bi-journal-text" aria-hidden="true"></i>
+            <span class="d-none d-md-inline">{% translate "Recipes" %}</span>
+          </a>
+          <a class="btn btn-sm btn-outline-secondary{% if url_name == 'list' or url_name == 'create' or url_name == 'detail' or url_name == 'update' or url_name == 'delete' or 'item' in url_name %} is-active{% endif %}" href="{% url 'mampio:list' %}" aria-label="{% translate 'Shopping lists' %}">
+            <i class="bi bi-list-check" aria-hidden="true"></i>
+            <span class="d-none d-md-inline">{% translate "Shopping lists" %}</span>
+          </a>
+          <a class="btn btn-sm btn-outline-secondary{% if url_name == 'planner' or url_name == 'planner-assign' or url_name == 'planner-clear' or url_name == 'planner-add-to-list' %} is-active{% endif %}" href="{% url 'mampio:planner' %}" aria-label="{% translate 'Meal planner' %}">
+            <i class="bi bi-calendar-week" aria-hidden="true"></i>
+            <span class="d-none d-md-inline">{% translate "Meal planner" %}</span>
+          </a>
+          <div class="dropdown">
+            <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ user.get_username }}">
+              <i class="bi bi-person" aria-hidden="true"></i>
+              <span class="d-none d-md-inline">{{ user.get_username }}</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+              <li>
+                <a class="dropdown-item" href="{% url 'mampio:import-json' %}" aria-label="{% translate 'Import JSON' %}">
+                  <i class="bi bi-download" aria-hidden="true"></i>
+                  <span>{% translate "Import JSON" %}</span>
+                </a>
+              </li>
+              <li>
+                <a class="dropdown-item" href="{% url 'mampio:export-json' %}" aria-label="{% translate 'Export JSON' %}">
+                  <i class="bi bi-upload" aria-hidden="true"></i>
+                  <span>{% translate "Export JSON" %}</span>
+                </a>
+              </li>
+              <li>
+                <a class="dropdown-item" href="{% url 'mampio:articles' %}{% if request.resolver_match.namespace == 'mampio' and request.resolver_match.url_name == 'detail' or request.resolver_match.namespace == 'mampio' and request.resolver_match.url_name == 'update' %}?list={{ request.resolver_match.kwargs.pk }}{% elif return_list %}?list={{ return_list.pk }}{% endif %}" aria-label="{% translate 'Edit articles' %}">
+                  <i class="bi bi-bookmark" aria-hidden="true"></i>
+                  <span>{% translate "Edit articles" %}</span>
+                </a>
+              </li>
+              <li>
+                <a class="dropdown-item" href="{% url 'mampio:departments' %}{% if request.resolver_match.namespace == 'mampio' and request.resolver_match.url_name == 'detail' or request.resolver_match.namespace == 'mampio' and request.resolver_match.url_name == 'update' %}?list={{ request.resolver_match.kwargs.pk }}{% elif return_list %}?list={{ return_list.pk }}{% endif %}" aria-label="{% translate 'Edit departments' %}">
+                  <i class="bi bi-grid" aria-hidden="true"></i>
+                  <span>{% translate "Edit departments" %}</span>
+                </a>
+              </li>
+              <li>
+                <form method="post" action="{% url 'account_logout' %}" data-logout>
+                  {% csrf_token %}
+                  <button class="dropdown-item" type="submit" aria-label="{% translate 'Log out' %}">
+                    <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                    <span>{% translate "Log out" %}</span>
+                  </button>
+                </form>
+              </li>
+            </ul>
+          </div>
+        </div>
+        {% endwith %}
+      {% endif %}
+    </div>
+  </nav>
+  <main class="container pb-5">
+    <div id="save-error" class="alert alert-danger" hidden>{% translate "Your changes could not be saved. Please try again." %}</div>
+    {% if messages %}
+      {% for message in messages %}
+        <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert" data-autohide="3000">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{% translate 'Close' %}"></button>
+        </div>
+      {% endfor %}
+    {% endif %}
+    {% block main %}{% block content %}{% endblock %}{% endblock %}
+  </main>
+  <script src="{% static 'mampio/vendor/bootstrap/js/bootstrap.bundle.min.js' %}"></script>
+  <script type="module" src="{% static 'mampio/mampio.js' %}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -12,7 +12,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const projectRoot = fileURLToPath(new URL("../", import.meta.url));
-const vendorPath = "src/easy_kitchen/static/easy_kitchen/vendor";
+const vendorPath = "src/mampio/static/mampio/vendor";
 
 // Keep only runtime assets and license notices. Preserve the icon font URLs.
 const assets = [

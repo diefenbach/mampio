@@ -1,0 +1,84 @@
+{% extends "mampio/base.html" %}
+{% load i18n static %}
+{% block title %}{{ recipe.title }} · EasyKitchen{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+<a class="btn btn-outline-secondary btn-sm list-back-button" href="{% url 'mampio:recipes' %}" aria-label="{% translate 'Recipes' %}">
+  <i class="bi bi-arrow-left" aria-hidden="true"></i>
+  <span>{% translate "Recipes" %}</span>
+</a>
+<div id="recipe-actions" class="d-flex flex-row flex-wrap gap-2 ms-auto" role="group" aria-label="{% translate 'Use recipe' %}">
+  <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#add-to-planner-modal" aria-label="{% translate 'Plan recipe' %}">
+    <i class="bi bi-calendar-plus" aria-hidden="true"></i>
+    <span class="d-none d-md-inline">{% translate "Plan recipe" %}</span>
+  </button>
+  <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#add-to-list-modal" aria-label="{% translate 'Add to a shopping list' %}">
+    <i class="bi bi-cart-plus" aria-hidden="true"></i>
+    <span class="d-none d-md-inline">{% translate "Add to a shopping list" %}</span>
+  </button>
+  <a href="{% url 'mampio:recipe-pdf' recipe.pk %}" class="btn btn-outline-secondary" aria-label="{% translate 'Download PDF' %}">
+    <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
+    <span class="d-none d-md-inline">{% translate "Download PDF" %}</span>
+  </a>
+</div>
+</div>
+<header class="list-detail-header card border-0 mb-4">
+  <div class="card-body p-4 detail-header-toolbar d-flex flex-row gap-2 gap-sm-3 align-items-start justify-content-between">
+    <div class="flex-grow-1 min-w-0">
+      <h1 class="h2 mb-2 min-w-0">{{ recipe.title }}</h1>
+      {% if recipe.description %}<p class="mb-0">{{ recipe.description|linebreaksbr }}</p>{% endif %}
+    </div>
+    <div class="d-flex gap-2 flex-shrink-0 align-self-start" role="group" aria-label="{% translate 'Recipe actions' %}">
+      <a href="{% url 'mampio:recipe-update' recipe.pk %}" hx-get="{% url 'mampio:recipe-update' recipe.pk %}" hx-target="main" hx-select="main" hx-swap="outerHTML show:none focus-scroll:false" data-editor-open hx-push-url="true" class="btn btn-outline-secondary" aria-label="{% translate 'Edit recipe' %}">
+        <i class="bi bi-pencil" aria-hidden="true"></i>
+        <span class="d-none d-md-inline">{% translate "Edit recipe" %}</span>
+      </a>
+    </div>
+  </div>
+  <div class="position-relative">
+    <img class="recipe-picture" src="{% if recipe.picture_url %}{{ recipe.picture_url }}{% else %}{% static 'mampio/recipe-placeholder.svg' %}{% endif %}" alt="">
+    <div class="recipe-card-actions">
+      {% include "mampio/recipes/partials/favorite_button.html" with favorite_return_to="detail" %}
+    </div>
+  </div>
+  {% include "mampio/recipes/partials/facts.html" with facts_class="card-body pt-3" %}
+</header>
+
+<section class="card shadow-sm mb-4">
+  <div class="card-body">
+    <h2 class="h4">{% translate "Ingredients" %}</h2>
+    {% if not recipe.ingredients.all %}
+      <p id="empty-ingredients" class="text-secondary">{% translate "No ingredients yet." %}</p>
+    {% endif %}
+    <div id="ingredients" data-reorder-url="{% url 'mampio:recipe-ingredient-reorder' recipe.pk %}">
+      {% for line in recipe.ingredients.all %}
+        {% include "mampio/recipes/partials/read_line.html" with kind="ingredient" %}
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="card shadow-sm mb-4">
+  <div class="card-body">
+    <h2 class="h4">{% translate "Steps" %}</h2>
+    {% if not recipe.steps.all %}
+      <p id="empty-steps" class="text-secondary">{% translate "No steps yet." %}</p>
+    {% endif %}
+    <div id="steps" data-reorder-url="{% url 'mampio:recipe-step-reorder' recipe.pk %}">
+      {% for line in recipe.steps.all %}
+        {% include "mampio/recipes/partials/read_line.html" with kind="step" %}
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{% url 'mampio:recipe-add-to-list' recipe.pk as list_modal_action %}
+{% include 'mampio/recipes/partials/add_to_list_modal.html' with modal_action=list_modal_action %}
+
+{% url 'mampio:recipe-add-to-planner' recipe.pk as planner_modal_action %}
+{% include 'mampio/recipes/partials/add_to_planner_modal.html' with modal_action=planner_modal_action %}
+
+{% endblock %}
+{% block scripts %}
+<script type="module" src="{% static 'mampio/recipe-detail.js' %}"></script>
+{% endblock %}

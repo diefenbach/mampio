@@ -2,7 +2,7 @@
 
 Work on a feature or bug-fix branch. Open a pull request and merge to `main` only when CI is green. Documentation-only updates may go straight to `main` without a pull request; CI still runs there, and deploy is skipped when no runtime paths changed (see below).
 
-Shared writes belong in `easy_kitchen/services.py`. Scope every query to the current user. Do not add a PWA, SPA, or dependency without a clear product need.
+Shared writes belong in `mampio/services.py`. Scope every query to the current user. Do not add a PWA, SPA, or dependency without a clear product need.
 
 ## Tests
 
@@ -10,7 +10,7 @@ Shared writes belong in `easy_kitchen/services.py`. Scope every query to the cur
 uv run python -m pytest
 ```
 
-pytest-xdist runs that command in parallel (`-n auto`). Model, service, API, permission, and view tests live under `src/easy_kitchen/tests/`. Browser journeys live in `e2e/` and use Playwright. Install Chromium once:
+pytest-xdist runs that command in parallel (`-n auto`). Model, service, API, permission, and view tests live under `src/mampio/tests/`. Browser journeys live in `e2e/` and use Playwright. Install Chromium once:
 
 ```sh
 uv run playwright install chromium
@@ -33,12 +33,12 @@ and merged quantity limits, run against a dedicated local PostgreSQL instance:
 POSTGRES_DB=easykitchen_test POSTGRES_USER=easykitchen_test \
 POSTGRES_PASSWORD=test-only-password POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=5432 \
 uv run python -m pytest --ds=project.settings.postgresql_test -n 0 \
-  src/easy_kitchen/tests/test_postgresql_writes.py \
-  src/easy_kitchen/tests/test_write_integrity.py \
-  src/easy_kitchen/tests/test_quantity_and_order_integrity.py \
-  src/easy_kitchen/tests/test_export_regressions.py \
-  src/easy_kitchen/tests/test_pdf_image_regressions.py \
-  src/easy_kitchen/tests/test_planner_boundaries.py
+  src/mampio/tests/test_postgresql_writes.py \
+  src/mampio/tests/test_write_integrity.py \
+  src/mampio/tests/test_quantity_and_order_integrity.py \
+  src/mampio/tests/test_export_regressions.py \
+  src/mampio/tests/test_pdf_image_regressions.py \
+  src/mampio/tests/test_planner_boundaries.py
 ```
 
 Use a test role with permission to create databases. pytest creates and removes
@@ -71,7 +71,7 @@ this job as well as the Python and browser tests.
 
 Bootstrap 5.3.3, Bootstrap Icons 1.11.3, HTMX 2.0.4, and SortableJS 1.15.6 are
 pinned npm development dependencies. Their runtime files and license notices are
-committed under `src/easy_kitchen/static/easy_kitchen/vendor/` and served through
+committed under `src/mampio/static/mampio/vendor/` and served through
 Django staticfiles. Bootstrap's bundle includes Popper, whose license is copied
 as well. Production and ordinary Python development do not need Node.js or an
 asset build. The Google Fonts stylesheet remains an external request; browser

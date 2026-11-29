@@ -54,14 +54,14 @@ line-length = 100
 select = ["E4", "E7", "E9", "F", "D100", "D101", "D102", "D103", "D104", "D105"]
 
 [tool.ruff.lint.per-file-ignores]
-"src/easy_kitchen/tests/**" = ["D101", "D102", "D103", "D104", "D105"]
+"src/mampio/tests/**" = ["D101", "D102", "D103", "D104", "D105"]
 "e2e/**" = ["D101", "D102", "D103", "D104", "D105"]
 "**/migrations/**" = ["D"]
 
 [tool.pyright]
 # CI runs `uv run pyright`; it must report no errors. Application code only.
-include = ["src/easy_kitchen", "src/project", "src/accounts"]
-exclude = ["src/easy_kitchen/tests", "**/migrations"]
+include = ["src/mampio", "src/project", "src/accounts"]
+exclude = ["src/mampio/tests", "**/migrations"]
 pythonVersion = "3.13"
 venvPath = "."
 venv = ".venv"

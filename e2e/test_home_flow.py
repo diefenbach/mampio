@@ -7,8 +7,8 @@ import pytest
 from django.utils import timezone
 from playwright.sync_api import expect
 
-from easy_kitchen.models import MealPlanEntry, Recipe
-from easy_kitchen.services import week_start_for
+from mampio.models import MealPlanEntry, Recipe
+from mampio.services import week_start_for
 
 
 @pytest.mark.e2e

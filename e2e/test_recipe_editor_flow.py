@@ -7,8 +7,8 @@ import pytest
 from PIL import Image
 from playwright.sync_api import expect
 
-from easy_kitchen.models import Recipe
-from easy_kitchen.services import create_recipe
+from mampio.models import Recipe
+from mampio.services import create_recipe
 
 
 def open_modal(page, trigger, modal_id):

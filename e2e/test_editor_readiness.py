@@ -12,7 +12,7 @@ def test_collection_controls_wait_for_the_editor_module(authenticated_page, user
     if kind == "article":
         user.articles.create(name="Existing article")
     page = authenticated_page
-    module = f"**/static/easy_kitchen/{kind}-editor.js"
+    module = f"**/static/mampio/{kind}-editor.js"
     page.route(module, lambda route: route.abort())
     page.goto(f"{live_server.url}/{kind}s/")
     form = page.locator(f"#{kind}-editor-form")

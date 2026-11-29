@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     # Django adds the reverse relations at runtime; these declarations tell the type checker.
     from django.db.models.fields.related_descriptors import RelatedManager
 
-    from easy_kitchen.models import Article, Department, MealPlanEntry, Recipe, ShoppingList
+    from mampio.models import Article, Department, MealPlanEntry, Recipe, ShoppingList
 
 
 class UserManager(BaseUserManager["User"]):

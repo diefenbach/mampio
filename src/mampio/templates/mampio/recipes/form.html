@@ -1,0 +1,35 @@
+{% extends "mampio/base.html" %}
+{% load i18n %}
+{% block title %}{% if object %}{% translate "Edit recipe" %}{% else %}{% translate "New recipe" %}{% endif %} · EasyKitchen{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-7">
+    <h1 class="h2 mb-4">{% if object %}{% translate "Edit recipe" %}{% else %}{% translate "New recipe" %}{% endif %}</h1>
+    <form method="post" enctype="multipart/form-data" class="card shadow-sm">
+      <div class="card-body">
+        {% csrf_token %}
+        <div class="row">
+        {% for field in form %}
+          <div class="mb-3 {% if field.field.widget.input_type == 'number' %}col-6 col-md-4{% else %}col-12{% endif %}">
+            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.name == "image_url" %}<div class="form-text">{% translate "Used when no image file is uploaded." %}</div>{% endif %}
+            {{ field.errors }}
+          </div>
+        {% endfor %}
+        </div>
+      </div>
+      <div class="card-footer bg-white d-flex gap-2">
+        <button class="btn btn-primary" aria-label="{% translate 'Save' %}">
+          <i class="bi bi-check-lg" aria-hidden="true"></i>
+          <span class="d-none d-md-inline">{% translate "Save" %}</span>
+        </button>
+        <a class="btn btn-outline-secondary" href="{{ cancel_url }}" aria-label="{% translate 'Cancel' %}">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+          <span class="d-none d-md-inline">{% translate "Cancel" %}</span>
+        </a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

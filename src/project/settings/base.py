@@ -23,7 +23,7 @@ INSTALLED_APPS = [
     "drf_spectacular_sidecar",
     "accounts",
     # Listed before allauth so its templates override allauth's.
-    "easy_kitchen",
+    "mampio",
     "allauth",
     "allauth.account",
     "allauth.socialaccount",
@@ -72,7 +72,7 @@ MEDIA_URL = "/media/"
 MEDIA_ROOT = SRC_DIR / "media"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "account_login"
-LOGIN_REDIRECT_URL = "easy_kitchen:home"
+LOGIN_REDIRECT_URL = "mampio:home"
 LOGOUT_REDIRECT_URL = "account_login"
 AUTH_USER_MODEL = "accounts.User"
 
@@ -118,7 +118,7 @@ SOCIALACCOUNT_PROVIDERS = google_provider_from_environment()
 REST_FRAMEWORK = {
     # The DRF token as the standard `Authorization: Bearer <token>`; DRF's own `Token <token>` is not accepted.
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "easy_kitchen.authentication.BearerTokenAuthentication",
+        "mampio.authentication.BearerTokenAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
@@ -131,7 +131,7 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
     "SERVE_PERMISSIONS": ["rest_framework.permissions.IsAuthenticated"],
     "SERVE_AUTHENTICATION": [
-        "easy_kitchen.authentication.BearerTokenAuthentication",
+        "mampio.authentication.BearerTokenAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
     "SWAGGER_UI_DIST": "SIDECAR",

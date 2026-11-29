@@ -5,8 +5,8 @@ errors.
 import pytest
 from playwright.sync_api import expect
 
-from easy_kitchen.models import Article, ShoppingList
-from easy_kitchen.services import create_item
+from mampio.models import Article, ShoppingList
+from mampio.services import create_item
 
 pytestmark = [pytest.mark.e2e, pytest.mark.django_db(transaction=True)]
 

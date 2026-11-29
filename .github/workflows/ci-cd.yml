@@ -72,12 +72,12 @@ jobs:
       - run: uv sync --frozen --all-groups
       - run: >-
           uv run python -m pytest --ds=project.settings.postgresql_test -n 0
-          src/easy_kitchen/tests/test_postgresql_writes.py
-          src/easy_kitchen/tests/test_write_integrity.py
-          src/easy_kitchen/tests/test_quantity_and_order_integrity.py
-          src/easy_kitchen/tests/test_export_regressions.py
-          src/easy_kitchen/tests/test_pdf_image_regressions.py
-          src/easy_kitchen/tests/test_planner_boundaries.py
+          src/mampio/tests/test_postgresql_writes.py
+          src/mampio/tests/test_write_integrity.py
+          src/mampio/tests/test_quantity_and_order_integrity.py
+          src/mampio/tests/test_export_regressions.py
+          src/mampio/tests/test_pdf_image_regressions.py
+          src/mampio/tests/test_planner_boundaries.py
 
   javascript:
     runs-on: ubuntu-latest
