@@ -11,10 +11,4 @@
      hx-get="?servings={{ more }}" hx-select="#ingredients-section" hx-target="#ingredients-section" hx-swap="outerHTML" hx-select-oob="#id_servings" hx-push-url="true"
      aria-label="{% translate 'More servings' %}"><i class="bi bi-plus" aria-hidden="true"></i></a>
   {% endwith %}
-  {% if servings != recipe.servings %}
-    <a class="small link-secondary" href="?servings={{ recipe.servings }}"
-       hx-get="?servings={{ recipe.servings }}" hx-select="#ingredients-section" hx-target="#ingredients-section" hx-swap="outerHTML" hx-select-oob="#id_servings" hx-push-url="true">
-      {% blocktranslate count count=recipe.servings %}Recipe: {{ count }} serving{% plural %}Recipe: {{ count }} servings{% endblocktranslate %}
-    </a>
-  {% endif %}
 </div>
