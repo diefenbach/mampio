@@ -122,7 +122,7 @@ uv sync --all-groups
 uv run sphinx-build -W -b html docs docs/_build/html
 ```
 
-Open `docs/_build/html/index.html`. Read the Docs reads `.readthedocs.yaml` and `docs/requirements.txt`. After the GitHub repository is imported at [readthedocs.org](https://readthedocs.org/), each push to `main` publishes this tree.
+Open `docs/_build/html/index.html`. `scripts/deploy-docs.sh mampio` in `iqpp_prod` builds them from a clean checkout and publishes them at https://docs.mampio.com.
 
 ## CI/CD
 
@@ -135,7 +135,7 @@ Open `docs/_build/html/index.html`. Read the Docs reads `.readthedocs.yaml` and 
 
 Roll back to an older image with `gh workflow run deploy.yml -R diefenbach/mampio -f tag=<tag>`. The full description lives in `iqpp_prod/docs/deploy.md`.
 
-Documentation-only changes (for example `docs/`, `AGENTS.md`, or `README.md`) still run **test** and the **build** probe, but push no image and skip **deploy**. Read the Docs publishes the docs tree separately.
+Documentation-only changes (for example `docs/`, `AGENTS.md`, or `README.md`) still run **test** and the **build** probe, but push no image and skip **deploy**. The docs are published by hand with `scripts/deploy-docs.sh mampio` in `iqpp_prod`.
 
 Feature branches are tested. They are not deployed.
 

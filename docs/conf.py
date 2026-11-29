@@ -1,4 +1,4 @@
-"""Sphinx configuration for the Mampio documentation on Read the Docs."""
+"""Sphinx configuration for the Mampio documentation, published at https://docs.mampio.com."""
 
 from __future__ import annotations
 
