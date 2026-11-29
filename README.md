@@ -1,5 +1,10 @@
 # Mampio
 
+[![CI](https://github.com/diefenbach/mampio/actions/workflows/ci-cd.yml/badge.svg?branch=main)](https://github.com/diefenbach/mampio/actions/workflows/ci-cd.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdiefenbach%2Fmampio%2Fbadges%2Fcoverage.json)](https://github.com/diefenbach/mampio/actions/workflows/ci-cd.yml)
+[![Docs](https://img.shields.io/website?url=https%3A%2F%2Fdocs.mampio.com&label=docs&up_message=docs.mampio.com)](https://docs.mampio.com)
+[![Website](https://img.shields.io/website?url=https%3A%2F%2Fmampio.com&label=website&up_message=mampio.com)](https://mampio.com)
+
 A private, responsive shopping list application built with Django 5.2 LTS. It uses server-rendered Django templates, HTMX for small partial updates, Bootstrap 5.3, and SortableJS for ordering.
 
 ## Features
