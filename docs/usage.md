@@ -46,7 +46,7 @@ Under **Create shopping list from plan**, choose an existing shopping list or en
 
 ## Web application
 
-- Django 5.2 templates and class-based views. HTMX updates items in place. SortableJS is used only for reordering.
+- Django 6.1 templates and class-based views. HTMX updates items in place. SortableJS is used only for reordering.
 - Bootstrap 5.3, with touch targets large enough for a phone.
 - English source strings. German is the default interface language.
 - Django accounts, login, logout, and the Django admin.
