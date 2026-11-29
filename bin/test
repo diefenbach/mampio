@@ -1,0 +1,29 @@
+#!/bin/bash
+# Run what CI runs: ruff, pyright, the Sphinx build, the JavaScript checks, the full pytest suite (with the browser
+# tests) and the PostgreSQL regressions against the local PostgreSQL from docker-compose.yaml. Stops at the first
+# failure. Extra arguments go to the main pytest run, e.g. bin/test -k planner.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[ -f .env ] || { echo "No .env yet; run bin/setup first." >&2; exit 1; }
+
+step() { printf '\n== %s\n' "$1"; }
+
+step ruff;    uv run -q ruff check src e2e
+step pyright; uv run -q pyright
+step sphinx;  uv run -q sphinx-build -q -W -b html docs docs/_build/html
+step javascript
+npm run -s test:vendor && npm run -s vendor:check && npm run -s lint && npm run -s format:check
+step pytest;  uv run -q python -m pytest -q "$@"
+
+# The same files as the job "postgres" in .github/workflows/ci-cd.yml.
+step postgres
+docker compose --env-file .env up -d --wait postgres
+uv run -q --env-file .env python -m pytest -q --ds=project.settings.postgresql_test -n 0 \
+    src/mampio/tests/test_postgresql_writes.py \
+    src/mampio/tests/test_write_integrity.py \
+    src/mampio/tests/test_quantity_and_order_integrity.py \
+    src/mampio/tests/test_export_regressions.py \
+    src/mampio/tests/test_pdf_image_regressions.py \
+    src/mampio/tests/test_planner_boundaries.py
+
+printf '\nAll checks passed.\n'

@@ -1,14 +1,17 @@
+# Local PostgreSQL for development only (bin/setup, bin/run). Production runs in iqpp_prod.
+name: mampio
+
 services:
   postgres:
     image: postgres:17.4
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-easykitchen}
-      POSTGRES_USER: ${POSTGRES_USER:-easykitchen}
+      POSTGRES_DB: ${POSTGRES_DB:-mampio}
+      POSTGRES_USER: ${POSTGRES_USER:-mampio}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5450}:5432"
     volumes:
-      - easykitchen_postgres:/var/lib/postgresql/data
+      - postgres:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
@@ -16,4 +19,4 @@ services:
       retries: 10
 
 volumes:
-  easykitchen_postgres:
+  postgres:

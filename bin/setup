@@ -1,0 +1,23 @@
+#!/bin/bash
+# Set up local development; safe to run again. Creates .env with random secrets if it is missing, installs the
+# Python and JavaScript dependencies and Playwright's Chromium, starts the local PostgreSQL (docker-compose.yaml)
+# and applies the migrations. Afterwards start Mampio with bin/run.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [ ! -f .env ]; then
+    secret() { python3 -c 'import secrets; print(secrets.token_urlsafe(32))'; }
+    sed -e "s|^DJANGO_SECRET_KEY=$|DJANGO_SECRET_KEY=$(secret)|" \
+        -e "s|^POSTGRES_PASSWORD=$|POSTGRES_PASSWORD=$(secret)|" .env.example > .env
+    echo "Created .env with new secrets."
+fi
+
+uv sync -q --all-groups
+npm ci --silent --ignore-scripts
+uv run -q playwright install chromium
+
+docker compose --env-file .env up -d --wait postgres
+uv run -q --env-file .env python src/manage.py migrate -v0
+
+echo "Done. Create a user with: uv run --env-file .env python src/manage.py createsuperuser"
+echo "Then start Mampio with bin/run."

@@ -7,10 +7,10 @@ Shared writes belong in `mampio/services.py`. Scope every query to the current u
 ## Tests
 
 ```sh
-uv run python -m pytest
+bin/test
 ```
 
-pytest-xdist runs that command in parallel (`-n auto`). Model, service, API, permission, and view tests live under `src/mampio/tests/`. Browser journeys live in `e2e/` and use Playwright. Install Chromium once:
+`bin/test` runs what CI runs: ruff, pyright, the Sphinx build, the JavaScript checks, the full pytest suite and the PostgreSQL regressions below. Extra arguments go to pytest, for example `bin/test -k planner`. The pytest suite alone is `uv run python -m pytest`; pytest-xdist runs it in parallel (`-n auto`). Model, service, API, permission, and view tests live under `src/mampio/tests/`. Browser journeys live in `e2e/` and use Playwright. Install Chromium once:
 
 ```sh
 uv run playwright install chromium
@@ -26,20 +26,7 @@ This documentation is built in the same suite. Sphinx treats warnings as errors.
 
 ### PostgreSQL write regressions
 
-The normal suite uses SQLite. To verify row locking, concurrent article creation
-and merged quantity limits, run against a dedicated local PostgreSQL instance:
-
-```sh
-POSTGRES_DB=mampio_test POSTGRES_USER=mampio_test \
-POSTGRES_PASSWORD=test-only-password POSTGRES_HOST=127.0.0.1 POSTGRES_PORT=5432 \
-uv run python -m pytest --ds=project.settings.postgresql_test -n 0 \
-  src/mampio/tests/test_postgresql_writes.py \
-  src/mampio/tests/test_write_integrity.py \
-  src/mampio/tests/test_quantity_and_order_integrity.py \
-  src/mampio/tests/test_export_regressions.py \
-  src/mampio/tests/test_pdf_image_regressions.py \
-  src/mampio/tests/test_planner_boundaries.py
-```
+The normal suite uses SQLite. Row locking, concurrent article creation and merged quantity limits are checked against PostgreSQL: `bin/test` runs these tests against the local PostgreSQL from `docker-compose.yaml`, CI in the job `postgres`. The file list lives in both places.
 
 Use a test role with permission to create databases. pytest creates and removes
 its own `test_<POSTGRES_DB>` database; do not point this at production. The
