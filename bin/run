@@ -1,0 +1,17 @@
+#!/bin/bash
+# Start Mampio for development: the local PostgreSQL, the web app at http://127.0.0.1:8050/ and the MCP server at
+# http://127.0.0.1:8051/mcp. Other ports: PORT=8060 MCP_PORT=8061 bin/run. Ctrl+C stops both servers; PostgreSQL
+# keeps running (docker compose stop).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[ -f .env ] || { echo "No .env yet; run bin/setup first." >&2; exit 1; }
+
+docker compose --env-file .env up -d --wait postgres
+
+export DJANGO_SETTINGS_MODULE=project.settings.development
+(cd src && MCP_HOST=127.0.0.1 MCP_PORT="${MCP_PORT:-8051}" exec uv run -q --env-file ../.env python -m mampio.mcp_server) &
+mcp=$!
+trap 'kill "$mcp" 2>/dev/null; wait "$mcp" 2>/dev/null' EXIT
+
+echo "Mampio: http://127.0.0.1:${PORT:-8050}/   MCP: http://127.0.0.1:${MCP_PORT:-8051}/mcp"
+uv run -q --env-file .env python src/manage.py runserver "127.0.0.1:${PORT:-8050}"
