@@ -287,7 +287,7 @@ def test_edit_mode_starts_off_and_resets_when_the_page_reloads(authenticated_pag
     line = page.locator(".recipe-line", has_text="Flour")
     expect(line.get_by_role("button")).to_have_count(0)
     expect(page.locator("#ingredient-form, #step-form")).to_have_count(0)
-    expect(page.get_by_role("button", name="Add to a shopping list", exact=True)).to_be_visible()
+    expect(page.locator("#recipe-actions").get_by_role("button", name="Add to a shopping list", exact=True)).to_be_visible()
     expect(page.get_by_role("link", name="Edit recipe", exact=True)).to_be_visible()
     expect(page.get_by_role("button", name="Edit", exact=True)).to_have_count(0)
 
@@ -560,7 +560,7 @@ def test_recipe_ingredients_can_be_added_to_a_new_list(authenticated_page):
     expect(page.locator("#ingredients")).to_contain_text("Flour")
     expect(page.locator("#steps")).to_contain_text("Mix the batter")
 
-    page.get_by_role("button", name="Add to a shopping list", exact=True).click()
+    page.locator("#recipe-actions").get_by_role("button", name="Add to a shopping list", exact=True).click()
     page.get_by_role("dialog", name="Add to a shopping list", exact=True).get_by_label("New list").fill("Weekend")
     page.get_by_role("button", name="Add to list").click()
     expect(page.get_by_role("heading", name="Weekend")).to_be_visible()

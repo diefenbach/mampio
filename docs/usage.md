@@ -36,7 +36,7 @@ When a recipe has servings, its page shows **Servings** with − and + next to t
 
 The recipe overview also offers cart and calendar buttons in the top-right corner of each recipe picture. They open the shopping-list and planner dialogs for that recipe.
 
-Beside the back button on a recipe’s detail page, **Plan recipe** opens a modal with the same native datepicker used for shopping lists. Select a date, then **Add to planner**. The selected week opens with the recipe planned for that day. An existing recipe on that date is replaced; the modal explains this before saving. **Cancel** leaves the plan unchanged.
+On a recipe’s detail page, **Plan recipe**, **Add to a shopping list**, and **Download PDF** stay at the bottom of the screen while you scroll: a bar across the bottom on phones, a floating bar in the middle on wider screens. **Plan recipe** opens a modal with the same native datepicker used for shopping lists. Select a date, then **Add to planner**. The selected week opens with the recipe planned for that day. An existing recipe on that date is replaced; the modal explains this before saving. **Cancel** leaves the plan unchanged.
 
 Open **Meal planner** in the navigation to plan one recipe per day from Monday through Sunday. The arrows switch weeks; **Current week** returns to this week. Empty days are allowed.
 

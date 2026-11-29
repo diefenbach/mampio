@@ -146,7 +146,7 @@ def test_editor_history_direct_links_and_recipe_modals_after_save(authenticated_
     recipe.refresh_from_db()
     assert recipe.image
     expect(page.locator(".recipe-picture")).to_have_attribute("src", recipe.image.url)
-    page.get_by_role("button", name="Add to a shopping list", exact=True).click()
+    page.locator("#recipe-actions").get_by_role("button", name="Add to a shopping list", exact=True).click()
     expect(page.get_by_role("dialog", name="Add to a shopping list", exact=True)).to_be_visible()
 
 
