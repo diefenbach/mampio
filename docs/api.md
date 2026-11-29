@@ -85,7 +85,7 @@ A resolver error looks like this. For nested shopping items, `items` is an objec
 | POST | `/api/v1/shopping-lists/{id}/add-item/` | `name`, optional `quantity` and `department`. Returns the added/merged item with HTTP 200. |
 | DELETE | `/api/v1/shopping-items/{id}/` | Deletes one owned entry; returns 204. Missing/foreign IDs return 404. |
 | POST | `/api/v1/shopping-lists/{id}/delete-completed/` | No body required. Returns `{"list_id": 12, "deleted_count": 3}`. |
-| POST | `/api/v1/recipes/{id}/add-to-list/` | Optional `list_id` or `list_title`; returns the resulting list and items with HTTP 200. |
+| POST | `/api/v1/recipes/{id}/add-to-list/` | Optional `list_id` or `list_title`, optional `servings` to scale the quantities from the recipe's own servings (the recipe must have them); returns the resulting list and items with HTTP 200. |
 
 Adding an item merges compatible quantities into an existing line with the same normalized name and reopens it. It preserves the article default when `department` is omitted or null; `""` clears it. Recipe copying uses the same quantity rules. A recipe-copy `list_id` must identify an existing owned list; a title finds or creates a named list; omitting both uses or creates today's list. When both selectors are supplied, the title must match the selected list or the request returns `selection_mismatch`. **Repeating either addition operation adds quantities again.** Invalid departments and quantity overflow return 400 and roll back the entire operation, including defaults, previously copied ingredients and a newly created target list.
 

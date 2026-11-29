@@ -37,7 +37,7 @@ from mampio.models import ShoppingList
 from mampio.errors import ServiceError
 from mampio.validation import (
     NAME_LIMIT, QUANTITY_LIMIT, DESCRIPTION_LIMIT, STEP_LIMIT, IMAGE_URL_LIMIT,
-    COUNT_LIMIT, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT, clean_count,
+    COUNT_LIMIT, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT, SERVINGS_LIMIT, clean_count,
 )
 from mampio.presenters import (
     recipe_data as _recipe_payload, shopping_list_data as _shopping_list_payload,
@@ -177,6 +177,7 @@ class RecipeUpdateInput(InputModel):
     carbohydrates: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None
     fat: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None
     preparation_minutes: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None
+    servings: Annotated[int, Field(ge=1, le=SERVINGS_LIMIT), BeforeValidator(clean_count)] | None = None
     ingredients: list[IngredientInput] = Field(default_factory=list)
     steps: list[StepInput] = Field(default_factory=list)
 
@@ -382,10 +383,11 @@ def create_recipe(
     carbohydrates: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None,
     fat: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None,
     preparation_minutes: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None,
+    servings: Annotated[int, Field(ge=1, le=SERVINGS_LIMIT), BeforeValidator(clean_count)] | None = None,
     ingredients: list[IngredientInput] | None = None,
     steps: list[StepInput] | None = None,
 ) -> dict:
-    """Create a recipe for the authenticated user. image_url, calories, protein, carbohydrates, fat, and preparation_minutes are optional."""
+    """Create a recipe for the authenticated user. image_url, calories, protein, carbohydrates, fat, preparation_minutes and servings (the number of servings the quantities are for) are optional."""
     user = user_from_authorization(_authorization(ctx))
     try:
         recipe = save_recipe(
@@ -398,6 +400,7 @@ def create_recipe(
             carbohydrates=carbohydrates,
             fat=fat,
             preparation_minutes=preparation_minutes,
+            servings=servings,
             ingredients=[IngredientInput.model_validate(item).model_dump() for item in ingredients or []],
             steps=[StepInput.model_validate(item).model_dump() for item in steps or []],
         )
@@ -739,8 +742,9 @@ def add_recipe_to_list(
     recipe_title: Annotated[str, Field(max_length=NAME_LIMIT)] = "",
     list_id: Annotated[int, Field(ge=1)] | None = None,
     list_title: Annotated[str, Field(max_length=NAME_LIMIT)] = "",
+    servings: Annotated[int, Field(ge=1, le=SERVINGS_LIMIT), BeforeValidator(clean_count)] | None = None,
 ) -> dict:
-    """Copy a recipe's ingredients onto a list. Omit the list to use or create today's list."""
+    """Copy a recipe's ingredients onto a list. Omit the list to use or create today's list. Pass servings to scale the quantities from the recipe's own servings; the recipe must have servings set."""
     user = user_from_authorization(_authorization(ctx))
     try:
         shopping_list = add_recipe_to_owned_list(
@@ -749,6 +753,7 @@ def add_recipe_to_list(
             recipe_title=recipe_title,
             list_id=list_id,
             list_title=list_title,
+            servings=servings,
         )
     except ValueError as error:
         raise _tool_error(error) from None

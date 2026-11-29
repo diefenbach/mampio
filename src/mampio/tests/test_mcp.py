@@ -155,6 +155,7 @@ def test_mcp_recipe_tool_does_not_accept_a_user_argument():
         "carbohydrates",
         "fat",
         "preparation_minutes",
+        "servings",
         "ingredients",
         "steps",
     }
@@ -298,7 +299,7 @@ def test_mcp_read_and_update_tools_do_not_accept_a_user_argument():
         "resolve_department": {"name"},
         "list_recipes": {"q", "is_favorite", "limit", "offset", "summary"},
         "set_item_checked": {"name", "checked", "list_id", "item_id"},
-        "add_recipe_to_list": {"recipe_id", "recipe_title", "list_id", "list_title"},
+        "add_recipe_to_list": {"recipe_id", "recipe_title", "list_id", "list_title", "servings"},
         "add_item_to_list": {"name", "quantity", "department", "list_id", "list_title"},
     }
     tools = {tool.name: tool for tool in mcp._tool_manager.list_tools()}

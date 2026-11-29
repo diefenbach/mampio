@@ -5,12 +5,14 @@ and the meal plan. Every record belongs to one user.
 from typing import TYPE_CHECKING
 
 from django.conf import settings
-from django.core.validators import URLValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, URLValidator
 from django.db import models, transaction
 from django.db.models import F
 from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+
+from .validation import SERVINGS_LIMIT
 
 if TYPE_CHECKING:
     # Django adds reverse relations and `<field>_id` attributes at runtime; these declarations tell the type checker.
@@ -226,6 +228,12 @@ class Recipe(models.Model):
     carbohydrates = models.PositiveIntegerField(_("carbohydrates"), null=True, blank=True)
     fat = models.PositiveIntegerField(_("fat"), null=True, blank=True)
     preparation_minutes = models.PositiveIntegerField(_("preparation time"), null=True, blank=True)
+    servings = models.PositiveSmallIntegerField(
+        _("servings"),
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(SERVINGS_LIMIT)],
+    )
     position = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

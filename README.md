@@ -74,10 +74,10 @@ The recipe overview also offers cart and calendar buttons in the top-right corne
 - `get_meal_plan_week`, `set_meal_plan_recipe`, `clear_meal_plan_day`, and `add_meal_plan_week_to_list` expose the same weekly planner through MCP. Week copying requires exactly one existing `list_id` or a new list `title`; repeated calls add quantities again.
 - `set_item_checked` marks an item completed. Pass `list_id` when the name is on more than one list. `checked` defaults to `true`.
 - `add_item_to_list` adds an item. Pass `list_id` or `list_title` to choose the list. Omit the list to use today's list, or create one titled Today.
-- `add_recipe_to_list` copies a recipe's ingredients onto a list. Omit the list to use today's list, or create one titled Today.
+- `add_recipe_to_list` copies a recipe's ingredients onto a list. Omit the list to use today's list, or create one titled Today. Pass `servings` to scale the quantities.
 - `delete_shopping_item` removes an owned entry by ID; `delete_completed_items` removes checked entries from an owned list and returns the deleted count. REST equivalents and the item-addition/recipe-copy endpoints are documented under [Shopping actions](docs/api.md#shopping-actions-and-article-defaults).
 - Confirm `title`, an ISO `date`, and `items` before creating a list.
-- Confirm `title`, `ingredients`, and `steps` before creating a recipe. `image_url`, `calories`, `protein`, `carbohydrates`, `fat`, and `preparation_minutes` are optional.
+- Confirm `title`, `ingredients`, and `steps` before creating a recipe. `image_url`, `calories`, `protein`, `carbohydrates`, `fat`, `preparation_minutes`, and `servings` are optional.
 - Host and origin checks use `DJANGO_ALLOWED_HOSTS` and `DJANGO_CSRF_TRUSTED_ORIGINS`. Override them with `MCP_ALLOWED_HOSTS` and `MCP_ALLOWED_ORIGINS`.
 - In production, Nginx proxies `/mcp` to the MCP container. The process does not call the HTTP API. It uses the shared database and service layer.
 
@@ -138,6 +138,7 @@ The body is either an object with a `recipes` array or the array itself. Every r
       "carbohydrates": 55,
       "fat": 18,
       "preparation_minutes": 25,
+      "servings": 2,
       "ingredients": [
         {"name": "flour", "quantity": "200 g"},
         {"name": "eggs", "quantity": "2"}
@@ -161,6 +162,7 @@ The body is either an object with a `recipes` array or the array itself. Every r
 | `carbohydrates` | no | Whole number of grams of carbohydrates. Omit it or send `null` when unknown. |
 | `fat` | no | Whole number of grams of fat. Omit it or send `null` when unknown. |
 | `preparation_minutes` | no | Whole number of minutes. Omit it or send `null` when unknown. |
+| `servings` | no | Number of servings the quantities are for, 1 to 100. The recipe page and adding to a list can scale the quantities from it. Omit it or send `null` when unknown. |
 | `ingredients` | no | Ordered ingredients. Omit it for a recipe without ingredients. |
 | `ingredients[].name` | yes | Ingredient name |
 | `ingredients[].quantity` | no | Quantity text, for example `500 g` or `2`. An empty string is allowed. |

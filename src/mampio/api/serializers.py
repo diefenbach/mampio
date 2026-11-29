@@ -11,7 +11,9 @@ from rest_framework.fields import empty
 from django.utils.translation import gettext_lazy as _
 from mampio.errors import ServiceError
 from mampio.presenters import recipe_data, shopping_list_data, item_data, article_data
-from mampio.validation import DESCRIPTION_LIMIT, COUNT_LIMIT, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT, clean_count
+from mampio.validation import (
+    DESCRIPTION_LIMIT, COUNT_LIMIT, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT, SERVINGS_LIMIT, clean_count,
+)
 from mampio.models import Article, Department, Recipe, RecipeIngredient, RecipeStep, ShoppingItem, ShoppingList
 from mampio.services import (
     DepartmentResolutionError, create_recipe, create_shopping_list, resolve_department,
@@ -295,6 +297,7 @@ class AddRecipeToListSerializer(StrictSerializer):
 
     list_id = serializers.IntegerField(min_value=1, required=False, allow_null=True)
     list_title = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    servings = WholeNumberField(required=False, allow_null=True, min_value=1, max_value=SERVINGS_LIMIT)
 
 
 class DeletedItemsSerializer(StrictSerializer):
@@ -366,6 +369,7 @@ class RecipeSerializer(StrictUpdateSerializer):
     carbohydrates = WholeNumberField(required=False, allow_null=True, min_value=0, max_value=COUNT_LIMIT)
     fat = WholeNumberField(required=False, allow_null=True, min_value=0, max_value=COUNT_LIMIT)
     preparation_minutes = WholeNumberField(required=False, allow_null=True, min_value=0, max_value=COUNT_LIMIT)
+    servings = WholeNumberField(required=False, allow_null=True, min_value=1, max_value=SERVINGS_LIMIT)
 
     ingredients = RecipeIngredientSerializer(many=True, required=False)
     steps = RecipeStepSerializer(many=True, required=False)
@@ -385,6 +389,7 @@ class RecipeSerializer(StrictUpdateSerializer):
             "carbohydrates",
             "fat",
             "preparation_minutes",
+            "servings",
             "position",
             "ingredients",
             "steps",
