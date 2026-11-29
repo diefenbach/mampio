@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Python 3.10 or newer (CI and the Docker image use 3.13)
+- Python 3.15 (CI and the Docker image use it too)
 - [uv](https://docs.astral.sh/uv/)
 - Docker, for the local PostgreSQL service
 - Chromium, once, if you run the browser tests
