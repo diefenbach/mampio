@@ -36,7 +36,7 @@
     <span>{% translate "Delete completed" %}</span>
   </button>
 </div>
-<div id="items" class="{% if object.hide_completed_items %}hide-completed{% endif %}" data-hide-completed-url="{% url 'mampio:list-hide-completed' object.pk %}" data-reorder-url="{% url 'mampio:item-reorder' object.pk %}">
+<div id="items" class="{% if object.hide_completed_items %}hide-completed{% endif %}" data-hide-completed-url="{% url 'mampio:list-hide-completed' object.pk %}">
   {% include "mampio/lists/partials/grouped_items.html" %}
 </div>
 <div class="modal fade" id="delete-completed-modal" tabindex="-1" aria-labelledby="delete-completed-title" aria-hidden="true">

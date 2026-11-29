@@ -54,7 +54,7 @@
     {% if not ingredients %}
       <p id="empty-ingredients" class="text-secondary">{% translate "No ingredients yet." %}</p>
     {% endif %}
-    <div id="ingredients" data-reorder-url="{% url 'mampio:recipe-ingredient-reorder' recipe.pk %}">
+    <div id="ingredients">
       {% for line in ingredients %}
         {% include "mampio/recipes/partials/read_line.html" with kind="ingredient" %}
       {% endfor %}
@@ -68,7 +68,7 @@
     {% if not recipe.steps.all %}
       <p id="empty-steps" class="text-secondary">{% translate "No steps yet." %}</p>
     {% endif %}
-    <div id="steps" data-reorder-url="{% url 'mampio:recipe-step-reorder' recipe.pk %}">
+    <div id="steps">
       {% for line in recipe.steps.all %}
         {% include "mampio/recipes/partials/read_line.html" with kind="step" %}
       {% endfor %}

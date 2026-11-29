@@ -415,24 +415,6 @@ class RecipeForm(forms.ModelForm):
         }
 
 
-class RecipeLineForm(forms.Form):
-    """Edit either an ingredient name and quantity or the text of a preparation step."""
-
-    def __init__(self, *args, kind="ingredient", **kwargs):
-        super().__init__(*args, **kwargs)
-        if kind == "ingredient":
-            self.fields["name"] = forms.CharField(label=_("Ingredient"), max_length=255)
-            self.fields["quantity"] = forms.CharField(
-                label=_("quantity"), max_length=100, required=False
-            )
-        else:
-            self.fields["text"] = forms.CharField(
-                label=_("Step"),
-                max_length=2000,
-                widget=forms.Textarea(attrs={"rows": 3}),
-            )
-
-
 _FieldT = TypeVar("_FieldT", bound=forms.Field)
 
 

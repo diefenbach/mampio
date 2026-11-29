@@ -38,7 +38,6 @@ from .models import (
     MealPlanEntry,
     Recipe,
     RecipeIngredient,
-    RecipeStep,
     ShoppingItem,
     ShoppingList,
 )
@@ -783,23 +782,6 @@ def import_recipes(
 def reorder_recipes(user: User, recipe_ids: Sequence[int]) -> None:
     """Set recipe positions. The ids must be exactly this user's recipes."""
     _reorder_owned(user.recipes, recipe_ids)
-
-
-def add_recipe_line(
-    recipe: Recipe,
-    kind: Literal["ingredient", "step"],
-    text: str = "",
-    name: str = "",
-    quantity: str = "",
-) -> RecipeIngredient | RecipeStep:
-    """Append an ingredient or a step at the next position."""
-    manager = _recipe_lines(recipe, kind)
-    position = (manager.aggregate(last=Max("position"))["last"] or 0) + 1
-    if kind == "ingredient":
-        return manager.create(
-            name=_normalized_name(name), quantity=(quantity or "").strip(), position=position
-        )
-    return manager.create(text=_normalized_name(text), position=position)
 
 
 @transaction.atomic

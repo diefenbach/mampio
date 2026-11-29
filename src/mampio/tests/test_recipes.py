@@ -293,16 +293,7 @@ def test_recipe_pages_are_private_and_can_send_ingredients_to_a_new_list(client,
     assert 'src="/static/mampio/recipe-detail.js"' in detail_content
     assert detail_content.count('class="row g-2 align-items-end mb-3 edit-only"') == 0
 
-    added = client.post(
-        reverse("mampio:recipe-ingredient-create", args=[recipe.pk]),
-        {"name": "Flour", "quantity": "200 g"},
-        HTTP_HX_REQUEST="true",
-    )
-    assert added.status_code == 200
-    added_content = added.content.decode()
-    assert "Flour" in added_content
-    assert 'class="btn-group edit-only" role="group" aria-label="Ingredient actions"' in added_content
-    client.post(reverse("mampio:recipe-step-create", args=[recipe.pk]), {"text": "Mix"})
+    recipe.ingredients.create(name="Flour", quantity="200 g", position=1)
 
     sent = client.post(reverse("mampio:recipe-add-to-list", args=[recipe.pk]), {"title": "Weekend"})
     shopping_list = ShoppingList.objects.get(user=user, title="Weekend")
@@ -441,58 +432,6 @@ def test_recipe_add_to_list_form_uses_bootstrap_fields(client, user):
     assert 'class="form-select"' in content
     assert 'name="title"' in content
     assert 'class="form-control"' in content
-
-
-@pytest.mark.django_db
-def test_recipe_line_edit_form_vertically_centers_save_button(client, user):
-    client.force_login(user)
-    recipe = create_recipe(user, title="Pancakes", ingredients=[{"name": "Flour", "quantity": "200 g"}])
-    ingredient = recipe.ingredients.get()
-
-    content = client.get(
-        reverse("mampio:recipe-ingredient-update", args=[recipe.pk, ingredient.pk]),
-    ).content.decode()
-
-    assert 'class="card-body py-2 px-3 row g-2 align-items-center"' in content
-
-
-@pytest.mark.django_db
-def test_an_ingredient_name_and_quantity_can_be_changed(client, user):
-    client.force_login(user)
-    recipe = create_recipe(user, title="Pancakes", ingredients=[{"name": "Flour", "quantity": "200 g"}])
-    ingredient = recipe.ingredients.get()
-
-    response = client.post(
-        reverse("mampio:recipe-ingredient-update", args=[recipe.pk, ingredient.pk]),
-        {"name": "  Whole wheat flour  ", "quantity": "300 g"},
-    )
-
-    assert response.status_code == 200
-    content = response.content.decode()
-    assert "Whole wheat flour" in content
-    assert "300 g" in content
-    ingredient.refresh_from_db()
-    assert ingredient.name == "Whole wheat flour"
-    assert ingredient.quantity == "300 g"
-
-
-@pytest.mark.django_db
-def test_another_user_cannot_change_or_delete_an_ingredient(client, user, other_user):
-    recipe = create_recipe(user, title="Pancakes", ingredients=[{"name": "Flour", "quantity": "200 g"}])
-    ingredient = recipe.ingredients.get()
-    client.force_login(other_user)
-
-    update = client.post(
-        reverse("mampio:recipe-ingredient-update", args=[recipe.pk, ingredient.pk]),
-        {"name": "Sugar", "quantity": "1 kg"},
-    )
-    delete = client.post(reverse("mampio:recipe-ingredient-delete", args=[recipe.pk, ingredient.pk]))
-
-    assert update.status_code == 404
-    assert delete.status_code == 404
-    ingredient.refresh_from_db()
-    assert ingredient.name == "Flour"
-    assert ingredient.quantity == "200 g"
 
 
 @pytest.mark.django_db
