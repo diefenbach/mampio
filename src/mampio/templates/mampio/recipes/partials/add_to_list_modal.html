@@ -12,7 +12,8 @@
         {% for error in add_to_list_form.non_field_errors %}
           <div class="alert alert-danger">{{ error }}</div>
         {% endfor %}
-        {% for field in add_to_list_form %}
+        {% for field in add_to_list_form.hidden_fields %}{{ field }}{% endfor %}
+        {% for field in add_to_list_form.visible_fields %}
           <div class="mb-3">
             <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
             {{ field }}

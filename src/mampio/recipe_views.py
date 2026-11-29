@@ -30,7 +30,9 @@ from .recipe_pdf import build_recipe_pdf
 from .services import (
     _normalized_name,
     copy_recipe_to_list,
-    QuantityOverflowError,
+    recipe_servings,
+    scaled_ingredients,
+    ServiceError,
     add_recipe_line,
     reorder_recipe_lines,
     reorder_recipes,
@@ -244,11 +246,27 @@ class RecipeDetailView(UserRecipeMixin, View):
         recipe = get_object_or_404(
             self.get_queryset().prefetch_related("ingredients", "steps"), pk=pk
         )
-        return render(request, "mampio/recipes/detail.html", self._context(request, recipe))
+        servings = self._chosen_servings(request, recipe)
+        return render(
+            request, "mampio/recipes/detail.html", self._context(request, recipe, servings=servings)
+        )
 
-    def _context(self, request, recipe, add_to_list_form=None, add_to_planner_form=None):
+    @staticmethod
+    def _chosen_servings(request: HttpRequest, recipe: Recipe) -> int | None:
+        """Return the servings asked for in `?servings=`; missing or invalid values fall back to the recipe's."""
+        if recipe.servings is None:
+            return None
+        try:
+            return recipe_servings(recipe, request.GET.get("servings") or None)
+        except ServiceError:
+            return recipe.servings
+
+    def _context(self, request, recipe, add_to_list_form=None, add_to_planner_form=None, servings=None):
+        servings = servings or recipe.servings
         return {
             "recipe": recipe,
+            "servings": servings,
+            "ingredients": scaled_ingredients(recipe, servings),
             "add_to_planner_form": (
                 add_to_planner_form if add_to_planner_form is not None
                 else AddRecipeToPlannerForm(auto_id="planner_%s")
@@ -257,7 +275,7 @@ class RecipeDetailView(UserRecipeMixin, View):
             "step_form": RecipeLineForm(kind="step", auto_id="step_%s"),
             "add_to_list_form": (
                 add_to_list_form if add_to_list_form is not None
-                else AddRecipeToListForm(user=request.user)
+                else AddRecipeToListForm(user=request.user, initial={"servings": servings})
             ),
         }
 
@@ -516,9 +534,12 @@ class RecipeAddToListView(LoginRequiredMixin, View):
         title = form.cleaned_data["title"]
         try:
             shopping_list = copy_recipe_to_list(
-                recipe, title=title, shopping_list=form.cleaned_data["shopping_list"]
+                recipe,
+                title=title,
+                shopping_list=form.cleaned_data["shopping_list"],
+                servings=form.cleaned_data["servings"],
             )
-        except QuantityOverflowError as error:
+        except ServiceError as error:
             form.add_error(None, str(error))
             return render(
                 request, "mampio/recipes/detail.html",

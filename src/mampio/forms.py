@@ -14,6 +14,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
 from .departments import department_choices
+from .validation import SERVINGS_LIMIT
 from .api.serializers import RecipeSerializer, ShoppingListSerializer
 from .models import Department, Article, Recipe, RecipeIngredient, RecipeStep, ShoppingItem, ShoppingList
 from .services import _normalized_name, save_article
@@ -277,6 +278,7 @@ _RECIPE_KEYS = {
     "carbohydrates",
     "fat",
     "preparation_minutes",
+    "servings",
 }
 _LIST_KEYS = {"items", "date", "icon"}
 
@@ -382,6 +384,7 @@ class RecipeForm(forms.ModelForm):
         fields = (
             "title",
             "description",
+            "servings",
             "calories",
             "protein",
             "carbohydrates",
@@ -398,6 +401,7 @@ class RecipeForm(forms.ModelForm):
             "carbohydrates": _("Carbohydrates (g)"),
             "fat": _("Fat (g)"),
             "preparation_minutes": _("Preparation time (min)"),
+            "servings": _("Servings"),
             "image": _("Image"),
         }
         widgets = {
@@ -407,6 +411,7 @@ class RecipeForm(forms.ModelForm):
             "carbohydrates": forms.NumberInput(attrs={"min": 0}),
             "fat": forms.NumberInput(attrs={"min": 0}),
             "preparation_minutes": forms.NumberInput(attrs={"min": 0}),
+            "servings": forms.NumberInput(attrs={"min": 1, "max": SERVINGS_LIMIT}),
         }
 
 
@@ -534,6 +539,9 @@ class AddRecipeToListForm(forms.Form):
         max_length=255,
         required=False,
         widget=forms.TextInput(attrs={"class": "form-control"}),
+    )
+    servings = forms.IntegerField(
+        required=False, min_value=1, max_value=SERVINGS_LIMIT, widget=forms.HiddenInput
     )
 
     def __init__(self, *args, user, **kwargs):

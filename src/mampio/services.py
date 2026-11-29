@@ -11,6 +11,7 @@ from difflib import SequenceMatcher
 from collections.abc import Mapping, Sequence
 from datetime import date, timedelta
 from decimal import Decimal
+from fractions import Fraction
 from typing import Any, Literal
 from uuid import uuid4
 
@@ -25,10 +26,11 @@ from django.utils.translation import gettext as _, override
 from accounts.models import User
 
 from .departments import DEFAULT_DEPARTMENTS
+from .quantities import scale_quantity
 from .errors import ObjectNotFoundError, QuantityOverflowError, SelectionMismatchError, ServiceError
 from .validation import (
     NAME_LIMIT, QUANTITY_LIMIT, RECIPE_FIELDS, COUNT_LIMIT, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT,
-    clean_recipe_changes, clean_text,
+    clean_recipe_changes, clean_servings, clean_text,
 )
 from .models import (
     Article,
@@ -723,6 +725,7 @@ def create_recipe(
     carbohydrates: int | None = None,
     fat: int | None = None,
     preparation_minutes: int | None = None,
+    servings: int | None = None,
     ingredients: Sequence[Mapping[str, Any]] | None = None,
     steps: Sequence[str | Mapping[str, Any]] | None = None,
     recipe: Recipe | None = None,
@@ -732,7 +735,7 @@ def create_recipe(
     changes = clean_recipe_changes({
         "title": title, "description": description, "image_url": image_url,
         "calories": calories, "protein": protein, "carbohydrates": carbohydrates,
-        "fat": fat, "preparation_minutes": preparation_minutes,
+        "fat": fat, "preparation_minutes": preparation_minutes, "servings": servings,
         **({"ingredients": list(ingredients)} if ingredients is not None else {}),
         **({"steps": list(steps)} if steps is not None else {}),
     })
@@ -841,26 +844,51 @@ def _ingredient_name_and_quantity(text: str) -> tuple[str, str]:
     return text, ""
 
 
+def recipe_servings(recipe: Recipe, servings: object = None) -> int | None:
+    """Return the servings to show or copy: `servings` when given, otherwise the recipe's own.
+
+    Raises ServiceError for invalid servings, or for servings on a recipe that has none to scale from.
+    """
+    servings = clean_servings(servings)
+    if servings is None:
+        return recipe.servings
+    if recipe.servings is None:
+        raise ServiceError(_("This recipe has no servings to scale from."), field="servings")
+    return servings
+
+
+def scaled_ingredients(recipe: Recipe, servings: int | None) -> list[dict[str, str]]:
+    """Return the recipe's ingredient names and quantities scaled from its servings to `servings`."""
+    factor = Fraction(servings, recipe.servings) if servings and recipe.servings else Fraction(1)
+    return [
+        {"name": line.name, "quantity": scale_quantity(line.quantity, factor)}
+        for line in recipe.ingredients.all()
+    ]
+
+
 @transaction.atomic
-def add_recipe_ingredients_to_list(recipe: Recipe, shopping_list: ShoppingList) -> ShoppingList:
-    """Copy the recipe's ingredients onto a list owned by the same user."""
+def add_recipe_ingredients_to_list(
+    recipe: Recipe, shopping_list: ShoppingList, *, servings: object = None
+) -> ShoppingList:
+    """Copy the recipe's ingredients onto a list owned by the same user, scaled to `servings` when given."""
     if shopping_list.user_id != recipe.user_id:
         raise ServiceError(_("Invalid shopping list."))
-    for ingredient in recipe.ingredients.all():
-        create_item(shopping_list, name=ingredient.name, quantity=ingredient.quantity)
+    for ingredient in scaled_ingredients(recipe, recipe_servings(recipe, servings)):
+        create_item(shopping_list, name=ingredient["name"], quantity=ingredient["quantity"])
     return shopping_list
 
 
 @transaction.atomic
 def copy_recipe_to_list(
-    recipe: Recipe, *, shopping_list: ShoppingList | None = None, title: str = ""
+    recipe: Recipe, *, shopping_list: ShoppingList | None = None, title: str = "", servings: object = None
 ) -> ShoppingList:
     """Create the web UI's new target and copy ingredients as one operation."""
+    servings = recipe_servings(recipe, servings)
     if title:
         shopping_list = create_shopping_list(recipe.user, title=title, date=timezone.localdate())
     if shopping_list is None:
         raise ServiceError(_("Invalid shopping list."))
-    return add_recipe_ingredients_to_list(recipe, shopping_list)
+    return add_recipe_ingredients_to_list(recipe, shopping_list, servings=servings)
 
 
 def owned_recipe(
@@ -1008,11 +1036,16 @@ def add_recipe_to_owned_list(
     recipe_title: str = "",
     list_id: int | None = None,
     list_title: str = "",
+    servings: object = None,
 ) -> ShoppingList:
-    """Copy a recipe's ingredients onto a list belonging to the same user."""
+    """Copy a recipe's ingredients onto a list belonging to the same user, scaled to `servings` when given.
+
+    Invalid servings are refused before a list is looked up or created.
+    """
     recipe = owned_recipe(user, recipe_id=recipe_id, title=recipe_title)
+    servings = recipe_servings(recipe, servings)
     shopping_list = owned_or_today_list(user, list_id=list_id, title=list_title)
-    return add_recipe_ingredients_to_list(recipe, shopping_list)
+    return add_recipe_ingredients_to_list(recipe, shopping_list, servings=servings)
 
 
 @transaction.atomic
@@ -1087,6 +1120,8 @@ def recipe_export_data(recipe: Recipe) -> dict[str, Any]:
         data["fat"] = recipe.fat
     if recipe.preparation_minutes is not None:
         data["preparation_minutes"] = recipe.preparation_minutes
+    if recipe.servings is not None:
+        data["servings"] = recipe.servings
     return data
 
 

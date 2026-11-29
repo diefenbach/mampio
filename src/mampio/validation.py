@@ -14,10 +14,11 @@ DESCRIPTION_LIMIT = 5000
 STEP_LIMIT = 2000
 IMAGE_URL_LIMIT = 500
 COUNT_LIMIT = 2147483647
+SERVINGS_LIMIT = 100
 DEFAULT_LIST_LIMIT = 50
 MAX_LIST_LIMIT = 200
 NUTRITION_FIELDS = ("calories", "protein", "carbohydrates", "fat", "preparation_minutes")
-RECIPE_FIELDS = ("title", "description", "image_url", *NUTRITION_FIELDS)
+RECIPE_FIELDS = ("title", "description", "image_url", "servings", *NUTRITION_FIELDS)
 
 
 def clean_text(value, *, field, limit, required=False, normalize=False):
@@ -57,6 +58,21 @@ def clean_count(value):
         raise ServiceError(_("Enter zero or a positive whole number.")) from None
 
 
+def clean_servings(value):
+    """Return a number of servings from 1 to SERVINGS_LIMIT, or None for None or an empty string.
+
+    Raises ServiceError for anything else, with the same parsing rules as clean_count.
+    """
+    message = _("Enter a whole number of servings from 1 to %(limit)d.") % {"limit": SERVINGS_LIMIT}
+    try:
+        number = clean_count(value)
+    except ServiceError:
+        raise ServiceError(message, field="servings") from None
+    if number is not None and not 1 <= number <= SERVINGS_LIMIT:
+        raise ServiceError(message, field="servings")
+    return number
+
+
 def clean_image_url(value):
     """Return a cleaned http(s) image URL, or an empty string. Raises ServiceError for other URLs.
     """
@@ -89,6 +105,8 @@ def clean_recipe_changes(changes):
     for field in NUTRITION_FIELDS:
         if field in result:
             result[field] = clean_count(result[field])
+    if "servings" in result:
+        result["servings"] = clean_servings(result["servings"])
     for field in ("ingredients", "steps"):
         if field not in result:
             continue

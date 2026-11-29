@@ -38,7 +38,8 @@ def recipe_data(recipe, *, absolute_url=lambda value: value, summary=False):
         "is_favorite": recipe.is_favorite, "picture_url": picture_url,
         "calories": recipe.calories, "protein": recipe.protein,
         "carbohydrates": recipe.carbohydrates, "fat": recipe.fat,
-        "preparation_minutes": recipe.preparation_minutes, "position": recipe.position,
+        "preparation_minutes": recipe.preparation_minutes, "servings": recipe.servings,
+        "position": recipe.position,
         "created_at": recipe.created_at.isoformat(), "updated_at": recipe.updated_at.isoformat(),
     }
     if not summary:
