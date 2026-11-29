@@ -55,15 +55,9 @@ urlpatterns = [
         views.ItemsDeleteCompletedView.as_view(),
         name="items-delete-completed",
     ),
-    path("lists/<int:list_pk>/items/<int:pk>/", views.ItemUpdateView.as_view(), name="item-update"),
     path(
         "lists/<int:list_pk>/items/<int:pk>/toggle/",
         views.ItemToggleView.as_view(),
         name="item-toggle",
-    ),
-    path(
-        "lists/<int:list_pk>/items/<int:pk>/delete/",
-        views.ItemDeleteView.as_view(),
-        name="item-delete",
     ),
 ]

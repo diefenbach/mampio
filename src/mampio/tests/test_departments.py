@@ -4,8 +4,8 @@ import pytest
 from django.urls import reverse
 
 from mampio.api.serializers import ShoppingListSerializer
-from mampio.models import Article, ShoppingItem, ShoppingList
-from mampio.services import create_item, shopping_list_export_data
+from mampio.models import Article, ShoppingList
+from mampio.services import create_item, shopping_list_export_data, update_owned_shopping_item
 
 pytestmark = pytest.mark.django_db
 
@@ -44,17 +44,16 @@ def test_grouping_is_ordered_and_has_a_separate_unassigned_group(client, user, s
     assert "Without department" in html
 
 
-def test_web_create_and_edit_regroup_and_remember(client, user, shopping_list):
+def test_web_create_groups_and_a_changed_department_is_remembered(client, user, shopping_list):
     client.force_login(user)
     response = client.post(reverse("mampio:item-create", args=[shopping_list.pk]),
                            {"name": "Milk", "department": "dairy"}, HTTP_HX_REQUEST="true")
     assert response.status_code == 200
     assert 'data-department="dairy"' in response.content.decode()
     item = shopping_list.items.get()
-    response = client.post(reverse("mampio:item-update", args=[shopping_list.pk, item.pk]),
-                           {"name": "Milk", "department": "fresh"}, HTTP_HX_REQUEST="true")
-    assert response["HX-Retarget"] == "#items"
-    assert 'data-department="fresh"' in response.content.decode()
+    update_owned_shopping_item(user, item_id=item.pk, changes={"department": "fresh"})
+    html = client.get(reverse("mampio:detail", args=[shopping_list.pk])).content.decode()
+    assert 'data-department="fresh"' in html
     assert Article.objects.get(user=user, name="Milk").department_code == "fresh"
     item.refresh_from_db()
     assert item.department_code == "fresh"
@@ -77,14 +76,6 @@ def test_departments_survive_json_roundtrip(shopping_list):
     serializer = ShoppingListSerializer(data=data, context={"user": shopping_list.user})
     assert serializer.is_valid(), serializer.errors
     assert serializer.validated_data["items"][0]["department"] == "dairy"
-
-
-def test_edit_is_scoped_to_owner(client, other_user, shopping_list):
-    item = ShoppingItem.objects.create(shopping_list=shopping_list, name="Milk")
-    client.force_login(other_user)
-    response = client.post(reverse("mampio:item-update", args=[shopping_list.pk, item.pk]),
-                           {"name": "Milk", "department": "dairy"})
-    assert response.status_code == 404
 
 
 def test_saving_old_list_does_not_reset_article_default(client, user, shopping_list):

@@ -12,7 +12,7 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import IntegrityError, transaction
-from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest, HttpResponseRedirect
+from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse, reverse_lazy
@@ -36,7 +36,6 @@ from .services import (
     save_departments,
     create_item,
     delete_completed_items,
-    delete_owned_shopping_item,
     export_records,
     import_recipes,
     import_shopping_lists,
@@ -44,7 +43,6 @@ from .services import (
     week_start_for,
     remember_article,
     reorder_shopping_lists,
-    update_owned_shopping_item,
 )
 
 
@@ -389,49 +387,6 @@ class ItemCreateView(LoginRequiredMixin, View):
         }, status=422)
 
 
-class ItemUpdateView(LoginRequiredMixin, View):
-    """Edit one item on a list belonging to the signed-in user."""
-
-    def get_item(self, request, list_pk, pk):
-        """Return the item, or 404 unless it is on this list of the signed-in user."""
-        return get_object_or_404(
-            ShoppingItem, pk=pk, shopping_list__pk=list_pk, shopping_list__user=request.user
-        )
-
-    def get(self, request, list_pk, pk):
-        """Show the inline edit form for one item."""
-        item = self.get_item(request, list_pk, pk)
-        return render(
-            request,
-            "mampio/lists/partials/item_edit_form.html",
-            {"item": item, "form": ShoppingItemForm(instance=item, user=request.user, auto_id=f"item-{item.pk}-%s")},
-        )
-
-    def post(self, request, list_pk, pk):
-        """Save the item through the shared service and return the regrouped items; invalid input
-        answers 422.
-        """
-        item = self.get_item(request, list_pk, pk)
-        form = ShoppingItemForm(request.POST, instance=item, user=request.user, auto_id=f"item-{item.pk}-%s")
-        if form.is_valid():
-            item = update_owned_shopping_item(request.user, item_id=item.pk, changes=form.cleaned_data)
-            response = render(
-                request, "mampio/lists/partials/grouped_items.html",
-                {"shopping_list": item.shopping_list},
-            )
-            response["HX-Retarget"] = "#items"
-            response["HX-Reswap"] = "innerHTML"
-            return response
-        response = render(
-            request,
-            "mampio/lists/partials/item_edit_form.html",
-            {"item": item, "form": form},
-            status=422,
-        )
-        response["X-Item-Form"] = "true"
-        return response
-
-
 class ItemToggleView(LoginRequiredMixin, View):
     """Mark one item completed or open again."""
 
@@ -450,20 +405,6 @@ class ItemToggleView(LoginRequiredMixin, View):
                 "mampio/lists/partials/grouped_items.html",
                 {"shopping_list": item.shopping_list},
             )
-        return redirect("mampio:detail", pk=list_pk)
-
-
-class ItemDeleteView(LoginRequiredMixin, View):
-    """Delete one item from a list belonging to the signed-in user."""
-
-    def post(self, request, list_pk, pk):
-        """Delete the item from the user's list."""
-        item = get_object_or_404(
-            ShoppingItem, pk=pk, shopping_list__pk=list_pk, shopping_list__user=request.user
-        )
-        delete_owned_shopping_item(request.user, item_id=item.pk)
-        if request.headers.get("HX-Request"):
-            return HttpResponseRedirect("")
         return redirect("mampio:detail", pk=list_pk)
 
 
