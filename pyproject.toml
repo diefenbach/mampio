@@ -18,7 +18,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-  "django-stubs>=5.2,<5.3",
+  "django-stubs>=5.2,<6.2",
   "djangorestframework-stubs>=3.16,<4",
   "pyright>=1.1.414,<1.2",
   "pytest>=8.3,<10",
@@ -30,7 +30,7 @@ dev = [
 ]
 docs = [
   "myst-parser>=5.2,<6",
-  "sphinx>=9.0.4,<9.1",
+  "sphinx>=9.0.4,<9.3",
   "sphinx-rtd-theme>=3.0,<4",
 ]
 
