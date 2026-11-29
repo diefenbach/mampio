@@ -40,6 +40,29 @@ const assets = [
   ["htmx.org", "LICENSE", "htmx/LICENSE"],
   ["sortablejs", "Sortable.min.js", "sortablejs/Sortable.min.js"],
   ["sortablejs", "LICENSE", "sortablejs/LICENSE"],
+  // Fraunces with its optical-size axis and Nunito, both variable in weight (served instead of Google Fonts).
+  [
+    "@fontsource-variable/fraunces",
+    "files/fraunces-latin-opsz-normal.woff2",
+    "fonts/fraunces-latin-opsz-normal.woff2",
+  ],
+  [
+    "@fontsource-variable/fraunces",
+    "files/fraunces-latin-ext-opsz-normal.woff2",
+    "fonts/fraunces-latin-ext-opsz-normal.woff2",
+  ],
+  ["@fontsource-variable/fraunces", "LICENSE", "fonts/fraunces-LICENSE"],
+  [
+    "@fontsource-variable/nunito",
+    "files/nunito-latin-wght-normal.woff2",
+    "fonts/nunito-latin-wght-normal.woff2",
+  ],
+  [
+    "@fontsource-variable/nunito",
+    "files/nunito-latin-ext-wght-normal.woff2",
+    "fonts/nunito-latin-ext-wght-normal.woff2",
+  ],
+  ["@fontsource-variable/nunito", "LICENSE", "fonts/nunito-LICENSE"],
 ];
 
 async function validateVersions(root, modules) {
