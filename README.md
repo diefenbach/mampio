@@ -5,7 +5,7 @@
 [![Docs](https://img.shields.io/website?url=https%3A%2F%2Fdocs.mampio.com&label=docs&up_message=docs.mampio.com)](https://docs.mampio.com)
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Fmampio.com&label=website&up_message=mampio.com)](https://mampio.com)
 
-A private, responsive shopping list application built with Django 5.2 LTS. It uses server-rendered Django templates, HTMX for small partial updates, Bootstrap 5.3, and SortableJS for ordering.
+A private, responsive shopping list application built with Django 6.1. It uses server-rendered Django templates, HTMX for small partial updates, Bootstrap 5.3, and SortableJS for ordering.
 
 ## Features
 
@@ -46,7 +46,7 @@ The recipe overview also offers cart and calendar buttons in the top-right corne
 
 ### Web application
 
-- Django 5.2 templates and class-based views. HTMX updates items in place. SortableJS is used only for reordering.
+- Django 6.1 templates and class-based views. HTMX updates items in place. SortableJS is used only for reordering.
 - Bootstrap 5.3, with touch targets large enough for a phone.
 - English source strings. German is the default interface language.
 - Sign-up with email confirmation or Google, email sign-in, password reset, logout, and the Django admin.
