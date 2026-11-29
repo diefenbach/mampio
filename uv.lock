@@ -442,69 +442,6 @@ socialaccount = [
 ]
 
 [[package]]
-name = "django-easy-kitchen"
-version = "0.7.0"
-source = { virtual = "." }
-dependencies = [
-    { name = "django" },
-    { name = "django-allauth", extra = ["socialaccount"] },
-    { name = "djangorestframework" },
-    { name = "drf-spectacular", extra = ["sidecar"] },
-    { name = "gunicorn" },
-    { name = "mcp" },
-    { name = "pillow" },
-    { name = "psycopg", extra = ["binary"] },
-    { name = "reportlab" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "django-stubs" },
-    { name = "djangorestframework-stubs" },
-    { name = "pyright" },
-    { name = "pytest" },
-    { name = "pytest-django" },
-    { name = "pytest-playwright" },
-    { name = "pytest-xdist" },
-    { name = "ruff" },
-]
-docs = [
-    { name = "myst-parser" },
-    { name = "sphinx" },
-    { name = "sphinx-rtd-theme" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "django", specifier = ">=5.2,<5.3" },
-    { name = "django-allauth", extras = ["socialaccount"], specifier = ">=65.13,<66" },
-    { name = "djangorestframework", specifier = ">=3.18.2,<3.19" },
-    { name = "drf-spectacular", extras = ["sidecar"], specifier = ">=0.30,<0.31" },
-    { name = "gunicorn", specifier = ">=27.0.1,<28" },
-    { name = "mcp", specifier = ">=2.3,<2.4" },
-    { name = "pillow", specifier = ">=13,<14" },
-    { name = "psycopg", extras = ["binary"], specifier = ">=3.2,<4" },
-    { name = "reportlab", specifier = ">=5.1.2,<6" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "django-stubs", specifier = ">=5.2,<5.3" },
-    { name = "djangorestframework-stubs", specifier = ">=3.16,<4" },
-    { name = "pyright", specifier = ">=1.1.414,<1.2" },
-    { name = "pytest", specifier = ">=8.3,<10" },
-    { name = "pytest-django", specifier = ">=4.9,<5" },
-    { name = "pytest-playwright", specifier = ">=0.7,<1" },
-    { name = "pytest-xdist", specifier = ">=3.6,<4" },
-    { name = "ruff", specifier = ">=0.17.6,<0.18" },
-]
-docs = [
-    { name = "myst-parser", specifier = ">=5.2,<6" },
-    { name = "sphinx", specifier = ">=9.0.4,<9.1" },
-    { name = "sphinx-rtd-theme", specifier = ">=3.0,<4" },
-]
-
-[[package]]
 name = "django-stubs"
 version = "5.2.9"
 source = { registry = "https://pypi.org/simple" }
@@ -817,6 +754,69 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/19/74/a633ee74eb36c44aa6d1095e7cc5569bebf04342ee146178e2d36600708b/jsonschema_specifications-2025.9.1.tar.gz", hash = "sha256:b540987f239e745613c7a9176f3edb72b832a4ac465cf02712288397832b5e8d", size = 32855, upload-time = "2025-09-08T01:34:59.186Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/41/45/1a4ed80516f02155c51f51e8cedb3c1902296743db0bbc66608a0db2814f/jsonschema_specifications-2025.9.1-py3-none-any.whl", hash = "sha256:98802fee3a11ee76ecaca44429fda8a41bff98b00a0f2838151b113f210cc6fe", size = 18437, upload-time = "2025-09-08T01:34:57.871Z" },
+]
+
+[[package]]
+name = "mampio"
+version = "0.7.0"
+source = { virtual = "." }
+dependencies = [
+    { name = "django" },
+    { name = "django-allauth", extra = ["socialaccount"] },
+    { name = "djangorestframework" },
+    { name = "drf-spectacular", extra = ["sidecar"] },
+    { name = "gunicorn" },
+    { name = "mcp" },
+    { name = "pillow" },
+    { name = "psycopg", extra = ["binary"] },
+    { name = "reportlab" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "django-stubs" },
+    { name = "djangorestframework-stubs" },
+    { name = "pyright" },
+    { name = "pytest" },
+    { name = "pytest-django" },
+    { name = "pytest-playwright" },
+    { name = "pytest-xdist" },
+    { name = "ruff" },
+]
+docs = [
+    { name = "myst-parser" },
+    { name = "sphinx" },
+    { name = "sphinx-rtd-theme" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "django", specifier = ">=5.2,<5.3" },
+    { name = "django-allauth", extras = ["socialaccount"], specifier = ">=65.13,<66" },
+    { name = "djangorestframework", specifier = ">=3.18.2,<3.19" },
+    { name = "drf-spectacular", extras = ["sidecar"], specifier = ">=0.30,<0.31" },
+    { name = "gunicorn", specifier = ">=27.0.1,<28" },
+    { name = "mcp", specifier = ">=2.3,<2.4" },
+    { name = "pillow", specifier = ">=13,<14" },
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.2,<4" },
+    { name = "reportlab", specifier = ">=5.1.2,<6" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "django-stubs", specifier = ">=5.2,<5.3" },
+    { name = "djangorestframework-stubs", specifier = ">=3.16,<4" },
+    { name = "pyright", specifier = ">=1.1.414,<1.2" },
+    { name = "pytest", specifier = ">=8.3,<10" },
+    { name = "pytest-django", specifier = ">=4.9,<5" },
+    { name = "pytest-playwright", specifier = ">=0.7,<1" },
+    { name = "pytest-xdist", specifier = ">=3.6,<4" },
+    { name = "ruff", specifier = ">=0.17.6,<0.18" },
+]
+docs = [
+    { name = "myst-parser", specifier = ">=5.2,<6" },
+    { name = "sphinx", specifier = ">=9.0.4,<9.1" },
+    { name = "sphinx-rtd-theme", specifier = ">=3.0,<4" },
 ]
 
 [[package]]

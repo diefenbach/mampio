@@ -19,10 +19,10 @@ const projectRoot = fileURLToPath(new URL("../", import.meta.url));
 const modules = join(projectRoot, "node_modules");
 
 async function fixture(t) {
-  const root = await mkdtemp(join(tmpdir(), "easy-kitchen-vendor-test-"));
+  const root = await mkdtemp(join(tmpdir(), "mampio-vendor-test-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   await copyFile(join(projectRoot, "package-lock.json"), join(root, "package-lock.json"));
-  const destination = join(root, "src/easy_kitchen/static/easy_kitchen/vendor");
+  const destination = join(root, "src/mampio/static/mampio/vendor");
   return { root, modules, destination };
 }
 

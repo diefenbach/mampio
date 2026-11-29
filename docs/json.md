@@ -1,6 +1,6 @@
 # JSON import and export
 
-The same document shape is used by the import pages, the export page, and the API. Export writes `easykitchen.json`. Import creates new records for the signed-in user and ignores foreign ids.
+The same document shape is used by the import pages, the export page, and the API. Export writes `mampio.json`. Import creates new records for the signed-in user and ignores foreign ids.
 
 ## Export
 

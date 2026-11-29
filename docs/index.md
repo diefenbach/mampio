@@ -1,8 +1,8 @@
-# EasyKitchen
+# Mampio
 
-EasyKitchen is a private shopping-list and recipe app. It is built with Django 5.2 LTS, server-rendered templates, HTMX for small updates, Bootstrap 5.3, and SortableJS for ordering.
+Mampio is a private shopping-list and recipe app. It is built with Django 5.2 LTS, server-rendered templates, HTMX for small updates, Bootstrap 5.3, and SortableJS for ordering.
 
-Each account sees only its own lists, recipes, and articles. The web UI, the REST API, and the MCP server call the same operations in `easy_kitchen/services.py`.
+Each account sees only its own lists, recipes, and articles. The web UI, the REST API, and the MCP server call the same operations in `mampio/services.py`.
 
 ```{toctree}
 :maxdepth: 2
@@ -26,4 +26,4 @@ development
 
 ## Source
 
-The code lives at [github.com/diefenbach/easy-kitchen](https://github.com/diefenbach/easy-kitchen). English is the source language. German is the default interface language.
+The code lives at [github.com/diefenbach/mampio](https://github.com/diefenbach/mampio). English is the source language. German is the default interface language.

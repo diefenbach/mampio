@@ -8,5 +8,5 @@ fi
 
 VERSION="$1"
 
-docker build --platform=linux/amd64 -t registry.iqpp.de/iqpp/easykitchen:$VERSION .
-docker push registry.iqpp.de/iqpp/easykitchen:$VERSION
+docker build --platform=linux/amd64 -t registry.iqpp.de/iqpp/mampio:$VERSION .
+docker push registry.iqpp.de/iqpp/mampio:$VERSION

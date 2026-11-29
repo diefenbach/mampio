@@ -23,7 +23,7 @@ INSTALLED_APPS = [
     "drf_spectacular_sidecar",
     "accounts",
     # Listed before allauth so its templates override allauth's.
-    "easy_kitchen",
+    "mampio",
     "allauth",
     "allauth.account",
     "allauth.socialaccount",
@@ -72,7 +72,7 @@ MEDIA_URL = "/media/"
 MEDIA_ROOT = SRC_DIR / "media"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "account_login"
-LOGIN_REDIRECT_URL = "easy_kitchen:home"
+LOGIN_REDIRECT_URL = "mampio:home"
 LOGOUT_REDIRECT_URL = "account_login"
 AUTH_USER_MODEL = "accounts.User"
 
@@ -90,12 +90,12 @@ ACCOUNT_CONFIRM_EMAIL_ON_GET = False
 ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True
 ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE = False
 ACCOUNT_SESSION_REMEMBER = True
-ACCOUNT_EMAIL_SUBJECT_PREFIX = "[EasyKitchen] "
+ACCOUNT_EMAIL_SUBJECT_PREFIX = "[Mampio] "
 # Google verifies addresses, so a Google login may sign in to the account with the same email.
 SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
 SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
 SOCIALACCOUNT_AUTO_SIGNUP = True
-DEFAULT_FROM_EMAIL = os.environ.get("DJANGO_DEFAULT_FROM_EMAIL", "EasyKitchen <noreply@localhost>")
+DEFAULT_FROM_EMAIL = os.environ.get("DJANGO_DEFAULT_FROM_EMAIL", "Mampio <noreply@localhost>")
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 
@@ -118,20 +118,20 @@ SOCIALACCOUNT_PROVIDERS = google_provider_from_environment()
 REST_FRAMEWORK = {
     # The DRF token as the standard `Authorization: Bearer <token>`; DRF's own `Token <token>` is not accepted.
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "easy_kitchen.authentication.BearerTokenAuthentication",
+        "mampio.authentication.BearerTokenAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 SPECTACULAR_SETTINGS = {
-    "TITLE": "EasyKitchen API",
+    "TITLE": "Mampio API",
     "DESCRIPTION": "Private shopping lists and recipes for the authenticated user.",
     "VERSION": "0.7.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "SERVE_PERMISSIONS": ["rest_framework.permissions.IsAuthenticated"],
     "SERVE_AUTHENTICATION": [
-        "easy_kitchen.authentication.BearerTokenAuthentication",
+        "mampio.authentication.BearerTokenAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
     "SWAGGER_UI_DIST": "SIDECAR",

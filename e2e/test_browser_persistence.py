@@ -5,8 +5,8 @@ requests.
 import pytest
 from playwright.sync_api import expect
 
-from easy_kitchen.models import ShoppingItem, ShoppingList
-from easy_kitchen.services import create_recipe
+from mampio.models import ShoppingItem, ShoppingList
+from mampio.services import create_recipe
 
 
 pytestmark = [pytest.mark.e2e, pytest.mark.django_db(transaction=True)]

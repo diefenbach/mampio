@@ -1,6 +1,6 @@
 # MCP server
 
-A second process of the same image serves streamable HTTP at `/mcp` on port `8001`. It uses the shared database and `easy_kitchen/services.py`. It does not call the HTTP API.
+A second process of the same image serves streamable HTTP at `/mcp` on port `8001`. It uses the shared database and `mampio/services.py`. It does not call the HTTP API.
 
 Tools have no user argument. Records belong to the owner of the DRF token in `Authorization: Bearer <token>`.
 
@@ -144,12 +144,12 @@ Setting and clearing a date are idempotent. Their annotations indicate that they
 Nginx proxies `/mcp` to the MCP container:
 
 ```yaml
-command: ["python", "-m", "easy_kitchen.mcp_server"]
+command: ["python", "-m", "mampio.mcp_server"]
 ```
 
 ```nginx
 location /mcp {
-    proxy_pass http://kitchen-mcp:8001;
+    proxy_pass http://mampio-mcp:8001;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header Authorization $http_authorization;
@@ -157,13 +157,13 @@ location /mcp {
 }
 ```
 
-Clients call `https://kitchen.iqpp.de/mcp`. Host and origin checks use `DJANGO_ALLOWED_HOSTS` and `DJANGO_CSRF_TRUSTED_ORIGINS`. Override them with `MCP_ALLOWED_HOSTS` and `MCP_ALLOWED_ORIGINS` when the public host differs, for example an ngrok URL.
+Clients call `https://app.mampio.com/mcp`. Host and origin checks use `DJANGO_ALLOWED_HOSTS` and `DJANGO_CSRF_TRUSTED_ORIGINS`. Override them with `MCP_ALLOWED_HOSTS` and `MCP_ALLOWED_ORIGINS` when the public host differs, for example an ngrok URL.
 
 ## Local process
 
 ```sh
 DJANGO_SETTINGS_MODULE=project.settings.development PYTHONPATH=src POSTGRES_HOST=localhost \
-  uv run --env-file .env python -m easy_kitchen.mcp_server
+  uv run --env-file .env python -m mampio.mcp_server
 ```
 
 Cursor can point `mcp.json` at `http://127.0.0.1:8001/mcp` or at a tunnel in front of that port. Use a token created on the same database the process is using.

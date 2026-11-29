@@ -3,7 +3,7 @@
 import pytest
 from playwright.sync_api import expect
 
-from easy_kitchen.models import Article, ShoppingItem, ShoppingList
+from mampio.models import Article, ShoppingItem, ShoppingList
 
 
 pytestmark = [pytest.mark.e2e, pytest.mark.django_db(transaction=True)]

@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 from playwright.sync_api import expect
 
-from easy_kitchen.services import create_item, create_shopping_list
+from mampio.services import create_item, create_shopping_list
 
 
 @pytest.mark.e2e

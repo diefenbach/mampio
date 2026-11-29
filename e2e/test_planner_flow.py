@@ -7,8 +7,8 @@ from datetime import date
 import pytest
 from playwright.sync_api import expect
 
-from easy_kitchen.models import MealPlanEntry, ShoppingList
-from easy_kitchen.services import create_recipe
+from mampio.models import MealPlanEntry, ShoppingList
+from mampio.services import create_recipe
 
 
 @pytest.mark.e2e
@@ -30,7 +30,7 @@ def test_weekly_planning_with_autocomplete_and_merged_shopping_list(authenticate
     expect(search).to_have_value("Onion soup")
     monday.get_by_role("button", name="Save plan", exact=True).click()
     expect(monday.get_by_role("link", name="Onion soup", exact=True)).to_be_visible()
-    expect(monday.locator(".planner-recipe-picture")).to_have_attribute("src", "/static/easy_kitchen/recipe-placeholder.svg")
+    expect(monday.locator(".planner-recipe-picture")).to_have_attribute("src", "/static/mampio/recipe-placeholder.svg")
     expect(monday.locator("input.recipe-search")).to_have_count(0)
     expect(monday.get_by_role("button", name="Save plan", exact=True)).to_have_count(0)
 
@@ -204,7 +204,7 @@ def test_planner_searches_only_titles_and_combines_terms(authenticated_page, use
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("width", [1280, 390])
 def test_recipe_suggestions_show_pictures_on_the_left(authenticated_page, user, live_server, width):
-    picture_url = f"{live_server.url}/static/easy_kitchen/logo.png"
+    picture_url = f"{live_server.url}/static/mampio/logo.png"
     title = "Soup with a picture and a long title for a relaxed weekday dinner"
     create_recipe(user, title=title, image_url=picture_url)
     create_recipe(user, title="Soup without a picture")
@@ -229,7 +229,7 @@ def test_recipe_suggestions_show_pictures_on_the_left(authenticated_page, user, 
 
     for name in ("Soup without a picture", "Soup with a missing picture"):
         fallback = day.get_by_role("option", name=name, exact=True).locator("img")
-        expect(fallback).to_have_attribute("src", "/static/easy_kitchen/recipe-placeholder.svg")
+        expect(fallback).to_have_attribute("src", "/static/mampio/recipe-placeholder.svg")
         expect(fallback).to_have_js_property("complete", True)
         assert fallback.evaluate("image => image.naturalWidth > 0")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")

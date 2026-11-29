@@ -8,7 +8,7 @@ export default [
       ".venv/**",
       "staticfiles/**",
       "docs/_build/**",
-      "src/easy_kitchen/static/easy_kitchen/vendor/**",
+      "src/mampio/static/mampio/vendor/**",
     ],
   },
   js.configs.recommended,
@@ -17,7 +17,7 @@ export default [
     languageOptions: { globals: globals.node },
   },
   {
-    files: ["src/easy_kitchen/static/easy_kitchen/**/*.js"],
+    files: ["src/mampio/static/mampio/**/*.js"],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: "module",

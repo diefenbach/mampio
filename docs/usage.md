@@ -1,4 +1,4 @@
-# Using EasyKitchen
+# Using Mampio
 
 Sign in with a Django account. Every list, recipe, and article belongs to that user.
 

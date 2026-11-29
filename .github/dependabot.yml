@@ -11,7 +11,7 @@ updates:
         patterns: ["*"]
 
   # Two groups: tooling (lint, format) is not shipped and its PRs pass on their own. The frontend libraries are
-  # copied into src/easy_kitchen/static/easy_kitchen/vendor/, which Dependabot does not rebuild, so their PR fails
+  # copied into src/mampio/static/mampio/vendor/, which Dependabot does not rebuild, so their PR fails
   # `vendor:check` until someone runs `npm run vendor:build` and commits the result; then check the pages.
   - package-ecosystem: npm
     directory: /

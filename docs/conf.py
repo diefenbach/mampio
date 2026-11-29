@@ -1,4 +1,4 @@
-"""Sphinx configuration for the EasyKitchen documentation on Read the Docs."""
+"""Sphinx configuration for the Mampio documentation, published at https://docs.mampio.com."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 _ROOT = Path(__file__).resolve().parents[1]
 _PYPROJECT = tomllib.loads((_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 
-project = "EasyKitchen"
+project = "Mampio"
 author = "Kai Diefenbach"
 copyright = "2026, Kai Diefenbach"
 release = _PYPROJECT["project"]["version"]
@@ -36,11 +36,11 @@ templates_path = ["_templates"]
 html_static_path = ["_static"]
 html_theme = "sphinx_rtd_theme"
 html_logo = "_static/logo.png"
-html_title = "EasyKitchen"
+html_title = "Mampio"
 html_context = {
     "display_github": True,
     "github_user": "diefenbach",
-    "github_repo": "easy-kitchen",
+    "github_repo": "mampio",
     "github_version": "main",
     "conf_py_path": "/docs/",
 }
