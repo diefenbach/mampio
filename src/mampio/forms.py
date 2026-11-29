@@ -152,7 +152,7 @@ class BaseArticleEditorFormSet(BaseModelFormSet):
     def add_fields(self, form, index):
         """Limit each row's hidden id to the user's articles, so a foreign id is invalid."""
         super().add_fields(form, index)
-        form.fields["id"].queryset = self.get_queryset()
+        _field(form, "id", forms.ModelChoiceField).queryset = self.get_queryset()
 
     def clean(self):
         """Reject foreign or duplicate rows and names that collide, ignoring case, with another saved
@@ -229,7 +229,7 @@ class BaseDepartmentEditorFormSet(BaseModelFormSet):
     def add_fields(self, form, index):
         """Limit each row's hidden id to the user's departments, so a foreign id is invalid."""
         super().add_fields(form, index)
-        form.fields["id"].queryset = self.get_queryset()
+        _field(form, "id", forms.ModelChoiceField).queryset = self.get_queryset()
 
     def clean(self):
         """Reject foreign or duplicate rows and names that collide, ignoring case, with another saved
@@ -570,13 +570,14 @@ class OrderedEditorLineFormSet(BaseInlineFormSet):
         department.
         """
         super().add_fields(form, index)
-        form.fields["id"].queryset = self.get_queryset()
+        _field(form, "id", forms.ModelChoiceField).queryset = self.get_queryset()
         if "department" in form.fields:
-            form.fields["department"].queryset = self.instance.user.departments.all()
-            form.fields["department"].to_field_name = "code"
+            department = _field(form, "department", forms.ModelChoiceField)
+            department.queryset = self.instance.user.departments.all()
+            department.to_field_name = "code"
             if not hasattr(self, "department_options"):
                 self.department_options = department_choices(self.instance.user)
-            form.fields["department"].choices = self.department_options
+            department.choices = self.department_options
             form.initial["department"] = form.instance.department_code
 
     def save_ordered(self):

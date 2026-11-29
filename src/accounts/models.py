@@ -55,7 +55,8 @@ class User(AbstractUser):
         recipes: "RelatedManager[Recipe]"
         meal_plan_entries: "RelatedManager[MealPlanEntry]"
 
-    username = None
+    # Sign-in is by email; removing AbstractUser's username field is not something the stubs can describe.
+    username = None  # pyright: ignore[reportAssignmentType]
     email = models.EmailField(_("email address"), unique=True)
 
     USERNAME_FIELD = "email"
@@ -65,7 +66,8 @@ class User(AbstractUser):
     # Email-only manager; replaces AbstractUser's username-based one, whose type the stubs expect here.
     objects = UserManager()  # pyright: ignore[reportAssignmentType]
 
-    class Meta:
+    # The stubs type AbstractUser.Meta with plain-str verbose names; a fresh Meta with lazy translations is correct Django.
+    class Meta:  # pyright: ignore[reportIncompatibleVariableOverride]
         verbose_name = _("user")
         verbose_name_plural = _("users")
         constraints = [models.UniqueConstraint(Lower("email"), name="accounts_user_unique_email_ignoring_case")]

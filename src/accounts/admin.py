@@ -11,17 +11,19 @@ from .models import User
 class UserCreationForm(BaseUserCreationForm):
     """Admin form for adding a user by email and password."""
 
-    class Meta:
+    class Meta(BaseUserCreationForm.Meta):
         model = User
         fields = ("email",)
+        field_classes = {}
 
 
 class UserEditForm(UserChangeForm):
     """Admin form for changing every field of a user."""
 
-    class Meta:
+    class Meta(UserChangeForm.Meta):
         model = User
         fields = "__all__"
+        field_classes = {}
 
 
 @admin.register(User)
