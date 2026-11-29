@@ -1427,3 +1427,21 @@ msgstr[1] "%(count)s Artikel"
 
 msgid "done"
 msgstr "erledigt"
+
+msgid "Servings"
+msgstr "Portionen"
+
+msgid "servings"
+msgstr "Portionen"
+
+msgid "Fewer servings"
+msgstr "Weniger Portionen"
+
+msgid "More servings"
+msgstr "Mehr Portionen"
+
+msgid "This recipe has no servings to scale from."
+msgstr "Für dieses Rezept ist keine Portionenzahl hinterlegt, von der umgerechnet werden kann."
+
+msgid "Enter a whole number of servings from 1 to %(limit)d."
+msgstr "Gib eine ganze Zahl von 1 bis %(limit)d Portionen ein."

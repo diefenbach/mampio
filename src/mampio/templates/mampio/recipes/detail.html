@@ -44,14 +44,17 @@
   {% include "mampio/recipes/partials/facts.html" with facts_class="card-body pt-3" %}
 </header>
 
-<section class="card shadow-sm mb-4">
+<section id="ingredients-section" class="card shadow-sm mb-4">
   <div class="card-body">
-    <h2 class="h4">{% translate "Ingredients" %}</h2>
-    {% if not recipe.ingredients.all %}
+    <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-2">
+      <h2 class="h4 mb-0">{% translate "Ingredients" %}</h2>
+      {% if servings %}{% include "mampio/recipes/partials/servings_control.html" %}{% endif %}
+    </div>
+    {% if not ingredients %}
       <p id="empty-ingredients" class="text-secondary">{% translate "No ingredients yet." %}</p>
     {% endif %}
     <div id="ingredients" data-reorder-url="{% url 'mampio:recipe-ingredient-reorder' recipe.pk %}">
-      {% for line in recipe.ingredients.all %}
+      {% for line in ingredients %}
         {% include "mampio/recipes/partials/read_line.html" with kind="ingredient" %}
       {% endfor %}
     </div>

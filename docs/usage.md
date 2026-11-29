@@ -23,7 +23,9 @@ Open **Edit articles** from the account menu to rename or delete an article. Del
 
 ## Recipes
 
-A recipe has a title, a description, one picture, optional calories, protein, carbohydrates, fat, and preparation time, ordered ingredients, and ordered cooking steps.
+A recipe has a title, a description, one picture, optional calories, protein, carbohydrates, fat, preparation time, and servings, ordered ingredients, and ordered cooking steps.
+
+When a recipe has servings, its page shows **Servings** with − and + next to the ingredients. Changing the number recalculates every number in the quantities: `200 g` becomes `400 g`, `½ TL` becomes `1 TL`, `1–2 EL` becomes `2–4 EL`, and `1 Stück (ca. 100 g)` becomes `2 Stück (ca. 200 g)`. Text without numbers, such as `Nach Geschmack`, stays as it is. Fractions are shown as kitchen fractions (`1 ½`), decimals keep a comma, and amounts of ten or more are rounded to whole numbers. The stored recipe does not change; the page address keeps the chosen number (`?servings=4`), and **Add to a shopping list** copies the recalculated quantities.
 
 - The picture is a file uploaded in the app, or an image URL from the API, MCP, or JSON import. The uploaded file is shown when both are present.
 - An ingredient has a name and a quantity, in the same way a shopping-list item does.
