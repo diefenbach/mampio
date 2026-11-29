@@ -46,7 +46,7 @@ class UserManager(BaseUserManager["User"]):
 
 
 class User(AbstractUser):
-    """A person using EasyKitchen, identified by their email address."""
+    """A person using Mampio, identified by their email address."""
 
     if TYPE_CHECKING:
         shopping_lists: "RelatedManager[ShoppingList]"

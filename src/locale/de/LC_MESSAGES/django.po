@@ -1,11 +1,11 @@
-# German translations for EasyKitchen.
+# German translations for Mampio.
 msgid ""
 msgstr ""
 "Project-Id-Version: django-easy-kitchen\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2026-11-03 17:05+0100\n"
 "PO-Revision-Date: 2026-10-30 16:11+0100\n"
-"Last-Translator: EasyKitchen\n"
+"Last-Translator: Mampio\n"
 "Language-Team: German\n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
@@ -62,8 +62,8 @@ msgid "Could not tell whether this is a shopping list or a recipe."
 msgstr "Es ist nicht erkennbar, ob das eine Einkaufsliste oder ein Rezept ist."
 
 #: src/mampio/forms.py:174
-msgid "The JSON does not match the EasyKitchen format."
-msgstr "Das JSON entspricht nicht dem EasyKitchen-Format."
+msgid "The JSON does not match the Mampio format."
+msgstr "Das JSON entspricht nicht dem Mampio-Format."
 
 #: src/mampio/forms.py:183
 msgid "Image URL"
@@ -1408,8 +1408,8 @@ msgstr "oder"
 msgid "Continue with %(provider)s"
 msgstr "Weiter mit %(provider)s"
 
-msgid "New to EasyKitchen?"
-msgstr "Neu bei EasyKitchen?"
+msgid "New to Mampio?"
+msgstr "Neu bei Mampio?"
 
 msgid "Create an account"
 msgstr "Konto erstellen"

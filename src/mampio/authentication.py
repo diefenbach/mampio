@@ -29,7 +29,7 @@ class BearerTokenScheme(OpenApiAuthenticationExtension):
 
 
 def signed_in_user(request: HttpRequest | Request) -> User:
-    """Return the EasyKitchen user of a request behind a login, or refuse it with 403.
+    """Return the Mampio user of a request behind a login, or refuse it with 403.
 
     Django types `request.user` as any user or `AnonymousUser`; views behind `LoginRequiredMixin` or DRF's
     `IsAuthenticated` always have a `User`. This narrows the type and fails loudly if that ever stops being true.

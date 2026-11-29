@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}EasyKitchen{% endblock %}</title>
+  <title>{% block title %}Mampio{% endblock %}</title>
   <link rel="icon" href="{% static 'mampio/logo.png' %}" type="image/png">
   <link rel="apple-touch-icon" href="{% static 'mampio/logo.png' %}">
   <link href="{% static 'mampio/vendor/bootstrap/css/bootstrap.min.css' %}" rel="stylesheet">
@@ -18,9 +18,9 @@
 <body{% if user.is_authenticated %} hx-history="false"{% endif %}>
   <nav class="navbar navbar-expand mb-4">
     <div class="container">
-      <a class="navbar-brand" href="{% url 'mampio:home' %}" aria-label="Easy Kitchen">
+      <a class="navbar-brand" href="{% url 'mampio:home' %}" aria-label="Mampio">
         <img class="brand-mark" src="{% static 'mampio/logo.png' %}" alt="" width="512" height="512">
-        <span class="brand-word">Easy Kitchen</span>
+        <span class="brand-word">Mampio</span>
       </a>
       {% if user.is_authenticated %}
         {% with url_name=request.resolver_match.url_name %}

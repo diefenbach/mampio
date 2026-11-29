@@ -1,4 +1,4 @@
-"""MCP server: the EasyKitchen tools for AI assistants, authenticated with the user's Bearer token.
+"""MCP server: the Mampio tools for AI assistants, authenticated with the user's Bearer token.
 
 Each tool calls the same services as the web UI and the REST API; run it with `python -m
 mampio.mcp_server`.
@@ -109,7 +109,7 @@ class StrictMCPServer(MCPServer):
 
 
 mcp = StrictMCPServer(
-    "EasyKitchen",
+    "Mampio",
     version="0.7.0",
     instructions=(
         "Read and change shopping lists and recipes for the user authenticated by the request token. "
@@ -318,8 +318,8 @@ def _reorder_recipe_children(ctx, recipe_id, line_ids, kind):
 
 
 def user_from_authorization(authorization: str | None) -> User:
-    """Resolve the EasyKitchen user from an `Authorization: Bearer <token>` header."""
-    message = "Send the user's EasyKitchen token in the Authorization header: Bearer <token>."
+    """Resolve the Mampio user from an `Authorization: Bearer <token>` header."""
+    message = "Send the user's Mampio token in the Authorization header: Bearer <token>."
     scheme, _, key = (authorization or "").partition(" ")
     if scheme.lower() != "bearer":
         raise ToolError(message)
@@ -329,7 +329,7 @@ def user_from_authorization(authorization: str | None) -> User:
     try:
         user, _token = TokenAuthentication().authenticate_credentials(key)
     except AuthenticationFailed:
-        raise ToolError("The EasyKitchen token is invalid.") from None
+        raise ToolError("The Mampio token is invalid.") from None
     return user
 
 

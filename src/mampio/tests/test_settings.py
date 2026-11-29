@@ -52,7 +52,7 @@ def _production_environment(monkeypatch):
         "POSTGRES_USER": "easykitchen",
         "POSTGRES_PASSWORD": "easykitchen",
         "POSTGRES_HOST": "postgres",
-        "DJANGO_DEFAULT_FROM_EMAIL": "EasyKitchen <noreply@example.test>",
+        "DJANGO_DEFAULT_FROM_EMAIL": "Mampio <noreply@example.test>",
         "EMAIL_HOST": "smtp.example.test",
     }.items():
         monkeypatch.setenv(name, value)
@@ -65,7 +65,7 @@ def test_production_settings_send_mail_over_smtp(monkeypatch):
 
     assert production.EMAIL_BACKEND == "django.core.mail.backends.smtp.EmailBackend"
     assert production.EMAIL_HOST == "smtp.example.test"
-    assert production.DEFAULT_FROM_EMAIL == "EasyKitchen <noreply@example.test>"
+    assert production.DEFAULT_FROM_EMAIL == "Mampio <noreply@example.test>"
 
 
 def test_production_settings_require_an_smtp_host(monkeypatch):

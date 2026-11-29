@@ -17,8 +17,8 @@ def test_pages_show_the_wordmark_logo(client, user):
     client.force_login(user)
     content = client.get(reverse("mampio:home")).content.decode()
     assert "mampio/logo.png" in content
-    assert ">Easy Kitchen</span>" in content
-    assert 'aria-label="Easy Kitchen"' in content
+    assert ">Mampio</span>" in content
+    assert 'aria-label="Mampio"' in content
 
 
 @pytest.mark.django_db

@@ -361,7 +361,7 @@ class ImportForm(forms.Form):
             serializer.is_valid(raise_exception=True)
         except DRFValidationError as error:
             raise forms.ValidationError(
-                _("The JSON does not match the EasyKitchen format.")
+                _("The JSON does not match the Mampio format.")
             ) from error
         return serializer.validated_data
 

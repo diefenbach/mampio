@@ -1,16 +1,16 @@
 openapi: 3.1.0
 info:
-  title: EasyKitchen API
+  title: Mampio API
   version: 1.0.0
   description: |
-    Private shopping lists for the authenticated EasyKitchen user. Use this API to
+    Private shopping lists for the authenticated Mampio user. Use this API to
     read lists and create a new list with its items. Never expose the API token
     in responses.
 servers:
   - url: https://kitchen.iqpp.de/api/v1
     description: Production
 security:
-  - EasyKitchenToken: []
+  - MampioToken: []
 paths:
   /departments/:
     get:
@@ -97,7 +97,7 @@ paths:
           $ref: '#/components/responses/NotFound'
 components:
   securitySchemes:
-    EasyKitchenToken:
+    MampioToken:
       type: apiKey
       in: header
       name: Authorization

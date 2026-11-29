@@ -1,4 +1,4 @@
-# EasyKitchen development conventions
+# Mampio development conventions
 
 Project-specific rules. General working rules and engineering principles come from the maintainer's global agent
 conventions (`~/Development/agents/AGENTS.md`); where they disagree, this file wins.

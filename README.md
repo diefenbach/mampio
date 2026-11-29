@@ -1,4 +1,4 @@
-# EasyKitchen
+# Mampio
 
 A private, responsive shopping list application built with Django 5.2 LTS. It uses server-rendered Django templates, HTMX for small partial updates, Bootstrap 5.3, and SortableJS for ordering.
 
@@ -187,7 +187,7 @@ The service is available only at `localhost:5432` and stores its data in the `ea
 docker compose ps
 ```
 
-Then start EasyKitchen locally:
+Then start Mampio locally:
 
 ```sh
 cp .env.example .env

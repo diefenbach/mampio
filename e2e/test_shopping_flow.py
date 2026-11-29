@@ -50,7 +50,7 @@ def test_saved_articles_are_suggested_and_can_be_renamed(authenticated_page):
     expect(page.get_by_role("alert").filter(has_text="Articles updated.")).to_be_visible()
     expect(page.get_by_label("Article", exact=True)).to_have_value("Räuchertofu")
 
-    page.get_by_role("link", name="Easy Kitchen").click()
+    page.get_by_role("link", name="Mampio").click()
     page.get_by_role("link", name="Vorrat").click()
     expect(page.locator('#articles option[value="Räuchertofu"]')).to_have_count(1)
     expect(page.locator('#articles option[value="Naturtofu"]')).to_have_count(0)
@@ -99,7 +99,7 @@ def test_articles_return_to_the_page_they_were_opened_from(authenticated_page):
     page.get_by_role("link", name="Vorrat").click()
     expect(page.get_by_role("heading", name="Vorrat")).to_be_visible()
 
-    page.get_by_role("link", name="Easy Kitchen").click()
+    page.get_by_role("link", name="Mampio").click()
     open_account_menu(page)
     page.get_by_role("link", name="Edit articles", exact=True).click()
     page.locator("main").get_by_role("link", name="Shopping lists").click()
@@ -592,7 +592,7 @@ def test_logged_in_user_sees_swagger_ui(page, live_server, user):
         page.goto(f"{live_server.url}/api/v1/")
 
         swagger = page.locator("#swagger-ui")
-        expect(swagger.get_by_text("EasyKitchen API")).to_be_visible()
+        expect(swagger.get_by_text("Mampio API")).to_be_visible()
         for path in (
             "/api/v1/shopping-lists/",
             "/api/v1/shopping-lists/{id}/",
