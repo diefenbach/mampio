@@ -55,3 +55,17 @@ def test_home_next_week_meal_and_planner_link(authenticated_page, user):
     expect(section.get_by_role("link", name="Next week dinner", exact=True)).to_be_visible()
     section.get_by_role("link", name="View meal planner", exact=True).click()
     expect(page).to_have_url(re.compile(rf"/planner/\?week={next_monday.isoformat()}$"))
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("width", [1280, 390, 360])
+def test_brand_name_shows_next_to_the_logo_without_crowding_the_navigation(authenticated_page, width):
+    page = authenticated_page
+    page.set_viewport_size({"width": width, "height": 844})
+    word = page.locator(".navbar-brand .brand-word")
+    expect(word).to_be_visible()
+    word_box = word.bounding_box()
+    first_nav_button = page.locator(".navbar .btn").first.bounding_box()
+    assert word_box["x"] + word_box["width"] < first_nav_button["x"]
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
