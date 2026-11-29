@@ -437,8 +437,8 @@ class ItemToggleView(LoginRequiredMixin, View):
     """Mark one item completed or open again."""
 
     def post(self, request, list_pk, pk):
-        """Toggle the item's checked state; HTMX gets the updated item, others are redirected to the
-        list.
+        """Toggle the item's checked state; HTMX gets the regrouped items (completed items move down),
+        others are redirected to the list.
         """
         item = get_object_or_404(
             ShoppingItem, pk=pk, shopping_list__pk=list_pk, shopping_list__user=request.user
@@ -448,8 +448,8 @@ class ItemToggleView(LoginRequiredMixin, View):
         if request.headers.get("HX-Request"):
             return render(
                 request,
-                "mampio/lists/partials/item.html",
-                {"item": item, "shopping_list": item.shopping_list},
+                "mampio/lists/partials/grouped_items.html",
+                {"shopping_list": item.shopping_list},
             )
         return redirect("mampio:detail", pk=list_pk)
 

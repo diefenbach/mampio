@@ -207,6 +207,31 @@ body.editing .btn-group.edit-actions > .btn.edit-only:last-child {
 .list-card:hover { box-shadow: 0 .6rem 1.2rem rgba(90, 62, 40, .1) !important; }
 .list-back-button { --bs-btn-padding-x: .75rem; }
 .list-detail-header { background-color: #fffdfb; border-left: .35rem solid var(--ek-blush) !important; }
+.department-group { margin-bottom: 1.25rem; }
+.department-heading {
+  align-items: baseline;
+  color: var(--ek-sage-dark);
+  display: flex;
+  font-family: Nunito, system-ui, sans-serif;
+  font-size: .8rem;
+  font-weight: 700;
+  gap: .5rem;
+  letter-spacing: .06em;
+  margin: 0 0 .4rem .9rem;
+  text-transform: uppercase;
+}
+.department-count { color: rgba(62, 74, 56, .55); font-weight: 600; }
+.department-count::before { content: "· "; }
+.department-done { color: var(--ek-sage); font-weight: 600; letter-spacing: 0; text-transform: none; }
+.department-items {
+  background: #fffdfb;
+  border: 1px solid var(--ek-line);
+  border-radius: 1.25rem;
+  box-shadow: 0 .35rem 1.1rem rgba(90, 62, 40, .05);
+  overflow: hidden;
+}
+.shopping-item + .shopping-item { border-top: 1px solid var(--ek-line); }
+.department-group.is-done .department-items { opacity: .8; }
 .shopping-item.checked { opacity: .62; }
 .shopping-item.checked .item-name,
 .shopping-item.checked .item-quantity { text-decoration: line-through; }

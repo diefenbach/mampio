@@ -1,9 +1,15 @@
 {% load i18n departments %}
 {% department_groups shopping_list as groups %}
 {% for group in groups %}
-  <section class="department-group mb-4" data-department="{{ group.value }}" aria-labelledby="department-{{ group.value|default:'none' }}">
-    <h2 class="h5 mb-3" id="department-{{ group.value|default:'none' }}">{{ group.label }}</h2>
-    {% for item in group.items %}{% include "mampio/lists/partials/item.html" %}{% endfor %}
+  <section class="department-group{% if group.done %} is-done{% endif %}" data-department="{{ group.value }}" aria-labelledby="department-{{ group.value|default:'none' }}">
+    <h2 class="department-heading" id="department-{{ group.value|default:'none' }}">
+      <span class="department-label">{{ group.label }}</span>
+      <span class="department-count" aria-label="{% blocktranslate count count=group.count %}{{ count }} item{% plural %}{{ count }} items{% endblocktranslate %}">{{ group.count }}</span>
+      {% if group.done %}<span class="department-done"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "done" %}</span>{% endif %}
+    </h2>
+    <div class="department-items">
+      {% for item in group.items %}{% include "mampio/lists/partials/item.html" %}{% endfor %}
+    </div>
   </section>
 {% empty %}
   <p id="empty-message" class="text-center text-secondary py-4 mb-0">{% translate "No items yet." %}</p>
