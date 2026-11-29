@@ -57,6 +57,7 @@ The body is either an object with a `recipes` array or the array itself. Every r
       "carbohydrates": 55,
       "fat": 18,
       "preparation_minutes": 25,
+      "servings": 2,
       "ingredients": [
         {"name": "flour", "quantity": "200 g"},
         {"name": "eggs", "quantity": "2"}
@@ -80,6 +81,7 @@ The body is either an object with a `recipes` array or the array itself. Every r
 | `carbohydrates` | no | Whole number of grams of carbohydrates. Omit it or send `null` when unknown. |
 | `fat` | no | Whole number of grams of fat. Omit it or send `null` when unknown. |
 | `preparation_minutes` | no | Whole number of minutes. Omit it or send `null` when unknown. |
+| `servings` | no | Number of servings the quantities are for, 1 to 100. The recipe page and adding to a list can scale the quantities from it. Omit it or send `null` when unknown. |
 | `ingredients` | no | Ordered ingredients. Omit it for a recipe without ingredients. |
 | `ingredients[].name` | yes | Ingredient name |
 | `ingredients[].quantity` | no | Quantity text, for example `500 g` or `2`. An empty string is allowed. |

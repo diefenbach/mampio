@@ -37,7 +37,7 @@ The checked-state convenience tool and general item update use the same service 
 | `get_article` | Read one owned saved article by `article_id`. |
 | `get_department` | Read one owned department by `department_id`. |
 | `create_shopping_list` | Create a list. Confirm `title`, an ISO `date`, and `items` first. |
-| `create_recipe` | Create a recipe. Confirm `title`, `ingredients`, and `steps` first. `image_url`, `calories`, `protein`, `carbohydrates`, `fat`, and `preparation_minutes` are optional. |
+| `create_recipe` | Create a recipe. Confirm `title`, `ingredients`, and `steps` first. `image_url`, `calories`, `protein`, `carbohydrates`, `fat`, `preparation_minutes`, and `servings` are optional. |
 | `update_recipe` | Edit an owned recipe by `recipe_id` or unique `recipe_title`. Pass only fields to change in `changes`; omitted fields are preserved. |
 | `update_shopping_item` | Edit an owned `item_id` using `changes` (`name`, `quantity`, `department`, `checked`). Quantity replaces the previous amount. |
 | `delete_shopping_item` | Delete an owned shopping entry by `item_id`, retaining its list and saved article. Missing or foreign IDs return an error. |
@@ -58,7 +58,7 @@ The checked-state convenience tool and general item update use the same service 
 | `set_recipe_favorite` | Set `is_favorite` to `true` or `false` for an owned `recipe_id` or unique `recipe_title`. |
 | `set_item_checked` | Set checked state by owned `item_id` (preferred), or an unambiguous `name` and optional `list_id`. Duplicate names are rejected. `checked` defaults to `true`. |
 | `add_item_to_list` | Add an item. Pass `list_id` or `list_title`. Omit the list to use today's list, or create one titled Today. |
-| `add_recipe_to_list` | Copy a recipe's ingredients onto a list. Omit the list to use today's list, or create one titled Today. |
+| `add_recipe_to_list` | Copy a recipe's ingredients onto a list. Omit the list to use today's list, or create one titled Today. Pass `servings` to scale the quantities from the recipe's own servings. |
 | `get_meal_plan_week` | Read a seven-day Monday–Sunday plan. Pass an ISO `week` date, or omit it for the current local week. |
 | `set_meal_plan_recipe` | Plan one recipe for an ISO `date`, by owned `recipe_id` or unambiguous `recipe_title`. Replaces an occupied day. |
 | `clear_meal_plan_day` | Remove the planned recipe for an ISO `date`. Repeating the call leaves the day empty. |
@@ -70,7 +70,7 @@ Use `list_recipes` to find the recipe, then call `update_recipe` with its `recip
 
 For example, `{"recipe_id": 11, "changes": {"fat": 65, "carbohydrates": 50}}` updates only those two nutrition fields. These are illustrative values, not calculated nutrition facts.
 
-`changes` accepts `title`, `description`, `image_url`, `calories`, `protein`, `carbohydrates`, `fat`, `preparation_minutes`, `ingredients`, and `steps`. Omitted fields remain unchanged. Explicit `null` clears a numeric field; zero is stored as zero. Empty strings clear the description or image URL. A title must remain non-empty. Supplied ingredient and step arrays replace the entire corresponding collection; `[]` removes all entries. An empty `changes` object preserves the recipe. Invalid changes leave the entire recipe unchanged. Repeating the same update is idempotent.
+`changes` accepts `title`, `description`, `image_url`, `calories`, `protein`, `carbohydrates`, `fat`, `preparation_minutes`, `servings`, `ingredients`, and `steps`. Omitted fields remain unchanged. Explicit `null` clears a numeric field; zero is stored as zero. Empty strings clear the description or image URL. A title must remain non-empty. Supplied ingredient and step arrays replace the entire corresponding collection; `[]` removes all entries. An empty `changes` object preserves the recipe. Invalid changes leave the entire recipe unchanged. Repeating the same update is idempotent.
 
 ## Reading, deleting, sorting and importing
 
@@ -113,7 +113,7 @@ REST PATCH bodies contain the fields directly, without a `changes` wrapper. The 
 | `delete_shopping_item(item_id)` | `DELETE /api/v1/shopping-items/{id}/` | MCP returns `item_id` and `deleted: true`; REST returns 204. The list and saved article remain. |
 | `delete_completed_items(list_id)` | `POST /api/v1/shopping-lists/{id}/delete-completed/` | Returns `list_id` and `deleted_count`. Only checked entries on that list are removed. |
 | `add_item_to_list` | `POST /api/v1/shopping-lists/{id}/add-item/` | Send `name`, optional `quantity` and `department`; returns the added or merged item with its ID. |
-| `add_recipe_to_list` | `POST /api/v1/recipes/{id}/add-to-list/` | Send optional `list_id` or `list_title`; returns the resulting list including items. |
+| `add_recipe_to_list` | `POST /api/v1/recipes/{id}/add-to-list/` | Send optional `list_id` or `list_title` and optional `servings`; returns the resulting list including items. |
 
 Deletion tools require IDs of existing owned objects and never create lists. Deleting an already deleted item returns an error (REST 404). Deleting completed entries again on an unchanged list returns `deleted_count: 0`. No articles are deleted.
 
