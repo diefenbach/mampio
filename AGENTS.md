@@ -11,7 +11,7 @@ conventions (`~/Development/agents/AGENTS.md`); where they disagree, this file w
 - Put business operations that are shared by the web UI and API in `mampio/services.py`.
 - Use the environment-specific settings modules deliberately: `development` for local Django work, `production` in the Docker image, and `test` for pytest. Read configuration only from environment variables.
 - Use `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, and `POSTGRES_PORT` for database configuration; do not introduce `DATABASE_URL` or dotenv-loading dependencies.
-- `docker-compose.yaml` exists only for the local PostgreSQL service. Develop the Django app locally with `uv run --env-file .env python src/manage.py runserver`; the production Compose stack lives separately.
+- `docker-compose.yaml` exists only for the local PostgreSQL service (port 5450). Set up with `bin/setup`, start the app and the MCP server locally with `bin/run` (ports 8050 and 8051), and run every CI check with `bin/test`; the production Compose stack lives separately.
 - Keep source assets in `src/mampio/static/`. Generated `staticfiles/` are production output for the shared Nginx volume and must never be committed.
 - Do not commit or push directly to `main` for runtime or user-visible application changes; they go through a pull request.
 - Documentation-only and housekeeping changes (`docs/`, `AGENTS.md`, `README.md` without matching `src/` changes, and CI tweaks such as skipping deploy for those paths) do not need a separate GitHub branch or pull request. Commit sensible chunks on `main`, push, and let CI on `main` run; production deploy is skipped when only non-runtime paths changed (see `.github/workflows/ci-cd.yml`).
