@@ -1419,3 +1419,11 @@ msgstr "Konto erstellen"
 
 msgid "Already have an account?"
 msgstr "Schon ein Konto?"
+
+msgid "%(count)s item"
+msgid_plural "%(count)s items"
+msgstr[0] "%(count)s Artikel"
+msgstr[1] "%(count)s Artikel"
+
+msgid "done"
+msgstr "erledigt"

@@ -10,7 +10,11 @@ register = template.Library()
 
 @register.simple_tag
 def department_groups(shopping_list):
-    """Keep the saved item order within each nonempty department."""
+    """Group the list's items by department, in the user's department order, skipping empty ones.
+
+    Within a department the open items come first and the completed ones after them, each in their saved
+    order. Every group has its item count and whether all of its items are completed.
+    """
     departments = list(shopping_list.user.departments.all())
     groups = {department.pk: [] for department in departments}
     groups[None] = []
@@ -20,8 +24,17 @@ def department_groups(shopping_list):
     labels[None] = _("Without department")
     codes = {department.pk: department.code for department in departments}
     codes[None] = ""
-    return [{"value": codes[key], "label": labels[key], "items": items}
-            for key, items in groups.items() if items]
+    return [
+        {
+            "value": codes[key],
+            "label": labels[key],
+            "items": sorted(items, key=lambda item: item.checked),
+            "count": len(items),
+            "done": all(item.checked for item in items),
+        }
+        for key, items in groups.items()
+        if items
+    ]
 
 
 @register.simple_tag
