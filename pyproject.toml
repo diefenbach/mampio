@@ -1,5 +1,5 @@
 [project]
-name = "django-easy-kitchen"
+name = "mampio"
 version = "0.7.0"
 description = "A simple, private shopping list application."
 readme = "README.md"
