@@ -194,7 +194,7 @@ body.editing .btn-group.edit-actions > .btn.edit-only:last-child {
   border-bottom-right-radius: var(--ek-action-btn-radius) !important;
 }
 @media (max-width: 575.98px) {
-  .navbar-brand .brand-word { display: none; }
+  .navbar-brand .brand-word { font-size: 1.25rem; }
   body.editing .detail-header-toolbar {
     flex-wrap: wrap;
     row-gap: .75rem;
