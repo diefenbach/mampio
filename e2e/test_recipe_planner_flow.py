@@ -23,19 +23,19 @@ def test_recipe_detail_can_plan_a_recipe_using_a_date_modal(authenticated_page, 
     shopping = actions.get_by_role("button", name="Add to a shopping list", exact=True)
     pdf_box = pdf.bounding_box()
     actions_box = actions.bounding_box()
-    assert abs(pdf_box["x"] + pdf_box["width"] - actions_box["x"] - actions_box["width"]) <= 1
     assert pdf_box["x"] > shopping.bounding_box()["x"]
     for action in (trigger, shopping, pdf):
-        if width < 768:
-            expect(action.locator("span")).to_be_hidden()
-        else:
-            expect(action.locator("span")).to_be_visible()
+        expect(action.locator("span:visible")).to_have_count(1)
     expect(toolbar.get_by_role("button", name="Plan recipe", exact=True)).to_have_count(0)
     expect(toolbar.get_by_role("link", name="Download PDF", exact=True)).to_have_count(0)
-    back = page.locator(".list-back-button").bounding_box()
-    assert actions_box["x"] > back["x"] + back["width"]
-    assert abs(actions_box["y"] + actions_box["height"] / 2 - back["y"] - back["height"] / 2) <= 1
-    assert actions_box["y"] < page.locator("header").bounding_box()["y"]
+    # The actions stay fixed to the bottom of the screen: a full-width bar on phones, a centred pill on wide screens.
+    assert abs(actions_box["y"] + actions_box["height"] - 844) <= 1 if width < 768 else 844 - actions_box["y"] - actions_box["height"] > 8
+    if width < 768:
+        assert actions_box["width"] >= width - 1
+    else:
+        assert abs(actions_box["x"] + actions_box["width"] / 2 - width / 2) <= 1
+    page.mouse.wheel(0, 2000)
+    expect(actions).to_be_in_viewport()
     assert float(edit.evaluate("element => getComputedStyle(element).borderTopRightRadius").rstrip("px")) > 0
     trigger.click()
     modal = page.get_by_role("dialog", name="Add to meal planner", exact=True)
@@ -71,7 +71,7 @@ def test_recipe_shopping_list_form_opens_in_a_modal(
     page = authenticated_page
     page.set_viewport_size({"width": width, "height": 844})
     page.goto(f"{live_server.url}/recipes/{recipe.pk}/")
-    trigger = page.get_by_role("button", name="Add to a shopping list", exact=True)
+    trigger = page.locator("#recipe-actions").get_by_role("button", name="Add to a shopping list", exact=True)
     trigger.click()
     modal = page.get_by_role("dialog", name="Add to a shopping list", exact=True)
     expect(modal).to_be_visible()
@@ -141,3 +141,20 @@ def test_recipe_overview_image_actions_use_the_chosen_recipe(authenticated_page,
     page.goto(overview_url)
     expect(soup_card.get_by_role("button", name="Plan recipe", exact=True)).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("width", [1280, 390])
+def test_the_last_step_is_not_hidden_behind_the_actions(authenticated_page, user, live_server, width):
+    recipe = create_recipe(user, title="Soup", steps=[f"Step {number}" for number in range(1, 16)])
+    page = authenticated_page
+    page.set_viewport_size({"width": width, "height": 844})
+    page.goto(f"{live_server.url}/recipes/{recipe.pk}/")
+    page.mouse.wheel(0, 10000)
+    last = page.locator(".recipe-line", has_text="Step 15")
+    expect(last).to_be_in_viewport()
+    actions = page.locator("#recipe-actions").bounding_box()
+    step = last.bounding_box()
+    assert step["y"] + step["height"] <= actions["y"]
+

@@ -1445,3 +1445,10 @@ msgstr "Für dieses Rezept ist keine Portionenzahl hinterlegt, von der umgerechn
 
 msgid "Enter a whole number of servings from 1 to %(limit)d."
 msgstr "Gib eine ganze Zahl von 1 bis %(limit)d Portionen ein."
+
+msgctxt "recipe action"
+msgid "Plan"
+msgstr "Planen"
+
+msgid "To list"
+msgstr "Zur Liste"
