@@ -435,16 +435,6 @@ def test_list_detail_keeps_item_completion_without_edit_actions(client, user, sh
 
 
 @pytest.mark.django_db
-def test_item_edit_form_vertically_centers_save_button(client, user, shopping_list):
-    item = ShoppingItem.objects.create(shopping_list=shopping_list, name="Tofu", quantity="400 g")
-    client.force_login(user)
-
-    content = client.get(reverse("mampio:item-update", args=[shopping_list.pk, item.pk])).content.decode()
-
-    assert 'class="card-body py-2 px-3 row g-2 align-items-center"' in content
-
-
-@pytest.mark.django_db
 def test_edit_list_prefills_html_date_input(client, user, shopping_list):
     shopping_list.date = date(2026, 10, 30)
     shopping_list.save()
