@@ -489,9 +489,15 @@ class MealPlanDayForm(forms.Form):
         widget=forms.Select(attrs={"class": "form-select"}),
     )
 
-    def __init__(self, *args, user, **kwargs):
+    def __init__(self, *args, user, recipes: list[Recipe] | None = None, **kwargs):
+        """Validate against the user's recipes; render `recipes` (already loaded by the caller, so
+        the seven forms of a week share one query) instead of querying the catalog again.
+        """
         super().__init__(*args, **kwargs)
-        _field(self, "recipe", forms.ModelChoiceField).queryset = Recipe.objects.filter(user=user).order_by("title", "pk")
+        field = _field(self, "recipe", forms.ModelChoiceField)
+        field.queryset = Recipe.objects.filter(user=user).order_by("title", "pk")
+        if recipes is not None:
+            field.choices = [("", field.empty_label), *((recipe.pk, field.label_from_instance(recipe)) for recipe in recipes)]
 
 
 class AddRecipeToPlannerForm(forms.Form):

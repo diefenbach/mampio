@@ -6,7 +6,8 @@ from datetime import date, timedelta
 from unittest.mock import patch
 
 import pytest
-from django.db import IntegrityError
+from django.db import IntegrityError, connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import translation
 
@@ -377,3 +378,35 @@ def test_clearing_a_planned_recipe_does_not_show_a_status_message(client, user):
     assert response.status_code == 200
     assert not MealPlanEntry.objects.filter(user=user, date=week).exists()
     assert not list(response.context["messages"])
+
+
+@pytest.mark.django_db
+def test_planner_week_loads_the_recipe_catalog_once_for_all_day_forms(client, user):
+    client.force_login(user)
+    week = week_start_for(date(2026, 11, 3))
+
+    def recipe_queries(count):
+        user.recipes.all().delete()
+        recipes = [create_recipe(user, title=f"Recipe {index}") for index in range(count)]
+        with CaptureQueriesContext(connection) as queries:
+            content = client.get(reverse("mampio:planner"), {"week": week.isoformat()}).content.decode()
+        assert content.count(f'<option value="{recipes[-1].pk}">') == 7
+        return [query["sql"] for query in queries if 'FROM "shopping_recipe"' in query["sql"]]
+
+    one, five = recipe_queries(1), recipe_queries(5)
+    assert len(one) == len(five)
+    # One query for the seven day selects, one for the autocomplete data.
+    assert len(five) == 2
+
+
+@pytest.mark.django_db
+def test_planner_rejects_assigning_another_users_recipe(client, user, other_user):
+    client.force_login(user)
+    day = date(2026, 11, 3)
+    private = create_recipe(other_user, title="Private")
+
+    response = client.post(reverse("mampio:planner-assign"), {"date": day.isoformat(), "recipe": private.pk,
+                                                               "week_start": week_start_for(day).isoformat()})
+
+    assert response.status_code == 302
+    assert not MealPlanEntry.objects.filter(user=user).exists()
