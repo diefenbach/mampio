@@ -18,7 +18,7 @@ from uuid import uuid4
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import CharField, Exists, F, Manager, Max, Model, OuterRef, Q
+from django.db.models import CharField, Exists, F, Manager, Max, Model, OuterRef, Q, QuerySet
 from django.utils import timezone
 from django.utils.text import slugify
 from django.utils.translation import gettext as _, override
@@ -393,10 +393,19 @@ def save_article(user: User, name: str, article: Article | None = None,
     return article
 
 
+def _lock_in_pk_order[M: Model](queryset: QuerySet[M]) -> list[M]:
+    """Lock every row of a user's catalog in primary-key order and return the rows.
+
+    Every catalog write takes these locks first and in the same order, so two concurrent writers queue
+    for the first row instead of each holding a row the other needs (a PostgreSQL deadlock).
+    """
+    return list(queryset.select_for_update().order_by("pk"))
+
+
 @transaction.atomic
 def save_articles(user: User, records: Sequence[Mapping[str, Any]], deleted_ids: Sequence[int]) -> None:
     """Save an article draft atomically, permitting name swaps and name reuse after deletion."""
-    existing = {article.pk: article for article in user.articles.select_for_update()}
+    existing = {article.pk: article for article in _lock_in_pk_order(user.articles.all())}
     ids = [record["id"] for record in records if record["id"] is not None]
     all_ids = [*ids, *deleted_ids]
     if len(all_ids) != len(set(all_ids)) or not set(all_ids) <= existing.keys():
@@ -425,7 +434,7 @@ def save_articles(user: User, records: Sequence[Mapping[str, Any]], deleted_ids:
 @transaction.atomic
 def save_departments(user: User, records: Sequence[Mapping[str, Any]], deleted_ids: Sequence[int]) -> None:
     """Save only this user's department draft, keeping existing codes and references stable."""
-    existing = {department.pk: department for department in user.departments.select_for_update()}
+    existing = {department.pk: department for department in _lock_in_pk_order(user.departments.all())}
     ids = [record["id"] for record in records if record["id"] is not None]
     all_ids = [*ids, *deleted_ids]
     if len(all_ids) != len(set(all_ids)) or not set(all_ids) <= existing.keys():
@@ -522,7 +531,8 @@ def update_owned_shopping_list(user: User, *, list_id: int, changes: Mapping[str
 @transaction.atomic
 def update_owned_article(user: User, *, article_id: int, changes: Mapping[str, Any]) -> Article:
     """Change an article default without rewriting existing shopping-list entries."""
-    article = user.articles.select_for_update().filter(pk=article_id).first()
+    _lock_in_pk_order(user.articles.all())
+    article = user.articles.filter(pk=article_id).first()
     if article is None:
         raise ObjectNotFoundError(_("Article not found."))
     values = _checked_changes(changes, {"name", "department"})
@@ -538,7 +548,8 @@ def update_owned_article(user: User, *, article_id: int, changes: Mapping[str, A
 @transaction.atomic
 def update_owned_department(user: User, *, department_id: int, changes: Mapping[str, Any]) -> Department:
     """Rename an owned department, preserving its stable code and all references."""
-    department = user.departments.select_for_update().filter(pk=department_id).first()
+    _lock_in_pk_order(user.departments.all())
+    department = user.departments.filter(pk=department_id).first()
     if department is None:
         raise ObjectNotFoundError(_("Department not found."))
     values = _checked_changes(changes, {"name"})
