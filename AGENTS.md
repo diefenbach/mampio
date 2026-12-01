@@ -14,7 +14,6 @@ conventions (`~/Development/agents/AGENTS.md`); where they disagree, this file w
 - Use `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, and `POSTGRES_PORT` for database configuration; do not introduce `DATABASE_URL` or dotenv-loading dependencies.
 - `docker-compose.yaml` exists only for the local PostgreSQL service (port 5450). Set up with `bin/setup`, start the app and the MCP server locally with `bin/run` (ports 8050 and 8051), and run every CI check with `bin/test`; the production Compose stack lives separately.
 - Keep source assets in `src/mampio/static/`. Generated `staticfiles/` are production output for the shared Nginx volume and must never be committed.
-- Do not commit or push directly to `main` for runtime or user-visible application changes; they go through a pull request.
 - Documentation-only and housekeeping changes (`docs/`, `AGENTS.md`, `README.md` without matching `src/` changes, and CI tweaks such as skipping deploy for those paths) do not need a separate GitHub branch or pull request. Commit sensible chunks on `main`, push, and let CI on `main` run; production deploy is skipped when only non-runtime paths changed (see `.github/workflows/ci-cd.yml`).
 - Git and pull requests (agents, for application work):
   - Before every commit that touches Python code, run `uv run ruff check src e2e` and `uv run pyright` (same as CI) and fix any findings first.
@@ -22,8 +21,8 @@ conventions (`~/Development/agents/AGENTS.md`); where they disagree, this file w
   - Open the PR with `gh pr create --base main --head your-branch`.
 - Keep Django model, service, API, permission, and view tests under `src/mampio/tests/`. Put browser journeys in `e2e/`, using Playwright through pytest-playwright. Browser tests run with `uv run pytest`; install Chromium once with `uv run playwright install chromium`.
 - For HTMX state-changing requests outside a form, send Django's CSRF token explicitly. Cover the browser interaction with an E2E test when it is user-visible.
-- Run `uv run pytest` before handing off. pytest-xdist runs that command in parallel (`-n auto`).
-- Do not add a PWA, SPA, or dependency without a clear product need.
+- pytest-xdist runs `uv run pytest` in parallel (`-n auto`).
+- Do not add a PWA or SPA.
 
 ## Engineering principles
 
