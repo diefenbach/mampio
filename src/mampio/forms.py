@@ -562,6 +562,22 @@ class OrderedEditorLineFormSet(BaseInlineFormSet):
             department.choices = self.department_options
             form.initial["department"] = form.instance.department_code
 
+    def clean(self) -> None:
+        """Reject a line ID that is submitted more than once, also as a delete and an edit.
+
+        Each form saves to the row its ID names, so a repeated ID would let one form overwrite or
+        delete another's changes.
+        """
+        super().clean()
+        seen: set[int] = set()
+        for form in self.forms:
+            line = getattr(form, "cleaned_data", {}).get("id")
+            if line is None:
+                continue
+            if line.pk in seen:
+                raise forms.ValidationError(_("Each line can only be submitted once."))
+            seen.add(line.pk)
+
     def save_ordered(self):
         """Delete removed lines, then save the rest with positions in the submitted order; return the
         saved lines.
