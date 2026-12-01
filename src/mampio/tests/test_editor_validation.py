@@ -1,10 +1,11 @@
-"""Editor validation: a line ID submitted twice is rejected before anything is saved."""
+"""Editor validation: repeated line IDs are rejected and web limits match the import limits."""
 
 import pytest
 from django.urls import reverse
 
-from mampio.models import ShoppingItem
+from mampio.models import Recipe, ShoppingItem
 from mampio.services import create_recipe
+from mampio.validation import DESCRIPTION_LIMIT, STEP_LIMIT
 
 from .test_list_editor import list_editor_data
 from .test_recipe_editor import editor_data
@@ -52,3 +53,33 @@ def test_list_editor_rejects_a_delete_and_an_edit_of_the_same_item(client, user,
     assert DUPLICATE_ERROR in response.content.decode()
     assert list(shopping_list.items.values_list("pk", "name")) == [(onion.pk, "Onion"), (carrot.pk, "Carrot")]
 
+
+@pytest.mark.django_db
+def test_recipe_saved_at_the_limits_round_trips_through_export_and_import(client, user):
+    recipe = create_recipe(user, title="Soup", ingredients=[{"name": "Onion"}], steps=["Chop"])
+    client.force_login(user)
+    description, step = "d" * DESCRIPTION_LIMIT, "s" * STEP_LIMIT
+    response = client.post(reverse("mampio:recipe-update", args=[recipe.pk]),
+                           editor_data(recipe, description=description, **{"steps-0-text": step}))
+    assert response.status_code == 302
+    exported = client.post(reverse("mampio:export-json"), {"recipes": [recipe.pk]}).content.decode()
+    response = client.post(reverse("mampio:import-json"), {"json_data": exported})
+    assert response.status_code == 302
+    imported = Recipe.objects.filter(user=user).exclude(pk=recipe.pk).get()
+    assert imported.description == description
+    assert imported.steps.get().text == step
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("too_long", [
+    {"description": "d" * (DESCRIPTION_LIMIT + 1)},
+    {"steps-0-text": "s" * (STEP_LIMIT + 1)},
+], ids=["description", "step"])
+def test_recipe_editor_rejects_text_over_the_limit(client, user, too_long):
+    recipe = create_recipe(user, title="Soup", ingredients=[{"name": "Onion"}], steps=["Chop"])
+    client.force_login(user)
+    response = client.post(reverse("mampio:recipe-update", args=[recipe.pk]), editor_data(recipe, **too_long))
+    assert response.status_code == 422
+    assert "Ensure this value has at most" in response.content.decode()
+    recipe.refresh_from_db()
+    assert recipe.description == "" and recipe.steps.get().text == "Chop"
