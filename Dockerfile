@@ -4,7 +4,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
-    PATH="/app/.venv/bin:$PATH"
+    PATH="/app/.venv/bin:$PATH" \
+    DJANGO_SETTINGS_MODULE=project.settings.production
 
 WORKDIR /app
 RUN addgroup --system app && adduser --system --ingroup app app
@@ -17,4 +18,6 @@ RUN mkdir -p /app/src/staticfiles /app/src/media \
 WORKDIR /app/src
 USER app
 EXPOSE 8000 8001
-CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+# Production settings and Gunicorn by default; production Compose may override the command (and runs the MCP
+# server with `python -m mampio.mcp_server`). gunicorn >= 25 opens a control socket in $HOME, which app lacks.
+CMD ["gunicorn", "project.wsgi:application", "--bind", "0.0.0.0:8000", "--no-control-socket"]
