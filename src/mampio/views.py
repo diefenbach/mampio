@@ -12,6 +12,7 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import IntegrityError, transaction
+from django.db.models import Model
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
@@ -258,6 +259,18 @@ class ExportView(LoginRequiredMixin, View):
         }
 
 
+def save_form_fields(form: forms.ModelForm) -> Model:
+    """Save only the model fields the form edits, plus `updated_at`, and return the instance.
+
+    `form.save()` writes every column from the instance loaded before validation, so a change made
+    meanwhile to a field the form does not show (a favorite, a display preference) would be lost.
+    """
+    instance = form.save(commit=False)
+    model_fields = {field.name for field in instance._meta.concrete_fields}
+    instance.save(update_fields=[name for name in form.fields if name in model_fields] + ["updated_at"])
+    return instance
+
+
 class ShoppingListUpdateView(UserListMixin, View):
     """Edit list metadata and items as one draft with an atomic save."""
 
@@ -279,7 +292,7 @@ class ShoppingListUpdateView(UserListMixin, View):
         valid = [form.is_valid(), items.is_valid()]
         if all(valid):
             with transaction.atomic():
-                form.save()
+                save_form_fields(form)
                 for line_form, item in zip(items.ordered_forms, items.save_ordered()):
                     changed = {"name", "department"} & set(line_form.changed_data)
                     remember_article(request.user, item.name, (item.department or "") if changed else None)

@@ -1,12 +1,17 @@
 """Recipe editor: lines, deletions, and order save together in one transaction."""
 
+from io import BytesIO
 from unittest.mock import patch
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
+from PIL import Image
 
+from mampio import recipe_views
+from mampio.forms import RecipeForm
 from mampio.models import RecipeIngredient, RecipeStep
-from mampio.services import create_recipe
+from mampio.services import create_recipe, set_owned_recipe_favorite
 
 
 def editor_data(recipe, **overrides):
@@ -147,3 +152,47 @@ def test_recipe_delete_action_is_only_in_the_editor(client, user):
     assert 'id="delete-recipe-modal"' in editor
     assert 'aria-label="Delete"' in editor
     assert 'data-editor-delete' in editor
+
+
+@pytest.mark.django_db
+def test_editor_save_keeps_a_favorite_set_after_the_form_was_validated(client, user, monkeypatch):
+    """Saving the editor must not write fields it does not edit back from its stale copy of the recipe."""
+    recipe = create_recipe(user, title="Soup")
+    client.force_login(user)
+
+    class FavoritedMeanwhile(RecipeForm):
+        def is_valid(self):
+            valid = super().is_valid()
+            set_owned_recipe_favorite(user, recipe_id=recipe.pk, is_favorite=True)
+            return valid
+
+    monkeypatch.setattr(recipe_views, "RecipeForm", FavoritedMeanwhile)
+
+    response = client.post(reverse("mampio:recipe-update", args=[recipe.pk]), editor_data(recipe, title="Stew"))
+
+    assert response.status_code == 302
+    recipe.refresh_from_db()
+    assert recipe.title == "Stew"
+    assert recipe.is_favorite is True
+
+
+@pytest.mark.django_db
+def test_editor_uploads_and_clears_the_recipe_image(client, user):
+    recipe = create_recipe(user, title="Soup")
+    client.force_login(user)
+    picture = BytesIO()
+    Image.new("RGB", (2, 2)).save(picture, "PNG")
+    url = reverse("mampio:recipe-update", args=[recipe.pk])
+
+    upload = client.post(url, editor_data(recipe, image=SimpleUploadedFile("soup.png", picture.getvalue(), "image/png")))
+
+    assert upload.status_code == 302
+    recipe.refresh_from_db()
+    assert recipe.image.name.startswith("recipes/soup")
+    assert recipe.image.storage.exists(recipe.image.name)
+
+    cleared = client.post(url, editor_data(recipe, **{"image-clear": "on"}))
+
+    assert cleared.status_code == 302
+    recipe.refresh_from_db()
+    assert not recipe.image
