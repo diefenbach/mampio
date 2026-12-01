@@ -121,8 +121,10 @@ class ListHideCompletedView(LoginRequiredMixin, View):
         """
         shopping_list = get_object_or_404(ShoppingList, pk=pk, user=request.user)
         try:
-            hide = bool(json.loads(request.body)["hide"])
+            hide = json.loads(request.body)["hide"]
         except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+            return HttpResponseBadRequest(_("Invalid request."))
+        if not isinstance(hide, bool):
             return HttpResponseBadRequest(_("Invalid request."))
         shopping_list.hide_completed_items = hide
         shopping_list.save(update_fields=["hide_completed_items", "updated_at"])
