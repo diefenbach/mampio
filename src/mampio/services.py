@@ -406,23 +406,28 @@ def _lock_in_pk_order[M: Model](queryset: QuerySet[M]) -> list[M]:
 def save_articles(user: User, records: Sequence[Mapping[str, Any]], deleted_ids: Sequence[int]) -> None:
     """Save an article draft atomically, permitting name swaps and name reuse after deletion."""
     existing = {article.pk: article for article in _lock_in_pk_order(user.articles.all())}
+    departments = {department.code: department for department in user.departments.all()}
     ids = [record["id"] for record in records if record["id"] is not None]
     all_ids = [*ids, *deleted_ids]
     if len(all_ids) != len(set(all_ids)) or not set(all_ids) <= existing.keys():
         raise ServiceError(_("Invalid article selection."))
     names = {article.name.casefold() for pk, article in existing.items() if pk not in all_ids}
+    changed = []
     for record in records:
         name = _normalized_name(record["name"])
         if not name:
             raise ServiceError(_("Enter an article name."))
         if name.casefold() in names:
             raise ServiceError(_("An article with this name already exists."))
-        resolve_department(user, record["department"])
+        value = record["department"]
+        target = departments.get(value) if isinstance(value, str) else None
+        if target is None:
+            target = resolve_department(user, value)
         names.add(name.casefold())
+        article = existing.get(record["id"])
+        if article is None or (article.name, article.department_id) != (name, target.pk if target else None):
+            changed.append(record)
     user.articles.filter(pk__in=deleted_ids).delete()
-    changed = [record for record in records if record["id"] is None or
-               (existing[record["id"]].name, existing[record["id"]].department) !=
-               (record["name"], record["department"])]
     # Free names before applying renames so two existing articles can exchange names.
     for record in changed:
         if record["id"] is not None:
