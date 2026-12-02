@@ -12,7 +12,7 @@ from django.utils.translation import gettext_lazy as _
 from mampio.errors import ServiceError
 from mampio.presenters import recipe_data, shopping_list_data, item_data, article_data
 from mampio.validation import (
-    DESCRIPTION_LIMIT, COUNT_LIMIT, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT, SERVINGS_LIMIT, clean_count,
+    DESCRIPTION_LIMIT, COUNT_LIMIT, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT, SERVINGS_LIMIT, STEP_LIMIT, clean_count,
 )
 from mampio.models import Article, Department, Recipe, RecipeIngredient, RecipeStep, ShoppingItem, ShoppingList
 from mampio.services import (
@@ -351,7 +351,7 @@ class RecipeStepSerializer(CompleteChildSerializer):
 
     required_replacement_field = "text"
 
-    text = serializers.CharField(max_length=2000)
+    text = serializers.CharField(max_length=STEP_LIMIT)
 
     class Meta:
         model = RecipeStep

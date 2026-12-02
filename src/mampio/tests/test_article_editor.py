@@ -115,3 +115,22 @@ def test_deleted_names_can_be_reused_and_duplicate_ids_are_rejected(client, user
     assert client.post(reverse("mampio:articles"), data).status_code == 302
     assert not Article.objects.filter(pk=article.pk).exists()
     assert user.articles.get().department_code == "produce"
+
+
+def test_unchanged_article_draft_writes_nothing_and_reads_departments_once(user):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from mampio.services import save_articles
+
+    for name, code in [("Apple", "produce"), ("Bread", "bread"), ("Milk", "dairy"), ("Salt", "")]:
+        Article.objects.create(user=user, name=name, department=user.departments.filter(code=code).first())
+    before = {article.pk: article.updated_at for article in user.articles.all()}
+    records = [{"id": article.pk, "name": article.name, "department": article.department_code}
+               for article in user.articles.select_related("department")]
+    with CaptureQueriesContext(connection) as queries:
+        save_articles(user, records, [])
+    statements = [query["sql"] for query in queries.captured_queries]
+    assert not [sql for sql in statements if sql.lstrip().upper().startswith("UPDATE")]
+    assert len([sql for sql in statements if '"shopping_department"' in sql]) <= 1
+    assert {article.pk: article.updated_at for article in user.articles.all()} == before

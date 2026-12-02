@@ -1,5 +1,6 @@
 """The Dockerfile and the CI/CD and deploy workflows."""
 
+import json
 import re
 from pathlib import Path
 
@@ -10,13 +11,37 @@ DOCKERFILE = ROOT / "Dockerfile"
 PRODUCTION_SETTINGS = ROOT / "src" / "project" / "settings" / "production.py"
 
 
-def test_image_uses_a_single_build_stage_and_defaults_to_runserver():
+def _dockerfile_cmd() -> list[str]:
+    """Return the exec-form CMD of the Dockerfile as a list."""
+    match = re.search(r"^CMD (\[.*\])$", DOCKERFILE.read_text(), re.MULTILINE)
+    assert match, "Dockerfile needs an exec-form CMD"
+    return json.loads(match.group(1))
+
+
+def test_image_uses_a_single_build_stage():
     dockerfile = DOCKERFILE.read_text()
     assert dockerfile.count("FROM ") == 1
     assert "ENTRYPOINT" not in dockerfile
-    assert 'CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]' in dockerfile
     assert "mkdir -p /app/src/staticfiles /app/src/media" in dockerfile
     assert "USER app" in dockerfile
+
+
+def test_image_defaults_to_production_settings():
+    """manage.py falls back to the development settings (DEBUG on); the image must not rely on that."""
+    assert re.search(
+        r"^ENV\b[^\n]*(?:\\\n[^\n]*)*\bDJANGO_SETTINGS_MODULE=project\.settings\.production\b",
+        DOCKERFILE.read_text(),
+        re.MULTILINE,
+    )
+
+
+def test_image_default_command_is_gunicorn_not_runserver():
+    cmd = _dockerfile_cmd()
+
+    assert cmd[0] == "gunicorn"
+    assert "project.wsgi:application" in cmd
+    assert cmd[cmd.index("--bind") + 1] == "0.0.0.0:8000"
+    assert "runserver" not in cmd
 
 
 def test_ci_cd_deploys_only_when_runtime_paths_change():

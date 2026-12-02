@@ -14,7 +14,7 @@ from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
 from .departments import department_choices
-from .validation import SERVINGS_LIMIT
+from .validation import DESCRIPTION_LIMIT, SERVINGS_LIMIT, STEP_LIMIT
 from .api.serializers import RecipeSerializer, ShoppingListSerializer
 from .models import Department, Article, Recipe, RecipeIngredient, RecipeStep, ShoppingItem, ShoppingList
 from .services import _normalized_name, save_article
@@ -378,6 +378,12 @@ class RecipeForm(forms.ModelForm):
         max_length=500,
         validators=[URLValidator(schemes=["http", "https"])],
     )
+    description = forms.CharField(
+        label=_("Description"),
+        required=False,
+        max_length=DESCRIPTION_LIMIT,
+        widget=forms.Textarea(attrs={"rows": 4}),
+    )
 
     class Meta:
         model = Recipe
@@ -395,7 +401,6 @@ class RecipeForm(forms.ModelForm):
         )
         labels = {
             "title": _("Title"),
-            "description": _("Description"),
             "calories": _("Calories (kcal)"),
             "protein": _("Protein (g)"),
             "carbohydrates": _("Carbohydrates (g)"),
@@ -405,7 +410,6 @@ class RecipeForm(forms.ModelForm):
             "image": _("Image"),
         }
         widgets = {
-            "description": forms.Textarea(attrs={"rows": 4}),
             "calories": forms.NumberInput(attrs={"min": 0}),
             "protein": forms.NumberInput(attrs={"min": 0}),
             "carbohydrates": forms.NumberInput(attrs={"min": 0}),
@@ -568,6 +572,22 @@ class OrderedEditorLineFormSet(BaseInlineFormSet):
             department.choices = self.department_options
             form.initial["department"] = form.instance.department_code
 
+    def clean(self) -> None:
+        """Reject a line ID that is submitted more than once, also as a delete and an edit.
+
+        Each form saves to the row its ID names, so a repeated ID would let one form overwrite or
+        delete another's changes.
+        """
+        super().clean()
+        seen: set[int] = set()
+        for form in self.forms:
+            line = getattr(form, "cleaned_data", {}).get("id")
+            if line is None:
+                continue
+            if line.pk in seen:
+                raise forms.ValidationError(_("Each line can only be submitted once."))
+            seen.add(line.pk)
+
     def save_ordered(self):
         """Delete removed lines, then save the rest with positions in the submitted order; return the
         saved lines.
@@ -593,12 +613,27 @@ RecipeIngredientEditorFormSet = cast(
         widgets={"name": forms.TextInput(attrs={"class": "form-control"}), "quantity": forms.TextInput(attrs={"class": "form-control"})},
     ),
 )
+
+
+class RecipeStepEditorForm(forms.ModelForm):
+    """One step in the recipe editor, limited to the length the import accepts."""
+
+    text = forms.CharField(
+        label=_("Step"),
+        max_length=STEP_LIMIT,
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 3}),
+    )
+
+    class Meta:
+        model = RecipeStep
+        fields = ("text",)
+
+
 RecipeStepEditorFormSet = cast(
     "type[OrderedEditorLineFormSet]",
     inlineformset_factory(
-        Recipe, RecipeStep, formset=OrderedEditorLineFormSet,
-        fields=("text",), extra=0, can_delete=True, can_order=True,
-        widgets={"text": forms.Textarea(attrs={"class": "form-control", "rows": 3})},
+        Recipe, RecipeStep, form=RecipeStepEditorForm, formset=OrderedEditorLineFormSet,
+        extra=0, can_delete=True, can_order=True,
     ),
 )
 
