@@ -452,9 +452,9 @@ textarea:not(.form-control) {
 .editor-line .editor-drag { cursor: grab; }
 .editor-line textarea { resize: vertical; }
 
-/* Recipe page: on phones the recipe actions are a bar fixed to the bottom, reachable while reading. */
+/* Recipe and list pages: on phones the page actions are a bar fixed to the bottom, reachable while reading. */
 @media (max-width: 767.98px) {
-  #recipe-actions {
+  .action-bar {
     background: #fffdfb;
     border-top: 1px solid var(--ek-line);
     bottom: 0;
@@ -468,7 +468,7 @@ textarea:not(.form-control) {
     right: 0;
     z-index: 1030;
   }
-  #recipe-actions > .btn {
+  .action-bar > .btn {
     align-items: center;
     border: 0;
     display: flex;
@@ -479,13 +479,13 @@ textarea:not(.form-control) {
     line-height: 1.1;
     padding: .35rem .25rem;
   }
-  #recipe-actions > .btn .bi { font-size: 1.3rem; }
-  .recipe-actions-spacer { height: calc(4.5rem + env(safe-area-inset-bottom)); }
+  .action-bar > .btn .bi { font-size: 1.3rem; }
+  .action-bar-spacer { height: calc(4.5rem + env(safe-area-inset-bottom)); }
 }
 
-/* Recipe page: on wide screens the recipe actions float as a pill at the bottom centre. */
+/* Recipe and list pages: on wide screens the page actions float as a pill at the bottom centre. */
 @media (min-width: 768px) {
-  #recipe-actions {
+  .action-bar {
     background: #fffdfb;
     border: 1px solid var(--ek-line);
     border-radius: 999px;
@@ -499,6 +499,6 @@ textarea:not(.form-control) {
     transform: translateX(-50%);
     z-index: 1030;
   }
-  #recipe-actions > .btn { border: 0; white-space: nowrap; }
-  .recipe-actions-spacer { height: 5.5rem; }
+  .action-bar > .btn { border: 0; white-space: nowrap; }
+  .action-bar-spacer { height: 5.5rem; }
 }
