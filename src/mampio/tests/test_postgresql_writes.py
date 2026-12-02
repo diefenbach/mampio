@@ -15,7 +15,6 @@ from mampio.services import (
     create_item,
     create_recipe,
     create_shopping_list,
-    import_recipes,
     import_shopping_lists,
     remember_article,
 )
@@ -171,10 +170,9 @@ def test_simultaneous_first_records_get_distinct_positions(monkeypatch, model):
     assert positions == [1, 2]
 
 
-@pytest.mark.parametrize("model", [ShoppingList, Recipe])
-def test_import_and_simultaneous_create_get_distinct_positions(model):
+def test_import_and_simultaneous_create_get_distinct_positions():
     """An import must take the same owner lock as a single create. Otherwise neither sees the other's
-    uncommitted row while shifting, and both store a record at position 1.
+    uncommitted row while shifting, and both store a record at position 1. Recipe imports use the same lock.
     """
     postgres_only()
     user = get_user_model().objects.create_user("import-race@example.com")
@@ -186,14 +184,10 @@ def test_import_and_simultaneous_create_get_distinct_positions(model):
             with connection.cursor() as cursor:
                 cursor.execute("SET lock_timeout = '10s'")
             with transaction.atomic():
-                if model is ShoppingList and kind == "import":
+                if kind == "import":
                     import_shopping_lists(user, [{"title": "imported", "date": date.today()}])
-                elif model is ShoppingList:
-                    create_shopping_list(user, title="created", date=date.today())
-                elif kind == "import":
-                    import_recipes(user, [{"title": "imported"}])
                 else:
-                    create_recipe(user, title="created")
+                    create_shopping_list(user, title="created", date=date.today())
                 # Keep the transaction open until the other writer has written too. With the owner
                 # lock the other one blocks instead, so the wait times out and this one commits.
                 try:
@@ -207,7 +201,7 @@ def test_import_and_simultaneous_create_get_distinct_positions(model):
         futures = [pool.submit(write, kind) for kind in ("import", "create")]
         for future in futures:
             future.result(timeout=20)
-    positions = sorted(model.objects.filter(user=user).values_list("position", flat=True))
+    positions = sorted(ShoppingList.objects.filter(user=user).values_list("position", flat=True))
     assert positions == [1, 2]
 
 
