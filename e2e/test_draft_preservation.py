@@ -3,6 +3,7 @@ failure.
 """
 
 import io
+import re
 
 from PIL import Image
 import pytest
@@ -12,6 +13,19 @@ from mampio.models import ShoppingList
 from mampio.services import create_recipe
 
 pytestmark = [pytest.mark.e2e, pytest.mark.django_db(transaction=True)]
+
+
+def assert_editor_locked(*controls):
+    """While a save or cancel is pending the editor is inert: nothing can be used, yet nothing turns grey."""
+    for control in controls:
+        expect(control).to_be_enabled()
+        assert control.evaluate("element => element.closest('[inert]') !== null")
+
+
+def assert_editor_unlocked(*controls):
+    for control in controls:
+        expect(control).to_be_enabled()
+        assert control.evaluate("element => element.closest('[inert]') === null")
 
 
 @pytest.mark.parametrize('kind', ['recipes', 'lists', 'items'])
@@ -29,19 +43,27 @@ def test_pending_forms_lock_drafts_and_restore_after_failure(authenticated_page,
     held = []
     page.route('**' + path + ('items/' if kind == 'items' else 'edit/'), lambda route: held.append(route))
     page.get_by_role('button', name='Add' if kind == 'items' else 'Save', exact=True).first.click()
-    expect(field).to_be_disabled()
+    if kind == 'items':
+        expect(field).to_be_disabled()
+    else:
+        expect(page.locator('main[inert]')).to_have_count(1)
+        assert_editor_locked(field)
     assert len(held) == 1
     if kind != 'items':
         cancel = page.get_by_role('link', name='Cancel', exact=True).first
-        expect(cancel).to_have_attribute('aria-disabled', 'true')
         cancel.click(force=True)
         expect(page).to_have_url(live_server.url + path + 'edit/')
+        assert len(held) == 1
     if failure == 'network':
         held[0].abort()
     else:
         held[0].fulfill(status=500, body='Save failed')
     expect(page.locator('#save-error')).to_be_visible()
-    expect(field).to_be_enabled()
+    if kind == 'items':
+        expect(field).to_be_enabled()
+    else:
+        expect(page.locator('main[inert]')).to_have_count(0)
+        assert_editor_unlocked(field)
     expect(field).to_have_value('Submitted draft')
     page.unroute_all()
     page.get_by_role('button', name='Add' if kind == 'items' else 'Save', exact=True).first.click()
@@ -92,14 +114,13 @@ def test_pending_cancel_locks_editor_until_it_completes(authenticated_page, user
     held = []
     page.route('**' + path, lambda route: held.append(route))
     page.get_by_role('link', name='Cancel', exact=True).first.click()
-    expect(title).to_be_disabled()
+    expect(page.locator('main[inert]')).to_have_count(1)
     assert len(held) == 1
-    expect(add_row).to_be_disabled()
-    expect(page.get_by_role('button', name='Save', exact=True).first).to_be_disabled()
+    assert_editor_locked(title, add_row, page.get_by_role('button', name='Save', exact=True).first)
     if outcome == 'failed':
         held[0].abort()
-        expect(title).to_be_enabled()
-        expect(add_row).to_be_enabled()
+        expect(page.locator('main[inert]')).to_have_count(0)
+        assert_editor_unlocked(title, add_row)
         expect(title).to_have_value('Draft before cancel')
         title.fill('Draft after failed cancel')
         expect(title).to_have_value('Draft after failed cancel')
@@ -107,3 +128,25 @@ def test_pending_cancel_locks_editor_until_it_completes(authenticated_page, user
         held[0].continue_()
         expect(page).to_have_url(live_server.url + path)
         expect(page.locator('#recipe-editor-form, #list-editor-form')).to_have_count(0)
+
+
+@pytest.mark.parametrize('kind', ['recipes', 'lists'])
+def test_slow_save_shows_a_spinner_on_the_save_button(authenticated_page, user, live_server, kind):
+    """A quick save shows nothing; only a save that takes a moment marks its button as busy."""
+    page = authenticated_page
+    if kind == 'recipes':
+        record = create_recipe(user, title='Soup')
+    else:
+        record = ShoppingList.objects.create(user=user, title='Market')
+    path = f'/{kind}/{record.pk}/'
+    page.goto(live_server.url + path + 'edit/')
+    held = []
+    page.route('**' + path + 'edit/', lambda route: held.append(route))
+    save = page.locator('#editor-actions').get_by_role('button', name='Save', exact=True)
+    save.click()
+    assert not save.evaluate("button => button.classList.contains('is-pending')")
+    expect(save).to_have_class(re.compile(r'\bis-pending\b'))
+    expect(save.locator('.bi')).to_be_hidden()
+    held[0].abort()
+    expect(save).not_to_have_class(re.compile(r'\bis-pending\b'))
+    expect(save.locator('.bi')).to_be_visible()

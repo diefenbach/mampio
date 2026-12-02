@@ -168,12 +168,16 @@ document.addEventListener("htmx:load", bindPageElements);
 document.addEventListener("htmx:historyRestore", bindPageElements);
 bindPageElements();
 
-// Request data has already been collected at beforeRequest. Lock controls only
-// now, so disabled fields are still included in this request's submitted values.
+// Request data has already been collected at beforeRequest. Lock the draft only
+// now, so its fields are still included in this request's submitted values.
+// An editor becomes inert: nothing in it can be used, but nothing turns grey, so
+// a quick save or cancel does not flicker. Only a slow one shows a spinner on the
+// button that started it. The add-item form disables its own fields instead.
 const pendingForms = new WeakMap();
 const editorForms =
   "#recipe-editor-form, #list-editor-form, #article-editor-form, #department-editor-form";
 const draftForms = `${editorForms}, #item-form form`;
+const spinnerDelay = 400;
 document.addEventListener("htmx:beforeRequest", (event) => {
   if (
     document.querySelector(
@@ -185,23 +189,27 @@ document.addEventListener("htmx:beforeRequest", (event) => {
     return;
   }
   // Cancel replaces main with its response, so it locks the editor like a save.
-  const form = event.detail.elt.matches("[data-editor-cancel]")
-    ? document.querySelector(editorForms)
-    : event.detail.elt;
+  const cancel = event.detail.elt.matches("[data-editor-cancel]");
+  const form = cancel ? document.querySelector(editorForms) : event.detail.elt;
   if (!form?.matches(draftForms)) return;
-  const editor = !form.closest("#item-form");
-  const controls = [
-    ...(editor
-      ? document.querySelectorAll("main input, main textarea, main select, main button")
-      : form.querySelectorAll("input, textarea, select, button")),
-  ];
-  const disabled = controls.map((control) => control.disabled);
-  const links = editor ? [...document.querySelectorAll("[data-editor-cancel]")] : [];
-  pendingForms.set(event.detail.xhr, { form, controls, disabled, links });
-  controls.forEach((control) => {
-    control.disabled = true;
-  });
-  links.forEach((link) => link.setAttribute("aria-disabled", "true"));
+  const state = { form };
+  if (form.closest("#item-form")) {
+    state.controls = [...form.querySelectorAll("input, textarea, select, button")];
+    state.disabled = state.controls.map((control) => control.disabled);
+    state.controls.forEach((control) => {
+      control.disabled = true;
+    });
+  } else {
+    state.inert = form.closest("main") ?? form;
+    state.inert.inert = true;
+    const trigger = cancel
+      ? event.detail.elt
+      : (event.detail.requestConfig?.triggeringEvent?.submitter ??
+        form.querySelector('[type="submit"]'));
+    state.trigger = trigger;
+    state.timer = setTimeout(() => trigger?.classList.add("is-pending"), spinnerDelay);
+  }
+  pendingForms.set(event.detail.xhr, state);
   form.setAttribute("aria-busy", "true");
   form.dispatchEvent(new CustomEvent("mampio:pending", { detail: true }));
 });
@@ -212,23 +220,16 @@ document.addEventListener("htmx:afterRequest", (event) => {
   }
   const state = pendingForms.get(event.detail.xhr);
   if (!state) return;
-  state.controls.forEach((control, index) => {
+  state.controls?.forEach((control, index) => {
     control.disabled = state.disabled[index];
   });
-  state.links.forEach((link) => link.removeAttribute("aria-disabled"));
+  if (state.inert) state.inert.inert = false;
+  clearTimeout(state.timer);
+  state.trigger?.classList.remove("is-pending");
   state.form.removeAttribute("aria-busy");
   state.form.dispatchEvent(new CustomEvent("mampio:pending", { detail: false }));
   pendingForms.delete(event.detail.xhr);
 });
-document.addEventListener(
-  "click",
-  (event) => {
-    if (!event.target.closest('[data-editor-cancel][aria-disabled="true"]')) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-  },
-  true,
-);
 for (const name of ["htmx:responseError", "htmx:sendError", "htmx:timeout"]) {
   document.addEventListener(name, (event) => {
     if (event.detail.requestConfig?.verb !== "get") showSaveError();
