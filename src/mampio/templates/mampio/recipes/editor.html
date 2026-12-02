@@ -46,17 +46,7 @@
 {% block content %}
 <div class="row justify-content-center">
   <div class="col-12 col-xl-9">
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
-      <h1 class="h2 mb-0">{% translate "Edit recipe" %}</h1>
-      <div class="d-flex gap-2">
-        <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#delete-recipe-modal" aria-label="{% translate 'Delete' %}">
-        <i class="bi bi-trash" aria-hidden="true"></i>
-        <span class="d-none d-md-inline">{% translate "Delete" %}</span>
-      </button>
-        <a href="{{ cancel_url }}" class="btn btn-outline-secondary" data-editor-cancel hx-get="{{ cancel_url }}" hx-target="main" hx-select="main" hx-swap="outerHTML show:none focus-scroll:false" hx-push-url="true">{% translate "Cancel" %}</a>
-        <button type="submit" form="recipe-editor-form" class="btn btn-primary">{% translate "Save" %}</button>
-      </div>
-    </div>
+    <h1 class="h2 mb-4">{% translate "Edit recipe" %}</h1>
     <form id="recipe-editor-form" method="post" action="{{ request.get_full_path }}" enctype="multipart/form-data" hx-post="{{ request.get_full_path }}" hx-target="main" hx-select="main" hx-swap="outerHTML show:none focus-scroll:false" hx-push-url="false" hx-encoding="multipart/form-data" hx-sync="this:drop" hx-history="false" data-bound="{{ form.is_bound|yesno:'true,false' }}" data-discard-message="{% translate 'Discard your unsaved recipe changes?' %}">
       {% csrf_token %}
       {% if form.errors or ingredient_formset.errors or step_formset.errors or ingredient_formset.non_form_errors or step_formset.non_form_errors %}
@@ -80,14 +70,26 @@
       </section>
       {% with formset=ingredient_formset kind="ingredient" %}{% partial editor_lines %}{% endwith %}
       {% with formset=step_formset kind="step" %}{% partial editor_lines %}{% endwith %}
-      <div class="recipe-editor-footer d-flex justify-content-end gap-2 rounded border shadow-sm p-3">
-        <a href="{{ cancel_url }}" class="btn btn-outline-secondary" data-editor-cancel hx-get="{{ cancel_url }}" hx-target="main" hx-select="main" hx-swap="outerHTML show:none focus-scroll:false" hx-push-url="true">{% translate "Cancel" %}</a>
-        <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
+      {# Fixed to the bottom of the screen: a full-width bar on phones, a floating pill on wide screens. Short labels below lg. #}
+      <div id="editor-actions" class="action-bar d-flex flex-row gap-2" role="group" aria-label="{% translate 'Editor actions' %}">
+        <button type="submit" class="btn btn-primary" aria-label="{% translate 'Save' %}">
+          <i class="bi bi-check-lg" aria-hidden="true"></i>
+          <span>{% translate "Save" %}</span>
+        </button>
+        <a href="{{ cancel_url }}" class="btn btn-outline-secondary" data-editor-cancel hx-get="{{ cancel_url }}" hx-target="main" hx-select="main" hx-swap="outerHTML show:none focus-scroll:false" hx-push-url="true" aria-label="{% translate 'Cancel' %}">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+          <span>{% translate "Cancel" %}</span>
+        </a>
+        <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#delete-recipe-modal" aria-label="{% translate 'Delete recipe' %}">
+          <i class="bi bi-trash" aria-hidden="true"></i>
+          <span class="d-none d-lg-inline">{% translate "Delete recipe" %}</span><span class="d-lg-none">{% translate "Delete" %}</span>
+        </button>
       </div>
     </form>
   </div>
 </div>
 {% include "mampio/components/recipe_delete_modal.html" %}
+<div class="action-bar-spacer" aria-hidden="true"></div>
 {% endblock %}
 {% block scripts %}
 <script type="module" src="{% static 'mampio/recipe-editor.js' %}"></script>

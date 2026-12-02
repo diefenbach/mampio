@@ -66,8 +66,7 @@ def test_whole_recipe_editor_saves_draft_and_cancel_discards_it(authenticated_pa
     steps.locator(".editor-line").last.get_by_label("Step", exact=True).fill("Serve")
     assert Recipe.objects.get(pk=recipe.pk).title == "Soup"
     assert list(recipe.ingredients.values_list("name", flat=True)) == ["Onion", "Carrot"]
-    footer = page.locator(".recipe-editor-footer")
-    expect(footer).to_have_css("position", "sticky")
+    expect(page.locator("#editor-actions")).to_have_css("position", "fixed")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     page.get_by_role("button", name="Save", exact=True).last.click()
     expect(page).to_have_url(detail)
@@ -210,7 +209,7 @@ def test_recipe_delete_is_in_editor_and_requires_confirmation(authenticated_page
     expect(page.get_by_role("button", name="Delete", exact=True)).to_have_count(0)
     page.get_by_role("link", name="Edit recipe", exact=True).click()
     page.get_by_label("Title", exact=True).fill("Unsaved title")
-    open_modal(page, page.get_by_role("button", name="Delete", exact=True), "delete-recipe-modal")
+    open_modal(page, page.locator("#editor-actions").get_by_role("button", name="Delete recipe", exact=True), "delete-recipe-modal")
     modal = page.get_by_role("dialog", name="Delete recipe?", exact=True)
     expect(modal).to_be_visible()
     modal.get_by_role("button", name="Cancel", exact=True).click()
@@ -222,7 +221,7 @@ def test_recipe_delete_is_in_editor_and_requires_confirmation(authenticated_page
         dialogs.append(dialog.type)
         dialog.accept()
     page.on("dialog", accept_dialog)
-    open_modal(page, page.get_by_role("button", name="Delete", exact=True), "delete-recipe-modal")
+    open_modal(page, page.locator("#editor-actions").get_by_role("button", name="Delete recipe", exact=True), "delete-recipe-modal")
     modal.get_by_role("button", name="Delete permanently", exact=True).click()
     expect(page).to_have_url(f"{live_server.url}/recipes/")
     expect(page.get_by_role("heading", name="Recipes", exact=True)).to_be_visible()
