@@ -30,7 +30,7 @@ dev = [
 ]
 docs = [
   "myst-parser>=5.2,<6",
-  "sphinx>=9.0.4,<9.1",
+  "sphinx>=9.0.4,<9.3",
   "sphinx-rtd-theme>=3.0,<4",
 ]
 
