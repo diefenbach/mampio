@@ -133,3 +133,39 @@ def test_list_editor_preserves_scrolled_viewport(authenticated_page, user, live_
     expect(page).to_have_url(detail)
     wait_for_editor_swap(page)
     assert abs(page.evaluate("window.scrollY") - before) < 1
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+def test_edit_mode_toggle_matches_editing_state_after_history_navigation(authenticated_page, user, live_server):
+    """Body keeps its editing class across history and main swaps; a newly rendered toggle must reflect it."""
+    shopping_list = ShoppingList.objects.create(user=user, title="Market")
+    page = authenticated_page
+    overview = f"{live_server.url}/lists/"
+    editor = f"{live_server.url}/lists/{shopping_list.pk}/edit/?return_to=overview"
+    page.goto(editor)
+    page.get_by_role("link", name="Cancel", exact=True).first.click()
+    expect(page).to_have_url(overview)
+    page.locator("[data-edit-toggle]").click()
+    expect(page.locator("body")).to_have_class(re.compile(r"\bediting\b"))
+    page.go_back()
+    expect(page).to_have_url(editor)
+    page.get_by_role("link", name="Cancel", exact=True).first.click()
+    expect(page).to_have_url(overview)
+    wait_for_editor_swap(page)
+
+    toggle = page.locator("[data-edit-toggle]")
+    edit_link = page.locator(".card-footer.edit-only").get_by_role("link", name="Edit", exact=True)
+    expect(page.locator("body")).to_have_class(re.compile(r"\bediting\b"))
+    expect(edit_link).to_be_visible()
+    expect(toggle).to_have_attribute("aria-pressed", "true")
+    expect(toggle).to_have_attribute("aria-label", "Done")
+    expect(toggle.locator(".btn-label")).to_have_text("Done")
+    expect(toggle.locator("i")).to_have_class(re.compile(r"\bbi-check-lg\b"))
+
+    toggle.click()
+    expect(page.locator("body")).not_to_have_class(re.compile(r"\bediting\b"))
+    expect(edit_link).to_be_hidden()
+    expect(toggle).to_have_attribute("aria-pressed", "false")
+    expect(toggle).to_have_attribute("aria-label", "Edit")
+    expect(toggle.locator("i")).to_have_class(re.compile(r"\bbi-pencil\b"))
