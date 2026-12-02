@@ -178,8 +178,13 @@ document.addEventListener("htmx:beforeRequest", (event) => {
     event.preventDefault();
     return;
   }
-  const form = event.detail.elt;
-  if (!form.matches(draftForms)) return;
+  // Cancel replaces main with its response, so it locks the editor like a save.
+  const form = event.detail.elt.matches("[data-editor-cancel]")
+    ? document.querySelector(
+        "#recipe-editor-form, #list-editor-form, #article-editor-form, #department-editor-form",
+      )
+    : event.detail.elt;
+  if (!form?.matches(draftForms)) return;
   const editor = !form.closest("#item-form");
   const controls = [
     ...(editor
