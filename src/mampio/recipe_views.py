@@ -27,6 +27,7 @@ from .forms import (
 )
 from .models import Recipe
 from .recipe_pdf import build_recipe_pdf
+from .views import save_form_fields
 from .services import (
     copy_recipe_to_list,
     recipe_servings,
@@ -165,7 +166,7 @@ class RecipeUpdateView(UserRecipeMixin, View):
         valid = [form.is_valid(), ingredients.is_valid(), steps.is_valid()]
         if all(valid):
             with transaction.atomic():
-                form.save()
+                save_form_fields(form)
                 ingredients.save_ordered()
                 steps.save_ordered()
             messages.success(request, _("Recipe updated."))

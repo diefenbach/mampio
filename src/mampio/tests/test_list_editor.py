@@ -8,6 +8,8 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from mampio import views
+from mampio.forms import ShoppingListForm
 from mampio.models import ShoppingItem, ShoppingList
 
 
@@ -112,6 +114,27 @@ def test_list_detail_exposes_only_direct_edit_and_editor_owns_delete(client, use
     content = client.get(reverse("mampio:update", args=[shopping_list.pk])).content.decode()
     assert 'id="delete-list-modal"' in content
     assert 'type="date"' in content
+
+
+@pytest.mark.django_db
+def test_list_editor_save_keeps_hide_completed_set_after_the_form_was_validated(client, user, shopping_list, monkeypatch):
+    """Saving the editor must not write fields it does not edit back from its stale copy of the list."""
+    client.force_login(user)
+
+    class HiddenMeanwhile(ShoppingListForm):
+        def is_valid(self):
+            valid = super().is_valid()
+            ShoppingList.objects.filter(pk=shopping_list.pk).update(hide_completed_items=True)
+            return valid
+
+    monkeypatch.setattr(views, "ShoppingListForm", HiddenMeanwhile)
+
+    response = client.post(reverse("mampio:update", args=[shopping_list.pk]), list_editor_data(shopping_list, title="Market"))
+
+    assert response.status_code == 302
+    shopping_list.refresh_from_db()
+    assert shopping_list.title == "Market"
+    assert shopping_list.hide_completed_items is True
 
 
 @pytest.mark.django_db

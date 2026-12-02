@@ -745,3 +745,47 @@ def test_export_requires_at_least_one_selection(client, user, shopping_list):
     assert response.status_code == 200
     assert "Choose at least one shopping list or recipe." in response.content.decode()
     assert response.get("Content-Disposition") is None
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("hide", [True, False])
+def test_hide_completed_stores_a_json_boolean(client, user, shopping_list, hide):
+    shopping_list.hide_completed_items = not hide
+    shopping_list.save()
+    client.force_login(user)
+
+    response = client.post(
+        reverse("mampio:list-hide-completed", args=[shopping_list.pk]),
+        json.dumps({"hide": hide}),
+        content_type="application/json",
+    )
+
+    assert response.status_code == 204
+    shopping_list.refresh_from_db()
+    assert shopping_list.hide_completed_items is hide
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("body", [
+    json.dumps({"hide": "false"}),
+    json.dumps({"hide": "true"}),
+    json.dumps({"hide": None}),
+    json.dumps({"hide": 0}),
+    json.dumps({"hide": 1}),
+    json.dumps({}),
+    json.dumps(["hide"]),
+    "{not json",
+])
+@pytest.mark.parametrize("stored", [True, False])
+def test_hide_completed_rejects_anything_but_a_json_boolean(client, user, shopping_list, body, stored):
+    shopping_list.hide_completed_items = stored
+    shopping_list.save()
+    client.force_login(user)
+
+    response = client.post(
+        reverse("mampio:list-hide-completed", args=[shopping_list.pk]), body, content_type="application/json",
+    )
+
+    assert response.status_code == 400
+    shopping_list.refresh_from_db()
+    assert shopping_list.hide_completed_items is stored
