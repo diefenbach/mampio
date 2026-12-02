@@ -6,12 +6,18 @@ from threading import Barrier, BrokenBarrierError
 
 import pytest
 from django.contrib.auth import get_user_model
-from django.db import close_old_connections, connection, connections
+from django.db import close_old_connections, connection, connections, transaction
 from django.db.models.query import QuerySet
 
 from mampio import models
 from mampio.models import Article, Recipe, ShoppingItem, ShoppingList
-from mampio.services import create_item, create_recipe, create_shopping_list, remember_article
+from mampio.services import (
+    create_item,
+    create_recipe,
+    create_shopping_list,
+    import_shopping_lists,
+    remember_article,
+)
 
 pytestmark = [pytest.mark.django_db(transaction=True)]
 
@@ -161,6 +167,41 @@ def test_simultaneous_first_records_get_distinct_positions(monkeypatch, model):
         for future in futures:
             future.result(timeout=20)
     positions = sorted(model.objects.filter(user=user).values_list("position", flat=True))
+    assert positions == [1, 2]
+
+
+def test_import_and_simultaneous_create_get_distinct_positions():
+    """An import must take the same owner lock as a single create. Otherwise neither sees the other's
+    uncommitted row while shifting, and both store a record at position 1. Recipe imports use the same lock.
+    """
+    postgres_only()
+    user = get_user_model().objects.create_user("import-race@example.com")
+    barrier = Barrier(2)
+
+    def write(kind):
+        close_old_connections()
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SET lock_timeout = '10s'")
+            with transaction.atomic():
+                if kind == "import":
+                    import_shopping_lists(user, [{"title": "imported", "date": date.today()}])
+                else:
+                    create_shopping_list(user, title="created", date=date.today())
+                # Keep the transaction open until the other writer has written too. With the owner
+                # lock the other one blocks instead, so the wait times out and this one commits.
+                try:
+                    barrier.wait(timeout=3)
+                except BrokenBarrierError:
+                    pass
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(write, kind) for kind in ("import", "create")]
+        for future in futures:
+            future.result(timeout=20)
+    positions = sorted(ShoppingList.objects.filter(user=user).values_list("position", flat=True))
     assert positions == [1, 2]
 
 
