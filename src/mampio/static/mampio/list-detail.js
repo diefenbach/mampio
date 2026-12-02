@@ -219,11 +219,32 @@ function bindShoppingList() {
     body.textContent = (body.dataset.messageMany ?? "").replaceAll("__COUNT__", String(count));
   }
 
+  // HTMX refocuses a toggle that stays visible by its id. When completing hides the item,
+  // focus moves to the nearest visible item after it, then before it, then "Show completed".
+  let focusCandidates = [];
+  itemsContainer.addEventListener("htmx:beforeSwap", (event) => {
+    if (event.target !== itemsContainer) return;
+    const ids = [...itemsContainer.querySelectorAll(".shopping-item")].map(
+      (item) => item.dataset.itemId,
+    );
+    const current = ids.indexOf(document.activeElement?.closest(".shopping-item")?.dataset.itemId);
+    focusCandidates =
+      current < 0 ? [] : [...ids.slice(current + 1), ...ids.slice(0, current).reverse()];
+  });
+
   syncDeleteCompletedControl();
   itemsContainer.addEventListener("htmx:afterSwap", (event) => {
     if (event.target.closest?.("#items") || event.target.classList?.contains("shopping-item")) {
       syncDeleteCompletedControl();
     }
+    if (event.target !== itemsContainer || !focusCandidates.length) return;
+    if (document.activeElement === document.body) {
+      const next = focusCandidates
+        .map((id) => itemsContainer.querySelector(`.shopping-item[data-item-id="${id}"]`))
+        .find((item) => item?.checkVisibility());
+      (next?.querySelector("button") ?? checkedItemsToggle)?.focus();
+    }
+    focusCandidates = [];
   });
 }
 
