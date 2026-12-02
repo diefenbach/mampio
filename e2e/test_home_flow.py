@@ -69,3 +69,20 @@ def test_brand_name_shows_next_to_the_logo_without_crowding_the_navigation(authe
     first_nav_button = page.locator(".navbar .btn").first.bounding_box()
     assert word_box["x"] + word_box["width"] < first_nav_button["x"]
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("width", [1280, 992, 991, 768, 390])
+def test_navigation_buttons_keep_icon_and_label_on_one_line(authenticated_page, settings, width):
+    """German labels are the longest; between tablet and desktop widths they used to wrap under their icons."""
+    settings.LANGUAGE_CODE = "de"
+    page = authenticated_page
+    page.set_viewport_size({"width": width, "height": 844})
+    page.reload()
+    buttons = page.locator(".navbar .btn")
+    heights = {round(button.bounding_box()["height"]) for button in buttons.all()}
+    assert len(heights) == 1
+    labels = page.locator(".navbar .btn span:visible")
+    expect(labels).to_have_count(5 if width >= 992 else 0)
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

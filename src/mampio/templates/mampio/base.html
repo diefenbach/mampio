@@ -23,27 +23,28 @@
       </a>
       {% if user.is_authenticated %}
         {% with url_name=request.resolver_match.url_name %}
+        {# Icons only below lg: with labels the German buttons do not fit on one line on tablets. #}
         <div class="ms-auto d-flex align-items-center gap-2">
           <a class="btn btn-sm btn-outline-secondary{% if url_name == 'home' %} is-active{% endif %}" href="{% url 'mampio:home' %}" aria-label="{% translate 'Overview' %}">
             <i class="bi bi-house" aria-hidden="true"></i>
-            <span class="d-none d-md-inline">{% translate "Overview" %}</span>
+            <span class="d-none d-lg-inline">{% translate "Overview" %}</span>
           </a>
           <a class="btn btn-sm btn-outline-secondary{% if url_name == 'recipes' or 'recipe-' in url_name %} is-active{% endif %}" href="{% url 'mampio:recipes' %}" aria-label="{% translate 'Recipes' %}">
             <i class="bi bi-journal-text" aria-hidden="true"></i>
-            <span class="d-none d-md-inline">{% translate "Recipes" %}</span>
+            <span class="d-none d-lg-inline">{% translate "Recipes" %}</span>
           </a>
           <a class="btn btn-sm btn-outline-secondary{% if url_name == 'list' or url_name == 'create' or url_name == 'detail' or url_name == 'update' or url_name == 'delete' or 'item' in url_name %} is-active{% endif %}" href="{% url 'mampio:list' %}" aria-label="{% translate 'Shopping lists' %}">
             <i class="bi bi-list-check" aria-hidden="true"></i>
-            <span class="d-none d-md-inline">{% translate "Shopping lists" %}</span>
+            <span class="d-none d-lg-inline">{% translate "Shopping lists" %}</span>
           </a>
           <a class="btn btn-sm btn-outline-secondary{% if url_name == 'planner' or url_name == 'planner-assign' or url_name == 'planner-clear' or url_name == 'planner-add-to-list' %} is-active{% endif %}" href="{% url 'mampio:planner' %}" aria-label="{% translate 'Meal planner' %}">
             <i class="bi bi-calendar-week" aria-hidden="true"></i>
-            <span class="d-none d-md-inline">{% translate "Meal planner" %}</span>
+            <span class="d-none d-lg-inline">{% translate "Meal planner" %}</span>
           </a>
           <div class="dropdown">
             <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ user.get_username }}">
               <i class="bi bi-person" aria-hidden="true"></i>
-              <span class="d-none d-md-inline">{{ user.get_username }}</span>
+              <span class="d-none d-lg-inline">{{ user.get_username }}</span>
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
               <li>
