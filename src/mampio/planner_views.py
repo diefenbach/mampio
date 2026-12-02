@@ -52,6 +52,7 @@ def _planner_context(request, *, add_to_list_form=None):
     """Build all seven day forms for the requested week, including on form errors."""
     week_start = _week_start_from_request(request)
     plan = meal_plan_for_week(request.user, week_start)
+    recipes = list(request.user.recipes.order_by("title", "pk"))
     days = []
     for day in week_dates(week_start):
         entry = plan.get(day)
@@ -61,6 +62,7 @@ def _planner_context(request, *, add_to_list_form=None):
                 "entry": entry,
                 "form": MealPlanDayForm(
                     user=request.user,
+                    recipes=recipes,
                     auto_id=f"plan-{day.isoformat()}_%s",
                     initial={
                         "date": day,

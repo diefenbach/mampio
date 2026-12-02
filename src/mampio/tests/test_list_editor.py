@@ -3,7 +3,9 @@
 from unittest.mock import patch
 
 import pytest
+from django.db import connection
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from mampio.models import ShoppingItem, ShoppingList
@@ -110,3 +112,20 @@ def test_list_detail_exposes_only_direct_edit_and_editor_owns_delete(client, use
     content = client.get(reverse("mampio:update", args=[shopping_list.pk])).content.decode()
     assert 'id="delete-list-modal"' in content
     assert 'type="date"' in content
+
+
+@pytest.mark.django_db
+def test_list_editor_loads_item_departments_without_a_query_per_item(client, user):
+    department = user.departments.first()
+    client.force_login(user)
+
+    def editor_queries(count):
+        shopping_list = ShoppingList.objects.create(user=user, title=f"{count} items")
+        for position in range(count):
+            ShoppingItem.objects.create(shopping_list=shopping_list, name=f"Item {position}", position=position, department=department)
+        with CaptureQueriesContext(connection) as queries:
+            content = client.get(reverse("mampio:update", args=[shopping_list.pk])).content.decode()
+        assert content.count(f'<option value="{department.code}" selected>') == count
+        return len(queries)
+
+    assert editor_queries(10) == editor_queries(2)
