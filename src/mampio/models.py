@@ -21,15 +21,23 @@ if TYPE_CHECKING:
 
 
 
+def lock_owner_positions(user_id: int) -> None:
+    """Lock the user's row so writers that shift this user's list or recipe positions take turns.
+
+    Must run inside the transaction that shifts and inserts, before the shift. It works even when the
+    user has no records to lock yet.
+    """
+    get_user_model().objects.select_for_update().only("pk").get(pk=user_id)
+
+
 def _place_new_record_first(instance):
     """Shift this user's existing records down so a new one without a position is stored first.
 
-    Must run inside the transaction that inserts the record. It locks the owner's user row first, so
-    concurrent creates for the same user take turns even when the user has no records to lock yet.
+    Must run inside the transaction that inserts the record; it takes the owner lock first.
     """
     if not instance._state.adding or instance.position:
         return
-    get_user_model().objects.select_for_update().only("pk").get(pk=instance.user_id)
+    lock_owner_positions(instance.user_id)
     type(instance).objects.filter(user_id=instance.user_id).update(position=F("position") + 1)
     instance.position = 1
 

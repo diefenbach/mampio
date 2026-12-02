@@ -32,7 +32,7 @@
 {% endpartialdef %}
 {% partialdef item_form %}
 {% if oob %}<div id="item-form" hx-swap-oob="innerHTML">{% endif %}
-<form hx-post="{% url 'mampio:item-create' shopping_list.pk %}" hx-target="#items" hx-swap="innerHTML" hx-sync="this:drop" class="row g-2 align-items-end">
+<form hx-post="{% url 'mampio:item-create' shopping_list.pk %}" hx-target="#items" hx-swap="innerHTML" hx-sync="#items:queue first" class="row g-2 align-items-end">
   {% csrf_token %}
   {{ form.non_field_errors }}
   <div class="col-12 col-sm">
@@ -98,7 +98,8 @@
     <span>{% translate "Delete completed" %}</span>
   </button>
 </div>
-<div id="items" class="{% if object.hide_completed_items %}hide-completed{% endif %}" data-hide-completed-url="{% url 'mampio:list-hide-completed' object.pk %}">
+{# Add and toggle responses each replace the whole list, so they share one sync queue on #items: a toggle is dropped while a request is pending, an add waits for it. #}
+<div id="items" class="{% if object.hide_completed_items %}hide-completed{% endif %}" data-hide-completed-url="{% url 'mampio:list-hide-completed' object.pk %}" hx-sync="this:drop">
   {% partial items %}
 </div>
 <div class="modal fade" id="delete-completed-modal" tabindex="-1" aria-labelledby="delete-completed-title" aria-hidden="true">

@@ -123,20 +123,25 @@ document.addEventListener("htmx:beforeSwap", (event) => {
 
 const boundPageElements = new WeakSet();
 
+// Body keeps its editing class across main swaps and history, so every toggle mirrors it.
+function showEditMode(button, editing) {
+  const icon = button.querySelector("i");
+  button.setAttribute("aria-pressed", editing ? "true" : "false");
+  const text = editing ? button.dataset.labelOn : button.dataset.labelOff;
+  button.setAttribute("aria-label", text);
+  const label = button.querySelector(".btn-label");
+  if (label) label.textContent = text;
+  icon.classList.remove(editing ? icon.dataset.iconOff : icon.dataset.iconOn);
+  icon.classList.add(editing ? icon.dataset.iconOn : icon.dataset.iconOff);
+}
+
 function bindPageElements() {
   document.querySelectorAll("[data-edit-toggle]").forEach((button) => {
     if (boundPageElements.has(button)) return;
     boundPageElements.add(button);
+    showEditMode(button, document.body.classList.contains("editing"));
     button.addEventListener("click", () => {
-      const editing = document.body.classList.toggle("editing");
-      const icon = button.querySelector("i");
-      button.setAttribute("aria-pressed", editing ? "true" : "false");
-      const text = editing ? button.dataset.labelOn : button.dataset.labelOff;
-      button.setAttribute("aria-label", text);
-      const label = button.querySelector(".btn-label");
-      if (label) label.textContent = text;
-      icon.classList.remove(editing ? icon.dataset.iconOff : icon.dataset.iconOn);
-      icon.classList.add(editing ? icon.dataset.iconOn : icon.dataset.iconOff);
+      showEditMode(button, document.body.classList.toggle("editing"));
     });
   });
 
@@ -166,8 +171,9 @@ bindPageElements();
 // Request data has already been collected at beforeRequest. Lock controls only
 // now, so disabled fields are still included in this request's submitted values.
 const pendingForms = new WeakMap();
-const draftForms =
-  "#recipe-editor-form, #list-editor-form, #article-editor-form, #department-editor-form, #item-form form";
+const editorForms =
+  "#recipe-editor-form, #list-editor-form, #article-editor-form, #department-editor-form";
+const draftForms = `${editorForms}, #item-form form`;
 document.addEventListener("htmx:beforeRequest", (event) => {
   if (
     document.querySelector(
@@ -178,8 +184,11 @@ document.addEventListener("htmx:beforeRequest", (event) => {
     event.preventDefault();
     return;
   }
-  const form = event.detail.elt;
-  if (!form.matches(draftForms)) return;
+  // Cancel replaces main with its response, so it locks the editor like a save.
+  const form = event.detail.elt.matches("[data-editor-cancel]")
+    ? document.querySelector(editorForms)
+    : event.detail.elt;
+  if (!form?.matches(draftForms)) return;
   const editor = !form.closest("#item-form");
   const controls = [
     ...(editor
