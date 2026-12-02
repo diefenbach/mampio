@@ -40,6 +40,7 @@ from .models import (
     RecipeIngredient,
     ShoppingItem,
     ShoppingList,
+    lock_owner_positions,
 )
 
 _QUANTITY_AMOUNT = re.compile(r"^(\d+(?:[.,]\d+)?)\s*([^\d/–-]*)$")
@@ -677,6 +678,7 @@ def import_shopping_lists(
 ) -> list[ShoppingList]:
     """Insert imported lists at the front and shift the user's existing lists down."""
     records = [dict(record) for record in lists_data]
+    lock_owner_positions(user.pk)
     user.shopping_lists.update(position=F("position") + len(records))
     created = []
     for index, record in enumerate(records, start=1):
@@ -786,6 +788,7 @@ def import_recipes(
 ) -> list[Recipe]:
     """Insert imported recipes at the front and shift the user's existing recipes down."""
     records = [dict(record) for record in recipes_data]
+    lock_owner_positions(user.pk)
     user.recipes.update(position=F("position") + len(records))
     created = []
     for index, record in enumerate(records, start=1):
