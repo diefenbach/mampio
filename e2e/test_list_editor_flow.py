@@ -111,7 +111,7 @@ def test_list_editor_validation_and_delete_confirmation(authenticated_page, user
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("width", [1280, 390])
 @pytest.mark.parametrize("action", ["save", "cancel"])
-def test_list_editor_preserves_scrolled_viewport(authenticated_page, user, live_server, width, action):
+def test_list_editor_opens_at_the_top_and_save_or_cancel_keep_the_scroll(authenticated_page, user, live_server, width, action):
     shopping_list = ShoppingList.objects.create(user=user, title="Market")
     for index in range(16):
         ShoppingItem.objects.create(shopping_list=shopping_list, name=f"Article {index}", position=index)
@@ -119,12 +119,15 @@ def test_list_editor_preserves_scrolled_viewport(authenticated_page, user, live_
     page.set_viewport_size({"width": width, "height": 844})
     detail = f"{live_server.url}/lists/{shopping_list.pk}/"
     page.goto(detail)
-    page.evaluate("window.scrollTo({top: 80, behavior: 'instant'})")
-    before = page.evaluate("window.scrollY")
+    page.evaluate("window.scrollTo({top: 400, behavior: 'instant'})")
+    assert page.evaluate("window.scrollY") > 0
     page.get_by_role("link", name="Edit list", exact=True).click()
     expect(page).to_have_url(detail + "edit/")
     wait_for_editor_swap(page)
-    assert abs(page.evaluate("window.scrollY") - before) < 1
+    # The edit button sits in the bottom action bar: the editor opens at its heading.
+    assert page.evaluate("window.scrollY") == 0
+    page.evaluate("window.scrollTo({top: 80, behavior: 'instant'})")
+    before = page.evaluate("window.scrollY")
     if action == "save":
         page.get_by_role("button", name="Save", exact=True).first.click()
     else:

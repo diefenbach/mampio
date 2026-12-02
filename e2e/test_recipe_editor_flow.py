@@ -152,20 +152,21 @@ def test_editor_history_direct_links_and_recipe_modals_after_save(authenticated_
 @pytest.mark.e2e
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("width", [1280, 390])
-@pytest.mark.parametrize("scroll_y", [0, 80])
-def test_opening_editor_preserves_scroll_with_normal_browser_styles(authenticated_page, user, live_server, width, scroll_y):
-    recipe = create_recipe(user, title="A long recipe title for a weekday dinner", description="Recipe description", ingredients=[{"name": "Onion"}], steps=["Chop", "Cook"])
+@pytest.mark.parametrize("scroll_y", [0, 80, 600])
+def test_opening_editor_starts_at_the_top_with_normal_browser_styles(authenticated_page, user, live_server, width, scroll_y):
+    """The edit button sits in the bottom action bar, so the editor must open at its heading, not mid-form."""
+    recipe = create_recipe(user, title="A long recipe title for a weekday dinner", description="Recipe description", ingredients=[{"name": "Onion"}], steps=[f"Step {index}" for index in range(20)])
     page = authenticated_page
     page.set_viewport_size({"width": width, "height": 844})
     page.goto(f"{live_server.url}/recipes/{recipe.pk}/")
     page.evaluate("y => window.scrollTo({top: y, behavior: 'instant'})", scroll_y)
-    before = page.evaluate("window.scrollY")
+    assert abs(page.evaluate("window.scrollY") - scroll_y) < 1
     page.get_by_role("link", name="Edit recipe", exact=True).click()
     expect(page.get_by_role("heading", name="Edit recipe", exact=True)).to_be_visible()
     expect(page).to_have_url(f"{live_server.url}/recipes/{recipe.pk}/edit/")
     page.wait_for_function("!document.querySelector('.htmx-settling')")
     page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
-    assert abs(page.evaluate("window.scrollY") - before) < 1
+    assert page.evaluate("window.scrollY") == 0
     assert page.evaluate("document.documentElement.style.overflowAnchor") == ""
     assert page.evaluate("document.documentElement.style.scrollBehavior") == ""
 
