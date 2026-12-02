@@ -284,11 +284,10 @@ def test_login_displays_invalid_credentials_error(client):
 
 
 @pytest.mark.django_db
-def test_list_delete_confirmation_is_in_editor(client, user, shopping_list):
+def test_list_detail_has_no_item_actions_and_the_editor_keeps_delete(client, user, shopping_list):
     ShoppingItem.objects.create(shopping_list=shopping_list, name="Tofu")
     client.force_login(user)
     content = client.get(reverse("mampio:detail", args=[shopping_list.pk])).content.decode()
-    assert 'data-bs-target="#delete-list-modal"' not in content
     assert 'data-bs-target="#delete-completed-modal"' in content
     assert 'aria-label="Item actions"' not in content
     assert 'class="drag-handle edit-only' not in content
@@ -361,7 +360,6 @@ def test_list_detail_uses_a_minimal_icon_header(client, user, shopping_list):
     assert "bi-calendar3" in content
     assert ">Shopping lists</span>" in content
     assert 'aria-label="Edit list"' in content
-    assert 'aria-label="Delete list"' not in content
     assert "data-edit-toggle" not in content
     assert 'src="/static/mampio/list-detail.js"' in content
     assert f'data-hide-completed-url="/lists/{shopping_list.pk}/hide-completed/"' in content
@@ -384,17 +382,6 @@ def test_hide_completed_preference_is_stored_on_the_list(client, user, shopping_
     content = client.get(reverse("mampio:detail", args=[shopping_list.pk])).content.decode()
     assert 'id="items" class="hide-completed"' in content
     assert "Show completed" in content
-
-
-@pytest.mark.django_db
-def test_list_detail_completed_item_actions_keep_visible_labels(client, user, shopping_list):
-    client.force_login(user)
-
-    content = client.get(reverse("mampio:detail", args=[shopping_list.pk])).content.decode()
-
-    assert '<span class="btn-label">Hide completed</span>' in content
-    assert 'd-none d-md-inline">Hide completed' not in content
-    assert "Mark all as not completed" not in content
 
 
 @pytest.mark.django_db

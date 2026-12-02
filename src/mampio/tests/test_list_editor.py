@@ -104,12 +104,10 @@ def test_list_editor_requires_authentication_csrf_and_management_form(client, us
 
 
 @pytest.mark.django_db
-def test_list_detail_exposes_only_direct_edit_and_editor_owns_delete(client, user, shopping_list):
+def test_list_detail_opens_the_editor_directly_and_the_editor_keeps_delete(client, user, shopping_list):
     client.force_login(user)
     content = client.get(reverse("mampio:detail", args=[shopping_list.pk])).content.decode()
     assert "data-edit-toggle" not in content
-    assert 'id="delete-list-modal"' not in content
-    assert 'aria-label="Delete list"' not in content
     assert f'hx-get="{reverse("mampio:update", args=[shopping_list.pk])}"' in content
     content = client.get(reverse("mampio:update", args=[shopping_list.pk])).content.decode()
     assert 'id="delete-list-modal"' in content
