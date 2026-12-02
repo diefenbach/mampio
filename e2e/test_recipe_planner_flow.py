@@ -16,8 +16,6 @@ def test_recipe_detail_can_plan_a_recipe_using_a_date_modal(authenticated_page, 
     page.set_viewport_size({"width": width, "height": 844})
     page.goto(f"{live_server.url}/recipes/{recipe.pk}/")
     trigger = page.get_by_role("button", name="Plan recipe", exact=True)
-    toolbar = page.get_by_role("group", name="Recipe actions", exact=True)
-    edit = toolbar.get_by_role("link", name="Edit recipe", exact=True)
     pdf = page.get_by_role("link", name="Download PDF", exact=True)
     actions = page.locator("#recipe-actions")
     shopping = actions.get_by_role("button", name="Add to a shopping list", exact=True)
@@ -26,8 +24,6 @@ def test_recipe_detail_can_plan_a_recipe_using_a_date_modal(authenticated_page, 
     assert pdf_box["x"] > shopping.bounding_box()["x"]
     for action in (trigger, shopping, pdf):
         expect(action.locator("span:visible")).to_have_count(1)
-    expect(toolbar.get_by_role("button", name="Plan recipe", exact=True)).to_have_count(0)
-    expect(toolbar.get_by_role("link", name="Download PDF", exact=True)).to_have_count(0)
     # The actions stay fixed to the bottom of the screen: a full-width bar on phones, a centred pill on wide screens.
     assert abs(actions_box["y"] + actions_box["height"] - 844) <= 1 if width < 768 else 844 - actions_box["y"] - actions_box["height"] > 8
     if width < 768:
@@ -36,7 +32,6 @@ def test_recipe_detail_can_plan_a_recipe_using_a_date_modal(authenticated_page, 
         assert abs(actions_box["x"] + actions_box["width"] / 2 - width / 2) <= 1
     page.mouse.wheel(0, 2000)
     expect(actions).to_be_in_viewport()
-    assert float(edit.evaluate("element => getComputedStyle(element).borderTopRightRadius").rstrip("px")) > 0
     trigger.click()
     modal = page.get_by_role("dialog", name="Add to meal planner", exact=True)
     expect(modal).to_be_visible()
@@ -48,8 +43,6 @@ def test_recipe_detail_can_plan_a_recipe_using_a_date_modal(authenticated_page, 
     modal.get_by_role("button", name="Cancel", exact=True).click()
     expect(modal).to_be_hidden()
     assert not MealPlanEntry.objects.filter(user=user).exists()
-    expect(edit).to_be_visible()
-    expect(toolbar.get_by_role("button", name="Delete", exact=True)).to_have_count(0)
     trigger.click()
     date_input.fill("2027-01-06")
     modal.get_by_role("button", name="Add to planner", exact=True).click()

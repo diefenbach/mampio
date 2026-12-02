@@ -36,20 +36,28 @@
   <i class="bi bi-arrow-left" aria-hidden="true"></i>
   <span>{% translate "Recipes" %}</span>
 </a>
-{# Fixed to the bottom of the screen: a full-width bar on phones, a floating pill on wide screens. #}
-<div id="recipe-actions" class="d-flex flex-row flex-wrap gap-2 ms-auto" role="group" aria-label="{% translate 'Use recipe' %}">
+{# Fixed to the bottom of the screen: a full-width bar on phones, a floating pill on wide screens. Short labels below lg: the long German ones do not fit the pill on tablets. #}
+<div id="recipe-actions" class="d-flex flex-row flex-wrap gap-2 ms-auto" role="group" aria-label="{% translate 'Recipe actions' %}">
   <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#add-to-planner-modal" aria-label="{% translate 'Plan recipe' %}">
     <i class="bi bi-calendar-plus" aria-hidden="true"></i>
-    <span class="d-none d-md-inline">{% translate "Plan recipe" %}</span><span class="d-md-none">{% translate "Plan" context "recipe action" %}</span>
+    <span class="d-none d-lg-inline">{% translate "Plan recipe" %}</span><span class="d-lg-none">{% translate "Plan" context "recipe action" %}</span>
   </button>
   <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#add-to-list-modal" aria-label="{% translate 'Add to a shopping list' %}">
     <i class="bi bi-cart-plus" aria-hidden="true"></i>
-    <span class="d-none d-md-inline">{% translate "Add to a shopping list" %}</span><span class="d-md-none">{% translate "To list" %}</span>
+    <span class="d-none d-lg-inline">{% translate "Add to a shopping list" %}</span><span class="d-lg-none">{% translate "To list" %}</span>
   </button>
   <a href="{% url 'mampio:recipe-pdf' recipe.pk %}" class="btn btn-outline-secondary" aria-label="{% translate 'Download PDF' %}">
     <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
-    <span class="d-none d-md-inline">{% translate "Download PDF" %}</span><span class="d-md-none">PDF</span>
+    <span class="d-none d-lg-inline">{% translate "Download PDF" %}</span><span class="d-lg-none">PDF</span>
   </a>
+  <a href="{% url 'mampio:recipe-update' recipe.pk %}" hx-get="{% url 'mampio:recipe-update' recipe.pk %}" hx-target="main" hx-select="main" hx-swap="outerHTML show:none focus-scroll:false" data-editor-open hx-push-url="true" class="btn btn-outline-secondary" aria-label="{% translate 'Edit recipe' %}">
+    <i class="bi bi-pencil" aria-hidden="true"></i>
+    <span class="d-none d-lg-inline">{% translate "Edit recipe" %}</span><span class="d-lg-none">{% translate "Edit" %}</span>
+  </a>
+  <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#delete-recipe-modal" aria-label="{% translate 'Delete recipe' %}">
+    <i class="bi bi-trash" aria-hidden="true"></i>
+    <span>{% translate "Delete" %}</span>
+  </button>
 </div>
 </div>
 <header class="list-detail-header card border-0 mb-4">
@@ -57,12 +65,6 @@
     <div class="flex-grow-1 min-w-0">
       <h1 class="h2 mb-2 min-w-0">{{ recipe.title }}</h1>
       {% if recipe.description %}<p class="mb-0">{{ recipe.description|linebreaksbr }}</p>{% endif %}
-    </div>
-    <div class="d-flex gap-2 flex-shrink-0 align-self-start" role="group" aria-label="{% translate 'Recipe actions' %}">
-      <a href="{% url 'mampio:recipe-update' recipe.pk %}" hx-get="{% url 'mampio:recipe-update' recipe.pk %}" hx-target="main" hx-select="main" hx-swap="outerHTML show:none focus-scroll:false" data-editor-open hx-push-url="true" class="btn btn-outline-secondary" aria-label="{% translate 'Edit recipe' %}">
-        <i class="bi bi-pencil" aria-hidden="true"></i>
-        <span class="d-none d-md-inline">{% translate "Edit recipe" %}</span>
-      </a>
     </div>
   </div>
   <div class="position-relative">
@@ -114,6 +116,8 @@
 
 {% url 'mampio:recipe-add-to-planner' recipe.pk as planner_modal_action %}
 {% include 'mampio/components/add_to_planner_modal.html' with modal_action=planner_modal_action %}
+
+{% include "mampio/components/recipe_delete_modal.html" %}
 
 {% endblock %}
 {% block scripts %}

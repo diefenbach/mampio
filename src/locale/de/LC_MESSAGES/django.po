@@ -1455,3 +1455,6 @@ msgstr "Zur Liste"
 
 msgid "Each line can only be submitted once."
 msgstr "Jede Zeile darf nur einmal gesendet werden."
+
+msgid "Delete recipe"
+msgstr "Rezept löschen"
