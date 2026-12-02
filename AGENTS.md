@@ -8,6 +8,8 @@ conventions (`~/Development/agents/AGENTS.md`); where they disagree, this file w
 - Keep browser JavaScript small. HTMX is preferred for partial page updates; SortableJS is reserved for item ordering.
 - Templates: a fragment that belongs to one page and is rendered on its own for HTMX is a `{% partialdef %}` in that page; views render it as `"mampio/<page>.html#<name>"`. A piece used on several pages is a file in `templates/mampio/components/`, included with `{% include %}`. There are no `partials/` folders.
 - All data is scoped to `request.user`; never trust an object ID without filtering through the current user.
+  The one deliberate exception is the Django admin: it is for the operator only and shows the lists, articles,
+  and recipes of all users. Grant staff access only to the operator, never to ordinary users.
 - Use Django's `BigAutoField` primary keys. Foreign keys must use `settings.AUTH_USER_MODEL`.
 - Put business operations that are shared by the web UI and API in `mampio/services.py`.
 - Use the environment-specific settings modules deliberately: `development` for local Django work, `production` in the Docker image, and `test` for pytest. Read configuration only from environment variables.
