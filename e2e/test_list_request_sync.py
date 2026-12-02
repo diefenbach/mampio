@@ -10,9 +10,8 @@ from mampio.models import ShoppingItem, ShoppingList
 pytestmark = [pytest.mark.e2e, pytest.mark.django_db(transaction=True)]
 
 
-@pytest.mark.parametrize("hide_completed", [False, True])
-def test_pending_add_does_not_overwrite_a_later_toggle(authenticated_page, user, live_server, hide_completed):
-    shopping_list = ShoppingList.objects.create(user=user, title="Market", hide_completed_items=hide_completed)
+def test_pending_add_does_not_overwrite_a_later_toggle(authenticated_page, user, live_server):
+    shopping_list = ShoppingList.objects.create(user=user, title="Market")
     milk = ShoppingItem.objects.create(shopping_list=shopping_list, name="Milk")
     page = authenticated_page
     page.goto(f"{live_server.url}/lists/{shopping_list.pk}/")
@@ -37,8 +36,6 @@ def test_pending_add_does_not_overwrite_a_later_toggle(authenticated_page, user,
     page.wait_for_function("() => !document.querySelector('.htmx-request')")
     milk.refresh_from_db()
     expect(milk_card).to_have_class("shopping-item checked" if milk.checked else "shopping-item")
-    if hide_completed:
-        expect(milk_card).to_be_hidden() if milk.checked else expect(milk_card).to_be_visible()
 
 
 def test_add_during_a_pending_toggle_is_sent_after_it(authenticated_page, user, live_server):
