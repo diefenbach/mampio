@@ -5,7 +5,8 @@ from playwright.sync_api import expect
 
 from mampio.models import ShoppingItem, ShoppingList
 
-NAMES = ["Edit list", "Hide completed", "Delete completed", "Delete list"]
+# Left to right; Edit list sits directly left of Delete list.
+NAMES = ["Hide completed", "Delete completed", "Edit list", "Delete list"]
 
 
 def action(actions, name):
@@ -52,7 +53,7 @@ def test_list_action_bar_holds_the_list_actions(authenticated_page, user, live_s
 
     # Hide completed works from the bar and switches its label.
     completed = page.locator(f'.shopping-item[data-item-id="{done.pk}"]')
-    buttons[1].click()
+    buttons[0].click()
     expect(completed).to_be_hidden()
     toggle = actions.get_by_role("button", name="Show completed", exact=True)
     expect(toggle).to_have_attribute("aria-pressed", "true")
@@ -62,10 +63,10 @@ def test_list_action_bar_holds_the_list_actions(authenticated_page, user, live_s
     expect(completed).to_be_visible()
 
     # Delete completed from the bar.
-    buttons[2].click()
+    buttons[1].click()
     page.locator("#delete-completed-modal").get_by_role("button", name="Delete permanently", exact=True).click()
     expect(completed).to_have_count(0)
-    expect(buttons[2]).to_be_disabled()
+    expect(buttons[1]).to_be_disabled()
     assert list(shopping_list.items.values_list("name", flat=True)) == ["Rice"]
 
 
