@@ -26,14 +26,7 @@
 {% block content %}
 <div class="row justify-content-center">
   <div class="col-12 col-xl-9">
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
-      <h1 class="h2 mb-0">{% translate "Edit list" %}</h1>
-      <div class="d-flex gap-2">
-        <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#delete-list-modal" aria-label="{% translate 'Delete list' %}"><i class="bi bi-trash" aria-hidden="true"></i><span class="d-none d-md-inline"> {% translate "Delete list" %}</span></button>
-        <a href="{{ cancel_url }}" class="btn btn-outline-secondary" data-editor-cancel hx-get="{{ cancel_url }}" hx-target="main" hx-select="main" hx-swap="outerHTML show:none focus-scroll:false" hx-push-url="true">{% translate "Cancel" %}</a>
-        <button type="submit" form="list-editor-form" class="btn btn-primary">{% translate "Save" %}</button>
-      </div>
-    </div>
+    <h1 class="h2 mb-4">{% translate "Edit list" %}</h1>
     {% include "mampio/components/article_options.html" %}
     <form id="list-editor-form" method="post" action="{{ request.get_full_path }}" hx-post="{{ request.get_full_path }}" hx-target="main" hx-select="main" hx-swap="outerHTML show:none focus-scroll:false" hx-push-url="false" hx-sync="this:drop" hx-history="false" data-bound="{{ form.is_bound|yesno:'true,false' }}" data-discard-message="{% translate 'Discard your unsaved shopping list changes?' %}">
       {% csrf_token %}
@@ -58,13 +51,25 @@
           <button type="button" class="btn btn-outline-secondary" data-editor-add disabled><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Add item" %}</button>
         </div>
       </section>
-      <div class="list-editor-footer d-flex justify-content-end gap-2 rounded border shadow-sm p-3">
-        <a href="{{ cancel_url }}" class="btn btn-outline-secondary" data-editor-cancel hx-get="{{ cancel_url }}" hx-target="main" hx-select="main" hx-swap="outerHTML show:none focus-scroll:false" hx-push-url="true">{% translate "Cancel" %}</a>
-        <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
+      {# Fixed to the bottom of the screen: a full-width bar on phones, a floating pill on wide screens. Short labels below lg. #}
+      <div id="editor-actions" class="action-bar d-flex flex-row gap-2" role="group" aria-label="{% translate 'Editor actions' %}">
+        <button type="submit" class="btn btn-primary" aria-label="{% translate 'Save' %}">
+          <i class="bi bi-check-lg" aria-hidden="true"></i>
+          <span>{% translate "Save" %}</span>
+        </button>
+        <a href="{{ cancel_url }}" class="btn btn-outline-secondary" data-editor-cancel hx-get="{{ cancel_url }}" hx-target="main" hx-select="main" hx-swap="outerHTML show:none focus-scroll:false" hx-push-url="true" aria-label="{% translate 'Cancel' %}">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+          <span>{% translate "Cancel" %}</span>
+        </a>
+        <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#delete-list-modal" aria-label="{% translate 'Delete list' %}">
+          <i class="bi bi-trash" aria-hidden="true"></i>
+          <span class="d-none d-lg-inline">{% translate "Delete list" %}</span><span class="d-lg-none">{% translate "Delete" %}</span>
+        </button>
       </div>
     </form>
   </div>
 </div>
 {% include "mampio/components/list_delete_modal.html" %}
+<div class="action-bar-spacer" aria-hidden="true"></div>
 {% endblock %}
 {% block scripts %}<script type="module" src="{% static 'mampio/list-editor.js' %}"></script>{% endblock %}

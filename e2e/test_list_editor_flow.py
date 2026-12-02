@@ -54,7 +54,7 @@ def test_list_editor_draft_cancel_save_and_shopping_controls(authenticated_page,
     rows.last.get_by_label("Quantity", exact=True).fill("1 tsp")
     rows.last.get_by_role("button", name="Move up", exact=True).click()
     assert shopping_list.items.get(pk=onion.pk).name == "Onion"
-    expect(page.locator(".list-editor-footer")).to_have_css("position", "sticky")
+    expect(page.locator("#editor-actions")).to_have_css("position", "fixed")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     page.get_by_role("button", name="Save", exact=True).first.click()
     expect(page).to_have_url(detail)

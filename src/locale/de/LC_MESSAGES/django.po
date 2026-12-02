@@ -1470,3 +1470,6 @@ msgstr "Anzeigen"
 msgctxt "completed items"
 msgid "Clear"
 msgstr "Aufräumen"
+
+msgid "Editor actions"
+msgstr "Bearbeitungsaktionen"
