@@ -72,3 +72,38 @@ def test_image_survives_validation_and_corrected_save(authenticated_page, user, 
     expect(page.get_by_role('heading', name='Corrected soup', exact=True)).to_be_visible()
     recipe.refresh_from_db()
     assert recipe.image and recipe.image.storage.exists(recipe.image.name)
+
+
+@pytest.mark.parametrize('kind', ['recipes', 'lists'])
+@pytest.mark.parametrize('outcome', ['delayed', 'failed'])
+def test_pending_cancel_locks_editor_until_it_completes(authenticated_page, user, live_server, kind, outcome):
+    """Edits made while Cancel is in flight would be silently replaced by its response."""
+    page = authenticated_page
+    if kind == 'recipes':
+        record = create_recipe(user, title='Soup', ingredients=[{'name': 'Onion'}])
+    else:
+        record = ShoppingList.objects.create(user=user, title='Market')
+    path = f'/{kind}/{record.pk}/'
+    page.goto(live_server.url + path + 'edit/')
+    title = page.get_by_label('Title', exact=True)
+    add_row = page.locator('[data-editor-add]').first
+    expect(add_row).to_be_enabled()
+    title.fill('Draft before cancel')
+    held = []
+    page.route('**' + path, lambda route: held.append(route))
+    page.get_by_role('link', name='Cancel', exact=True).first.click()
+    expect(title).to_be_disabled()
+    assert len(held) == 1
+    expect(add_row).to_be_disabled()
+    expect(page.get_by_role('button', name='Save', exact=True).first).to_be_disabled()
+    if outcome == 'failed':
+        held[0].abort()
+        expect(title).to_be_enabled()
+        expect(add_row).to_be_enabled()
+        expect(title).to_have_value('Draft before cancel')
+        title.fill('Draft after failed cancel')
+        expect(title).to_have_value('Draft after failed cancel')
+    else:
+        held[0].continue_()
+        expect(page).to_have_url(live_server.url + path)
+        expect(page.locator('#recipe-editor-form, #list-editor-form')).to_have_count(0)

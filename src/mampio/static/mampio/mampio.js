@@ -171,8 +171,9 @@ bindPageElements();
 // Request data has already been collected at beforeRequest. Lock controls only
 // now, so disabled fields are still included in this request's submitted values.
 const pendingForms = new WeakMap();
-const draftForms =
-  "#recipe-editor-form, #list-editor-form, #article-editor-form, #department-editor-form, #item-form form";
+const editorForms =
+  "#recipe-editor-form, #list-editor-form, #article-editor-form, #department-editor-form";
+const draftForms = `${editorForms}, #item-form form`;
 document.addEventListener("htmx:beforeRequest", (event) => {
   if (
     document.querySelector(
@@ -183,8 +184,11 @@ document.addEventListener("htmx:beforeRequest", (event) => {
     event.preventDefault();
     return;
   }
-  const form = event.detail.elt;
-  if (!form.matches(draftForms)) return;
+  // Cancel replaces main with its response, so it locks the editor like a save.
+  const form = event.detail.elt.matches("[data-editor-cancel]")
+    ? document.querySelector(editorForms)
+    : event.detail.elt;
+  if (!form?.matches(draftForms)) return;
   const editor = !form.closest("#item-form");
   const controls = [
     ...(editor
