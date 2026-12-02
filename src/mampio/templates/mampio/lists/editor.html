@@ -22,32 +22,6 @@
   </div>
 </div>
 {% endpartialdef %}
-{% partialdef delete_modal %}
-<div class="modal fade" id="delete-list-modal" tabindex="-1" aria-labelledby="delete-list-title" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h2 class="modal-title fs-5" id="delete-list-title">{% translate "Delete list?" %}</h2>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% translate 'Close' %}"></button>
-      </div>
-      <div class="modal-body">{% blocktranslate with title=object.title %}"{{ title }}" and all items will be permanently deleted.{% endblocktranslate %}</div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" aria-label="{% translate 'Cancel' %}">
-                <i class="bi bi-x-lg" aria-hidden="true"></i>
-                <span class="d-none d-md-inline">{% translate "Cancel" %}</span>
-              </button>
-        <form method="post" data-editor-delete action="{% url 'mampio:delete' object.pk %}">
-          {% csrf_token %}
-          <button class="btn btn-danger" aria-label="{% translate 'Delete permanently' %}">
-                  <i class="bi bi-trash" aria-hidden="true"></i>
-                  <span class="d-none d-md-inline">{% translate "Delete permanently" %}</span>
-                </button>
-        </form>
-      </div>
-    </div>
-  </div>
-</div>
-{% endpartialdef %}
 {% block title %}{% translate "Edit list" %} · Mampio{% endblock %}
 {% block content %}
 <div class="row justify-content-center">
@@ -91,6 +65,6 @@
     </form>
   </div>
 </div>
-{% partial delete_modal %}
+{% include "mampio/components/list_delete_modal.html" %}
 {% endblock %}
 {% block scripts %}<script type="module" src="{% static 'mampio/list-editor.js' %}"></script>{% endblock %}
