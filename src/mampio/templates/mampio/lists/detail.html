@@ -3,10 +3,10 @@
 {% partialdef item %}
 <div class="shopping-item{% if item.checked %} checked{% endif %}" data-item-id="{{ item.id }}">
   <div class="shopping-item-body py-1 px-3 d-flex align-items-center gap-2">
-    <button class="btn btn-sm p-0 border-0 bg-transparent" hx-post="{% url 'mampio:item-toggle' shopping_list.pk item.pk %}" hx-target="#items" hx-swap="innerHTML" aria-label="{% translate 'Toggle completed' %}">
+    <button id="item-{{ item.id }}-toggle" class="btn btn-sm p-0 border-0 bg-transparent" hx-post="{% url 'mampio:item-toggle' shopping_list.pk item.pk %}" hx-target="#items" hx-swap="innerHTML" aria-label="{% translate 'Toggle completed' %}">
       <span class="checkmark">{% if item.checked %}☑{% else %}☐{% endif %}</span>
     </button>
-    <button type="button" class="item-title-toggle flex-grow-1" hx-post="{% url 'mampio:item-toggle' shopping_list.pk item.pk %}" hx-target="#items" hx-swap="innerHTML">
+    <button type="button" id="item-{{ item.id }}-title" class="item-title-toggle flex-grow-1" hx-post="{% url 'mampio:item-toggle' shopping_list.pk item.pk %}" hx-target="#items" hx-swap="innerHTML">
       <span class="item-name">{{ item.name }}</span>
       {% if item.quantity %}<small class="item-quantity text-secondary ms-2">{{ item.quantity }}</small>{% endif %}
     </button>
