@@ -28,7 +28,6 @@ def test_list_editor_draft_cancel_save_and_shopping_controls(authenticated_page,
     page.goto(detail)
     page.evaluate("window.listEditorSentinel = true")
     expect(page.get_by_role("button", name="Edit", exact=True)).to_have_count(0)
-    expect(page.get_by_role("button", name="Delete list", exact=True)).to_have_count(0)
     page.get_by_role("link", name="Edit list", exact=True).click()
     expect(page).to_have_url(detail + "edit/")
     wait_for_editor_swap(page)

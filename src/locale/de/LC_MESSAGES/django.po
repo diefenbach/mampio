@@ -1458,3 +1458,15 @@ msgstr "Jede Zeile darf nur einmal gesendet werden."
 
 msgid "Delete recipe"
 msgstr "Rezept löschen"
+
+msgctxt "completed items"
+msgid "Hide"
+msgstr "Ausblenden"
+
+msgctxt "completed items"
+msgid "Show"
+msgstr "Anzeigen"
+
+msgctxt "completed items"
+msgid "Clear"
+msgstr "Aufräumen"

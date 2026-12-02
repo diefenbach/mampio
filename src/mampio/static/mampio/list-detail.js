@@ -176,6 +176,12 @@ function bindShoppingList() {
       : checkedItemsToggle.dataset.labelHide;
     const label = checkedItemsToggle.querySelector(".btn-label");
     if (label) label.textContent = text;
+    const shortLabel = checkedItemsToggle.querySelector(".btn-label-short");
+    if (shortLabel) {
+      shortLabel.textContent = hidden
+        ? checkedItemsToggle.dataset.shortLabelShow
+        : checkedItemsToggle.dataset.shortLabelHide;
+    }
     checkedItemsToggle.setAttribute("aria-label", text);
     checkedItemsToggle.setAttribute("aria-pressed", hidden ? "true" : "false");
   }
