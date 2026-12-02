@@ -499,6 +499,6 @@ textarea:not(.form-control) {
     transform: translateX(-50%);
     z-index: 1030;
   }
-  #recipe-actions > .btn { border: 0; }
+  #recipe-actions > .btn { border: 0; white-space: nowrap; }
   .recipe-actions-spacer { height: 5.5rem; }
 }

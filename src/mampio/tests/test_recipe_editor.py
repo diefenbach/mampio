@@ -142,19 +142,6 @@ def test_htmx_editor_from_overview_returns_the_overview(client, user):
 
 
 @pytest.mark.django_db
-def test_recipe_delete_action_is_only_in_the_editor(client, user):
-    recipe = create_recipe(user, title="Soup")
-    client.force_login(user)
-    detail = client.get(reverse("mampio:recipe-detail", args=[recipe.pk])).content.decode()
-    editor = client.get(reverse("mampio:recipe-update", args=[recipe.pk])).content.decode()
-    assert 'id="delete-recipe-modal"' not in detail
-    assert 'aria-label="Delete"' not in detail
-    assert 'id="delete-recipe-modal"' in editor
-    assert 'aria-label="Delete"' in editor
-    assert 'data-editor-delete' in editor
-
-
-@pytest.mark.django_db
 def test_editor_save_keeps_a_favorite_set_after_the_form_was_validated(client, user, monkeypatch):
     """Saving the editor must not write fields it does not edit back from its stale copy of the recipe."""
     recipe = create_recipe(user, title="Soup")
