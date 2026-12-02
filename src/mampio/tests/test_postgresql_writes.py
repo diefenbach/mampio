@@ -2,15 +2,16 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
-from threading import Barrier
+from threading import Barrier, BrokenBarrierError
 
 import pytest
 from django.contrib.auth import get_user_model
 from django.db import close_old_connections, connection, connections
 from django.db.models.query import QuerySet
 
-from mampio.models import Article, ShoppingItem, ShoppingList
-from mampio.services import create_item, create_shopping_list, remember_article
+from mampio import models
+from mampio.models import Article, Recipe, ShoppingItem, ShoppingList
+from mampio.services import create_item, create_recipe, create_shopping_list, remember_article
 
 pytestmark = [pytest.mark.django_db(transaction=True)]
 
@@ -120,6 +121,47 @@ def test_simultaneous_first_article_creation_recovers_unique_conflict(monkeypatc
         ids = [future.result(timeout=20) for future in futures]
     assert ids[0] == ids[1]
     assert Article.objects.filter(user=user).count() == 1
+
+
+@pytest.mark.parametrize("model", [ShoppingList, Recipe])
+def test_simultaneous_first_records_get_distinct_positions(monkeypatch, model):
+    """Two creates for a user with no records yet must not both take position 1: with no row to lock,
+    the shift alone does not serialise them.
+    """
+    postgres_only()
+    user = get_user_model().objects.create_user("position-race@example.com")
+    barrier = Barrier(2)
+    original = models._place_new_record_first
+
+    def place_then_wait(instance):
+        original(instance)
+        # Hold both transactions between the shift and the insert. With the fix the second one
+        # blocks inside the shift instead, so the wait times out and the first one carries on.
+        try:
+            barrier.wait(timeout=3)
+        except BrokenBarrierError:
+            pass
+
+    monkeypatch.setattr(models, "_place_new_record_first", place_then_wait)
+
+    def create(index):
+        close_old_connections()
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SET lock_timeout = '10s'")
+            if model is ShoppingList:
+                create_shopping_list(user, title=str(index), date=date.today())
+            else:
+                create_recipe(user, title=str(index))
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(create, index) for index in range(2)]
+        for future in futures:
+            future.result(timeout=20)
+    positions = sorted(model.objects.filter(user=user).values_list("position", flat=True))
+    assert positions == [1, 2]
 
 
 def test_persistent_connection_recovers_after_backend_termination():

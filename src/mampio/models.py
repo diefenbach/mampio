@@ -5,6 +5,7 @@ and the meal plan. Every record belongs to one user.
 from typing import TYPE_CHECKING
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.validators import MaxValueValidator, MinValueValidator, URLValidator
 from django.db import models, transaction
 from django.db.models import F
@@ -21,9 +22,14 @@ if TYPE_CHECKING:
 
 
 def _place_new_record_first(instance):
-    """Shift this user's existing records down so a new one without a position is stored first."""
+    """Shift this user's existing records down so a new one without a position is stored first.
+
+    Must run inside the transaction that inserts the record. It locks the owner's user row first, so
+    concurrent creates for the same user take turns even when the user has no records to lock yet.
+    """
     if not instance._state.adding or instance.position:
         return
+    get_user_model().objects.select_for_update().only("pk").get(pk=instance.user_id)
     type(instance).objects.filter(user_id=instance.user_id).update(position=F("position") + 1)
     instance.position = 1
 

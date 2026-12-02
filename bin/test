@@ -24,6 +24,7 @@ uv run -q --env-file .env python -m pytest -q --ds=project.settings.postgresql_t
     src/mampio/tests/test_quantity_and_order_integrity.py \
     src/mampio/tests/test_export_regressions.py \
     src/mampio/tests/test_pdf_image_regressions.py \
-    src/mampio/tests/test_planner_boundaries.py
+    src/mampio/tests/test_planner_boundaries.py \
+    src/mampio/tests/test_catalog_lock_order.py
 
 printf '\nAll checks passed.\n'

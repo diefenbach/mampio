@@ -271,6 +271,10 @@ def save_form_fields(form: forms.ModelForm) -> Model:
     return instance
 
 
+# Each editor line shows its department code; load departments with the items.
+EDITOR_ITEMS = ShoppingItem.objects.select_related("department")
+
+
 class ShoppingListUpdateView(UserListMixin, View):
     """Edit list metadata and items as one draft with an atomic save."""
 
@@ -288,7 +292,9 @@ class ShoppingListUpdateView(UserListMixin, View):
         """
         shopping_list = get_object_or_404(self.get_queryset(), pk=pk)
         form = ShoppingListForm(request.POST, instance=shopping_list)
-        items = ShoppingItemEditorFormSet(request.POST, instance=shopping_list, prefix="items")
+        items = ShoppingItemEditorFormSet(
+            request.POST, instance=shopping_list, prefix="items", queryset=EDITOR_ITEMS
+        )
         valid = [form.is_valid(), items.is_valid()]
         if all(valid):
             with transaction.atomic():
@@ -321,7 +327,7 @@ class ShoppingListUpdateView(UserListMixin, View):
                 field.widget.attrs["class"] = "form-control"
         response = render(request, "mampio/lists/editor.html", {
             "object": shopping_list, "shopping_list": shopping_list, "form": form,
-            "item_formset": items if items is not None else ShoppingItemEditorFormSet(instance=shopping_list, prefix="items"),
+            "item_formset": items if items is not None else ShoppingItemEditorFormSet(instance=shopping_list, prefix="items", queryset=EDITOR_ITEMS),
             "articles": request.user.articles.select_related("department"),
             "cancel_url": self.return_url(request, shopping_list),
         }, status=status)

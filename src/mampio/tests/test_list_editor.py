@@ -3,7 +3,9 @@
 from unittest.mock import patch
 
 import pytest
+from django.db import connection
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from mampio import views
@@ -133,3 +135,20 @@ def test_list_editor_save_keeps_hide_completed_set_after_the_form_was_validated(
     shopping_list.refresh_from_db()
     assert shopping_list.title == "Market"
     assert shopping_list.hide_completed_items is True
+
+
+@pytest.mark.django_db
+def test_list_editor_loads_item_departments_without_a_query_per_item(client, user):
+    department = user.departments.first()
+    client.force_login(user)
+
+    def editor_queries(count):
+        shopping_list = ShoppingList.objects.create(user=user, title=f"{count} items")
+        for position in range(count):
+            ShoppingItem.objects.create(shopping_list=shopping_list, name=f"Item {position}", position=position, department=department)
+        with CaptureQueriesContext(connection) as queries:
+            content = client.get(reverse("mampio:update", args=[shopping_list.pk])).content.decode()
+        assert content.count(f'<option value="{department.code}" selected>') == count
+        return len(queries)
+
+    assert editor_queries(10) == editor_queries(2)
