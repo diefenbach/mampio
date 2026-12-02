@@ -202,7 +202,8 @@ document.addEventListener("htmx:load", bindCollectionEditor);
 document.addEventListener("htmx:historyRestore", bindCollectionEditor);
 bindCollectionEditor();
 
-// Keep the viewport stable when opening, saving or cancelling the recipe editor.
+// Opening an editor starts at its heading: the edit button sits in the bottom action bar.
+// Saving or cancelling keeps the viewport where it was.
 const editorRequests = new WeakMap();
 document.addEventListener("htmx:beforeRequest", (event) => {
   if (
@@ -210,7 +211,7 @@ document.addEventListener("htmx:beforeRequest", (event) => {
       "[data-editor-open], [data-editor-cancel], #recipe-editor-form, #list-editor-form, #article-editor-form, #department-editor-form",
     )
   ) {
-    editorRequests.set(event.detail.xhr, {});
+    editorRequests.set(event.detail.xhr, { top: event.detail.elt.matches("[data-editor-open]") });
   }
 });
 document.addEventListener("htmx:beforeSwap", (event) => {
@@ -218,8 +219,8 @@ document.addEventListener("htmx:beforeSwap", (event) => {
   if (!position || !event.detail.shouldSwap) return;
   const root = document.documentElement;
   Object.assign(position, {
-    x: window.scrollX,
-    y: window.scrollY,
+    x: position.top ? 0 : window.scrollX,
+    y: position.top ? 0 : window.scrollY,
     anchor: root.style.overflowAnchor,
     behavior: root.style.scrollBehavior,
   });
