@@ -36,23 +36,23 @@
   <i class="bi bi-arrow-left" aria-hidden="true"></i>
   <span>{% translate "Recipes" %}</span>
 </a>
-{# Fixed to the bottom of the screen: a full-width bar on phones, a floating pill on wide screens. Short labels below lg: the long German ones do not fit the pill on tablets. #}
+{# Fixed to the bottom of the screen: a full-width bar on phones, a floating pill on wide screens. Short labels on every width; the full action names are the aria-labels. #}
 <div id="recipe-actions" class="action-bar d-flex flex-row flex-wrap gap-2 ms-auto" role="group" aria-label="{% translate 'Recipe actions' %}">
   <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#add-to-planner-modal" aria-label="{% translate 'Plan recipe' %}">
     <i class="bi bi-calendar-plus" aria-hidden="true"></i>
-    <span class="d-none d-lg-inline">{% translate "Plan recipe" %}</span><span class="d-lg-none">{% translate "Plan" context "recipe action" %}</span>
+    <span>{% translate "Plan" context "recipe action" %}</span>
   </button>
   <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#add-to-list-modal" aria-label="{% translate 'Add to a shopping list' %}">
     <i class="bi bi-cart-plus" aria-hidden="true"></i>
-    <span class="d-none d-lg-inline">{% translate "Add to a shopping list" %}</span><span class="d-lg-none">{% translate "To list" %}</span>
+    <span>{% translate "To list" %}</span>
   </button>
   <a href="{% url 'mampio:recipe-pdf' recipe.pk %}" class="btn btn-outline-secondary" aria-label="{% translate 'Download PDF' %}">
     <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
-    <span class="d-none d-lg-inline">{% translate "Download PDF" %}</span><span class="d-lg-none">PDF</span>
+    <span>PDF</span>
   </a>
   <a href="{% url 'mampio:recipe-update' recipe.pk %}" hx-get="{% url 'mampio:recipe-update' recipe.pk %}" hx-target="main" hx-select="main" hx-swap="outerHTML show:none focus-scroll:false" data-editor-open hx-push-url="true" class="btn btn-outline-secondary" aria-label="{% translate 'Edit recipe' %}">
     <i class="bi bi-pencil" aria-hidden="true"></i>
-    <span class="d-none d-lg-inline">{% translate "Edit recipe" %}</span><span class="d-lg-none">{% translate "Edit" %}</span>
+    <span>{% translate "Edit" %}</span>
   </a>
   <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#delete-recipe-modal" aria-label="{% translate 'Delete recipe' %}">
     <i class="bi bi-trash" aria-hidden="true"></i>
