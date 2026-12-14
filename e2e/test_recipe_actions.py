@@ -19,6 +19,11 @@ def test_recipe_action_bar_holds_edit_and_delete(authenticated_page, user, live_
     assert_actions_fit(page, actions, width)
     names = ["Plan recipe", "Add to a shopping list", "Download PDF", "Edit recipe", "Delete recipe"]
     buttons = [actions.get_by_role("button", name=name, exact=True).or_(actions.get_by_role("link", name=name, exact=True)) for name in names]
+    # Phones leave the PDF action out of the bar.
+    pdf = buttons[2]
+    if width < 768:
+        expect(pdf).to_be_hidden()
+        buttons.remove(pdf)
     for button in buttons:
         expect(button).to_be_visible()
         expect(button.locator("span:visible")).to_have_count(1)
@@ -30,14 +35,15 @@ def test_recipe_action_bar_holds_edit_and_delete(authenticated_page, user, live_
     # The header no longer has its own edit button.
     expect(page.locator("header").get_by_role("link", name="Edit recipe", exact=True)).to_have_count(0)
 
-    buttons[4].click()
+    delete = buttons[-1]
+    delete.click()
     modal = page.get_by_role("dialog", name="Delete recipe?", exact=True)
     expect(modal).to_be_visible()
     modal.get_by_role("button", name="Cancel", exact=True).click()
     expect(modal).to_be_hidden()
     assert Recipe.objects.filter(pk=recipe.pk).exists()
 
-    buttons[4].click()
+    delete.click()
     modal.get_by_role("button", name="Delete permanently", exact=True).click()
     expect(page).to_have_url(f"{live_server.url}/recipes/")
     expect(page.get_by_text("Recipe deleted.")).to_be_visible()

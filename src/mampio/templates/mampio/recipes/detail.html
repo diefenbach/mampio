@@ -46,7 +46,7 @@
     <i class="bi bi-cart-plus" aria-hidden="true"></i>
     <span class="d-none d-lg-inline">{% translate "Add to a shopping list" %}</span><span class="d-lg-none">{% translate "To list" %}</span>
   </button>
-  <a href="{% url 'mampio:recipe-pdf' recipe.pk %}" class="btn btn-outline-secondary" aria-label="{% translate 'Download PDF' %}">
+  <a href="{% url 'mampio:recipe-pdf' recipe.pk %}" class="btn btn-outline-secondary d-none d-md-inline-block" aria-label="{% translate 'Download PDF' %}">
     <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
     <span class="d-none d-lg-inline">{% translate "Download PDF" %}</span><span class="d-lg-none">PDF</span>
   </a>
