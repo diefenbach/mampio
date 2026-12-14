@@ -1,8 +1,9 @@
-"""Shared fixtures: verified users, a shopping list, a cleared rate-limit cache, and a faked
+"""Shared fixtures: verified users, a shopping list, a cleared rate-limit cache, a reset language, and a faked
 network fetch for recipe image URLs."""
 
 import asyncio
 import io
+from collections.abc import Generator
 
 import pytest
 from allauth.account.models import EmailAddress
@@ -10,31 +11,68 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from PIL import Image
 
+from django.utils import translation
 from django.utils.translation import gettext_lazy as _
 
 from mampio.image_download import ImageDownloadError
 from mampio.models import ShoppingList
 
 
-@pytest.fixture(autouse=True)
-def no_running_event_loop():
-    """Hide an event loop that a browser test left running in this thread.
+def _without_running_event_loop() -> Generator[None, object, object]:
+    """Hide an event loop that a browser test left running in this thread, and put it back afterwards.
 
     pytest-playwright's sync API starts its session-scoped Playwright on an event loop that stays
     marked as running in the main thread until the session ends. When xdist gives a browser test
-    and these tests to the same worker, `async_to_sync` (MCP tools) then refuses to run. The loop
-    is put back after the test, so the following browser tests keep working.
+    and these tests to the same worker, `async_to_sync` (MCP tools) then refuses to run. The loop is
+    hidden in every phase, setup included: Django keeps a different connection while a loop runs, so
+    pytest-django must open the test transaction on the same connection the test then uses. The
+    phase hooks (unlike pytest_runtest_protocol) apply only to the tests below this conftest, so the
+    browser tests keep their loop.
     """
     loop = asyncio.events._get_running_loop()
     asyncio.events._set_running_loop(None)
-    yield
-    asyncio.events._set_running_loop(loop)
+    try:
+        return (yield)
+    finally:
+        asyncio.events._set_running_loop(loop)
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_setup(item: pytest.Item) -> Generator[None, object, object]:
+    """Run fixture setup, including pytest-django's test transaction, without the browser tests' loop."""
+    return (yield from _without_running_event_loop())
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_call(item: pytest.Item) -> Generator[None, object, object]:
+    """Run the test without the browser tests' loop."""
+    return (yield from _without_running_event_loop())
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_teardown(item: pytest.Item, nextitem: pytest.Item | None) -> Generator[None, object, object]:
+    """Run fixture teardown, including the rollback, without the browser tests' loop.
+
+    After the last test the session's fixtures are torn down in this phase too, Playwright among
+    them, which needs its loop: a session finalizer added now runs first among them and puts it back.
+    """
+    loop = asyncio.events._get_running_loop()
+    if nextitem is None and loop is not None:
+        item.session.addfinalizer(lambda: asyncio.events._set_running_loop(loop))
+    return (yield from _without_running_event_loop())
 
 
 @pytest.fixture(autouse=True)
 def clear_rate_limits():
     """allauth keeps its rate limits in the cache, which would leak between tests."""
     cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def reset_language():
+    """A request leaves its language active in the thread (LocaleMiddleware), which would leak between tests."""
+    yield
+    translation.deactivate()
 
 
 def verified_user(email, password="test-password"):

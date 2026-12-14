@@ -616,4 +616,9 @@ textarea:not(.form-control) {
 .app-footer { padding: 1.5rem 0 calc(1.5rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--ek-line); font-size: .875rem; }
 .app-footer a { color: var(--bs-secondary-color); }
 .app-footer a:hover { color: var(--ek-ink); }
+.app-footer .language-switch { display: flex; gap: 1rem; }
+.app-footer .language-switch button { padding: 0; border: 0; background: none; color: var(--bs-secondary-color); text-decoration: underline; }
+.app-footer .language-switch button:hover { color: var(--ek-ink); }
+.app-footer .language-switch button[aria-current] { color: var(--ek-ink); font-weight: 600; text-decoration: none; }
+.app-footer .language-switch .bi-check2 { display: none; }
 body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }

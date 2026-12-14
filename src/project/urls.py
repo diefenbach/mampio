@@ -1,5 +1,5 @@
-"""Root URLs: admin, allauth accounts, the REST API under /api/v1/, and the app. Media is served here
-only with DEBUG.
+"""Root URLs: admin, allauth accounts, the language switch under /i18n/, the REST API under /api/v1/, and the
+app. Media is served here only with DEBUG.
 """
 
 from django.conf import settings
@@ -10,6 +10,7 @@ from django.urls import include, path
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("accounts/", include("allauth.urls")),
+    path("i18n/", include("django.conf.urls.i18n")),
     path("api/v1/", include("mampio.api.urls")),
     path("", include("mampio.urls")),
 ]

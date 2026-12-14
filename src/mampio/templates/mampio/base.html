@@ -81,6 +81,10 @@
                   <span>{% translate "Blog" %}</span>
                 </a>
               </li>
+              <li><hr class="dropdown-divider"></li>
+              <li><h6 class="dropdown-header">{% translate "Language" %}</h6></li>
+              <li>{% include "mampio/components/language_switch.html" with button_class="dropdown-item" %}</li>
+              <li><hr class="dropdown-divider"></li>
               <li>
                 <form method="post" action="{% url 'account_logout' %}" data-logout>
                   {% csrf_token %}
@@ -120,6 +124,9 @@
     <div class="container d-flex flex-wrap justify-content-center gap-3">
       <a href="{% if LANGUAGE_CODE == 'de' %}https://mampio.com/de/{% else %}https://mampio.com/{% endif %}">mampio.com</a>
       <a href="{% if LANGUAGE_CODE == 'de' %}https://mampio.com/de/impressum.html{% else %}https://mampio.com/imprint.html{% endif %}">{% translate "Legal notice & privacy" %}</a>
+      {% if not user.is_authenticated %}
+        {% include "mampio/components/language_switch.html" with button_class="" %}
+      {% endif %}
     </div>
   </footer>
   <script src="{% static 'mampio/vendor/bootstrap/js/bootstrap.bundle.min.js' %}"></script>
