@@ -517,3 +517,58 @@ textarea:not(.form-control) {
   width: 1em;
 }
 @keyframes mampio-spin { to { transform: rotate(360deg); } }
+
+/* Cooking mode: the steps as a carousel of cards, large type and big touch targets. */
+.cook-mode { min-height: 100dvh; display: flex; flex-direction: column; font-size: 1.25rem; }
+.cook-header { padding: 1rem 0; border-bottom: 1px solid var(--bs-border-color); }
+.cook-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cook-close { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; padding: 0; line-height: 0; }
+/* Bootstrap Icons shift the glyph down by vertical-align: -.125em; drop that so the X sits in the middle. */
+.cook-close .bi, .cook-close .bi::before { display: block; line-height: 1; vertical-align: 0; }
+.cook-main { flex: 1; display: flex; flex-direction: column; gap: 1.25rem; padding-top: 1.25rem; padding-bottom: 1.25rem; }
+.cook-count-pill { background: color-mix(in srgb, var(--ek-sage) 18%, white); color: var(--ek-sage-dark); font-weight: 600; }
+.cook-ingredients summary { padding: .75rem 0; font-weight: 600; cursor: pointer; }
+.cook-ingredients ul { list-style: none; padding: 0; margin: 0; }
+.cook-ingredient { display: flex; gap: .75rem; width: 100%; min-height: 3rem; padding: .5rem 0; border: 0; border-bottom: 1px solid var(--bs-border-color); background: none; color: inherit; text-align: left; font-size: 1.15rem; }
+.cook-ingredient-quantity { min-width: 6rem; color: var(--bs-secondary-color); }
+.cook-ingredient[aria-pressed="true"] { text-decoration: line-through; opacity: .5; }
+/* The steps are a horizontal track of cards; scroll snapping gives finger-following swipes with the next card in view. */
+.cook-steps { flex: 1; display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
+.cook-track { flex: 1; position: relative; display: flex; gap: 1rem; padding-block: .25rem .75rem; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.cook-track::-webkit-scrollbar { display: none; }
+.cook-card { flex: 0 0 100%; display: flex; flex-direction: column; overflow: hidden; scroll-snap-align: center; scroll-snap-stop: always; }
+.cook-card-header { display: flex; flex-direction: column; gap: .75rem; padding: 1rem 1.5rem; }
+.cook-card-body { flex: 1; padding: 1.25rem 1.5rem 2rem; overflow-y: auto; }
+.cook-progress { display: flex; gap: .3rem; }
+.cook-progress span { flex: 1; height: .3rem; border-radius: 999px; background: var(--ek-line); }
+.cook-progress .is-done { background: var(--ek-sage); }
+.cook-progress .is-current { background: var(--ek-sage-dark); }
+.cook-step-label { display: flex; align-items: baseline; gap: .6rem; margin: 0; line-height: 1; }
+.cook-step-number { color: var(--ek-sage-dark); font-family: Fraunces, Georgia, serif; font-size: clamp(1.75rem, 1.5rem + 1vw, 2.25rem); font-weight: 560; letter-spacing: -0.03em; }
+.cook-step-total { color: var(--bs-secondary-color); font-size: .95rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.cook-step-text { max-width: 34ch; color: var(--ek-ink); font-size: clamp(1.4rem, 1.15rem + 1.1vw, 2rem); line-height: 1.55; text-wrap: pretty; }
+/* Wider screens: the cards are as tall as the longest step, not the screen, so the buttons sit right below every
+   card and do not jump between steps. Previous and Next (Done on the last step) form one group on the right. */
+.cook-nav { display: flex; justify-content: flex-end; gap: .5rem; }
+.cook-nav-button { display: flex; align-items: center; justify-content: center; gap: .5rem; }
+@media (min-width: 768px) {
+  .cook-steps { flex: none; gap: .25rem; }
+  .cook-track { flex: none; }
+  .cook-card-header { padding: 1.25rem 3rem; }
+  .cook-card-body { padding: 2rem 3rem 3rem; }
+  .cook-nav [data-cook-next].disabled { display: none; }
+}
+.cook-nav-button[hidden] { display: none; }
+.cook-nav-button.disabled { background: transparent; border-color: var(--ek-line); color: var(--ek-ink); opacity: .4; }
+/* Phones: the nav is pinned to the bottom and the cards fill the height; Previous and Next show only their arrows,
+   Done keeps its label between them. */
+@media (max-width: 767.98px) {
+  .cook-close { width: 3.25rem; height: 3.25rem; font-size: 1.25rem; }
+  .cook-main { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
+  .cook-nav { position: fixed; inset: auto 0 0; z-index: 10; align-items: center; justify-content: space-between; gap: .75rem;
+    padding: .75rem max(.75rem, env(safe-area-inset-left)) calc(.75rem + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--ek-cream) 92%, transparent); border-top: 1px solid var(--ek-line); backdrop-filter: blur(8px); }
+  .cook-nav [data-cook-prev], .cook-nav [data-cook-next] { flex: 1; min-height: 0; height: 3.5rem; padding: 0; line-height: 0; font-size: 1.5rem; }
+  .cook-nav .cook-done { flex: 1; min-height: 3.5rem; font-size: 1.25rem; }
+  .cook-nav-button .bi, .cook-nav-button .bi::before { display: block; line-height: 1; vertical-align: 0; }
+}

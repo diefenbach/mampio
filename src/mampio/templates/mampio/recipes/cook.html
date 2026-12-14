@@ -1,0 +1,82 @@
+{% load i18n static %}
+{% get_current_language as LANGUAGE_CODE %}
+<!doctype html>
+<html lang="{{ LANGUAGE_CODE }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% translate "Cook" %}: {{ recipe.title }} · Mampio</title>
+  <link rel="icon" href="{% static 'mampio/logo.png' %}" type="image/png">
+  <link href="{% static 'mampio/vendor/bootstrap/css/bootstrap.min.css' %}" rel="stylesheet">
+  <link href="{% static 'mampio/vendor/bootstrap-icons/font/bootstrap-icons.min.css' %}" rel="stylesheet">
+  <link href="{% static 'mampio/mampio.css' %}" rel="stylesheet">
+</head>
+<body class="cook-mode">
+  <header class="cook-header">
+    <div class="container d-flex align-items-center gap-3">
+    <h1 class="h2 mb-0 min-w-0 cook-title">{{ recipe.title }}</h1>
+    <a class="btn btn-outline-secondary cook-close" href="{% url 'mampio:recipe-detail' recipe.pk %}" aria-label="{% translate 'Leave cooking mode' %}">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </a>
+    </div>
+  </header>
+  <main class="container cook-main">
+    {% if ingredients %}
+    <details class="cook-ingredients"{% if not steps %} open{% endif %}>
+      <summary>{% translate "Ingredients" %} <span class="badge rounded-pill cook-count-pill align-middle">{{ ingredients|length }}</span></summary>
+      <ul>
+        {% for ingredient in ingredients %}
+          <li><button type="button" class="cook-ingredient" data-cook-ingredient aria-pressed="false">
+            {% if ingredient.quantity %}<span class="cook-ingredient-quantity">{{ ingredient.quantity }}</span>{% endif %}
+            <span>{{ ingredient.name }}</span>
+          </button></li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+    {% if steps %}
+      <section class="cook-steps" aria-label="{% translate 'Steps' %}">
+        <div class="cook-track" data-cook-track data-cook-start="{{ step_number }}" tabindex="-1">
+          {% for step in steps %}
+            {% with number=forloop.counter %}
+            <article class="card cook-card" id="step-{{ number }}">
+              <header class="card-header cook-card-header">
+                <p class="cook-step-label">
+                  <span class="visually-hidden">{% translate "Step" %}</span>
+                  <span class="cook-step-number">{{ number }}</span>
+                  <span class="cook-step-total">{% blocktranslate with total=step_count %}of {{ total }}{% endblocktranslate %}</span>
+                </p>
+                <div class="cook-progress" aria-hidden="true">
+                  {% for other in steps %}<span class="{% if forloop.counter < number %}is-done{% elif forloop.counter == number %}is-current{% endif %}"></span>{% endfor %}
+                </div>
+              </header>
+              <div class="cook-card-body">
+                <div class="cook-step-text">{{ step.text|linebreaksbr }}</div>
+              </div>
+            </article>
+            {% endwith %}
+          {% endfor %}
+        </div>
+        {# Previous and Next never disappear, so they never jump: at the ends they are disabled, and Done sits between them. #}
+        <nav class="cook-nav">
+          <a class="btn btn-outline-secondary cook-nav-button{% if not previous_step %} disabled{% endif %}" role="link" data-cook-prev {% if previous_step %}href="?step={{ previous_step }}#step-{{ previous_step }}"{% else %}aria-disabled="true" tabindex="-1"{% endif %} aria-label="{% translate 'Previous' %}">
+            <i class="bi bi-arrow-left d-md-none" aria-hidden="true"></i><span class="d-none d-md-inline">{% translate "Previous" %}</span>
+          </a>
+          <a class="btn btn-primary cook-nav-button cook-done" data-cook-done href="{% url 'mampio:recipe-detail' recipe.pk %}"{% if next_step %} hidden{% endif %}>
+            <i class="bi bi-check-lg" aria-hidden="true"></i> {% translate "Done" %}
+          </a>
+          <a class="btn btn-primary cook-nav-button{% if not next_step %} disabled{% endif %}" role="link" data-cook-next {% if next_step %}href="?step={{ next_step }}#step-{{ next_step }}"{% else %}aria-disabled="true" tabindex="-1"{% endif %} aria-label="{% translate 'Next' %}">
+            <span class="d-none d-md-inline">{% translate "Next" %}</span><i class="bi bi-arrow-right d-md-none" aria-hidden="true"></i>
+          </a>
+        </nav>
+      </section>
+    {% else %}
+      <section class="cook-steps">
+        <p class="cook-step-text">{% translate "This recipe has no steps yet. Here is what you need:" %}</p>
+        <a class="btn btn-outline-secondary btn-lg" href="{% url 'mampio:recipe-detail' recipe.pk %}">{% translate "Back to the recipe" %}</a>
+      </section>
+    {% endif %}
+  </main>
+  <script type="module" src="{% static 'mampio/cook-mode.js' %}"></script>
+</body>
+</html>

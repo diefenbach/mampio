@@ -17,10 +17,10 @@ def test_recipe_action_bar_holds_edit_and_delete(authenticated_page, user, live_
     page.goto(f"{live_server.url}/recipes/{recipe.pk}/")
     actions = page.locator("#recipe-actions")
     assert_actions_fit(page, actions, width)
-    names = ["Plan recipe", "Add to a shopping list", "Download PDF", "Edit recipe", "Delete recipe"]
+    names = ["Cook", "Plan recipe", "Add to a shopping list", "Download PDF", "Edit recipe", "Delete recipe"]
     buttons = [actions.get_by_role("button", name=name, exact=True).or_(actions.get_by_role("link", name=name, exact=True)) for name in names]
     # Phones leave the PDF action out of the bar.
-    pdf = buttons[2]
+    pdf = buttons[3]
     if width < 768:
         expect(pdf).to_be_hidden()
         buttons.remove(pdf)

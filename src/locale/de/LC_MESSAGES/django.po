@@ -1473,3 +1473,25 @@ msgstr "Aufräumen"
 
 msgid "Editor actions"
 msgstr "Bearbeitungsaktionen"
+
+msgid "Cook"
+msgstr "Kochen"
+
+msgid "Leave cooking mode"
+msgstr "Kochmodus verlassen"
+
+#, python-format
+msgid "of %(total)s"
+msgstr "von %(total)s"
+
+msgid "Previous"
+msgstr "Zurück"
+
+msgid "Next"
+msgstr "Weiter"
+
+msgid "This recipe has no steps yet. Here is what you need:"
+msgstr "Dieses Rezept hat noch keine Schritte. Das brauchst du:"
+
+msgid "Back to the recipe"
+msgstr "Zurück zum Rezept"
