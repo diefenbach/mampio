@@ -36,6 +36,7 @@ from .services import (
     reorder_recipes,
     set_meal_plan_recipe,
     set_owned_recipe_favorite,
+    sync_recipe_image,
     week_start_for,
 )
 
@@ -131,6 +132,10 @@ class RecipeCreateView(LoginRequiredMixin, CreateView):
         form.instance.user = self.request.user
         response = super().form_valid(form)
         messages.success(self.request, _("Recipe created."))
+        assert self.object is not None, "saved by the create view"
+        sync_recipe_image(self.object, previous_url="", uploaded=bool(self.request.FILES.get("image")))
+        if self.object.image_download_error:
+            messages.warning(self.request, self.object.image_download_error)
         return response
 
     def get_success_url(self):
@@ -160,6 +165,7 @@ class RecipeUpdateView(UserRecipeMixin, View):
         Invalid input re-renders the editor with 422; HTMX requests get the target page directly.
         """
         recipe = get_object_or_404(self.get_queryset(), pk=pk)
+        previous_url = recipe.image_url
         form = RecipeForm(request.POST, request.FILES, instance=recipe)
         ingredients = RecipeIngredientEditorFormSet(request.POST, instance=recipe, prefix="ingredients")
         steps = RecipeStepEditorFormSet(request.POST, instance=recipe, prefix="steps")
@@ -169,7 +175,10 @@ class RecipeUpdateView(UserRecipeMixin, View):
                 save_form_fields(form)
                 ingredients.save_ordered()
                 steps.save_ordered()
+                sync_recipe_image(recipe, previous_url=previous_url, uploaded=bool(request.FILES.get("image")))
             messages.success(request, _("Recipe updated."))
+            if recipe.image_download_error:
+                messages.warning(request, recipe.image_download_error)
             if request.headers.get("HX-Request") == "true":
                 if request.GET.get("return_to") == "overview":
                     response = RecipeListView().get(request)

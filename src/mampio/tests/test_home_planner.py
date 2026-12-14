@@ -32,7 +32,9 @@ def test_home_shows_only_current_users_current_week_in_date_order(client, user, 
     assert section.count("Weekly pasta") == 2
     assert "Private dinner" not in section
     assert f'href="{reverse("mampio:recipe-detail", args=[own_recipe.pk])}"' in section
-    assert "https://example.com/pasta.jpg" in section
+    # Only stored images are shown; a bare image URL is never loaded from the foreign server.
+    assert "https://example.com/pasta.jpg" not in section
+    assert "mampio/recipe-placeholder.svg" in section
     assert reverse("mampio:planner") in section
 
 

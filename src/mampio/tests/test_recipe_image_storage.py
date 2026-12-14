@@ -1,0 +1,294 @@
+"""Recipe image URLs are downloaded once and stored, through every entry point; failures are
+reported without losing the recipe.
+
+The network fetch is faked by the `fetch_image` / `image_server` fixtures (conftest). These tests
+use real transactions, because downloads run when the transaction commits.
+"""
+
+import io
+import json
+import logging
+
+import pytest
+from django.core.files.storage import default_storage
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
+from django.urls import reverse
+from django.utils import translation
+from django.utils.translation import gettext_lazy as _
+from PIL import Image
+from rest_framework.authtoken.models import Token
+
+from mampio import mcp_server as server
+from mampio.image_download import ImageDownloadError
+from mampio.models import Recipe
+from mampio.services import create_recipe
+from mampio.tests.test_mcp import authorization_context
+from mampio.tests.test_recipe_editor import editor_data
+
+pytestmark = pytest.mark.django_db(transaction=True)
+
+FAILED = "The image could not be downloaded: The image server could not be reached."
+
+
+def downloaded_files() -> set[str]:
+    """Names of all downloaded image files in storage."""
+    try:
+        return set(default_storage.listdir("recipes/downloaded")[1])
+    except FileNotFoundError:
+        return set()
+
+
+def upload(name: str = "upload.png") -> SimpleUploadedFile:
+    """A small PNG as a form upload."""
+    buffer = io.BytesIO()
+    Image.new("RGB", (8, 8), "teal").save(buffer, "PNG")
+    return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/png")
+
+
+@pytest.fixture
+def api(client, user):
+    """Send JSON to the REST API as `user`."""
+    token, _created = Token.objects.get_or_create(user=user)
+
+    def send(method: str, url: str, body: object = None):
+        return getattr(client, method)(
+            url, json.dumps(body) if body is not None else None,
+            content_type="application/json", HTTP_AUTHORIZATION=f"Bearer {token.key}",
+        )
+    return send
+
+
+@pytest.fixture
+def mcp(user):
+    """The MCP request context of `user`."""
+    return authorization_context(Token.objects.get_or_create(user=user)[0])
+
+
+# Downloads through every entry point
+
+
+def test_the_new_recipe_form_stores_the_image_and_never_renders_the_url(client, user, image_server):
+    client.force_login(user)
+
+    response = client.post(reverse("mampio:recipe-create"),
+                           {"title": "Soup", "image_url": "https://example.com/soup.jpg"}, follow=True)
+
+    recipe = Recipe.objects.get(user=user)
+    image_server.assert_called_once_with("https://example.com/soup.jpg")
+    assert recipe.image.name.startswith("recipes/downloaded/")
+    assert default_storage.exists(recipe.image.name)
+    page = response.content.decode()
+    assert f'src="{recipe.image.url}"' in page
+    assert "https://example.com/soup.jpg" not in page.replace('value="https://example.com/soup.jpg"', "")
+
+
+def test_the_new_recipe_form_saves_the_recipe_and_warns_when_the_download_fails(client, user):
+    client.force_login(user)
+
+    response = client.post(reverse("mampio:recipe-create"),
+                           {"title": "Soup", "image_url": "http://169.254.169.254/x.jpg"}, follow=True)
+
+    recipe = Recipe.objects.get(user=user)
+    assert not recipe.image
+    assert recipe.image_url == "http://169.254.169.254/x.jpg"
+    messages = [str(message) for message in response.context["messages"]]
+    assert FAILED in messages
+    assert "recipe-placeholder.svg" in response.content.decode()
+
+
+def test_the_failure_message_is_translated(client, user):
+    client.force_login(user)
+
+    with translation.override("de"):
+        response = client.post(reverse("mampio:recipe-create"), {"title": "Suppe", "image_url": "https://example.com/a.jpg"},
+                               follow=True, HTTP_ACCEPT_LANGUAGE="de")
+
+    assert "Das Bild konnte nicht heruntergeladen werden: Der Bildserver war nicht erreichbar." in [
+        str(message) for message in response.context["messages"]
+    ]
+
+
+def test_the_failure_is_logged_in_english(user, caplog):
+    with caplog.at_level(logging.WARNING, logger="mampio.services"), translation.override("de"):
+        recipe = create_recipe(user, title="Soup", image_url="https://example.com/a.jpg")
+
+    assert f"Recipe {recipe.pk}: image download failed: The image server could not be reached." in caplog.messages
+
+
+def test_the_editor_downloads_a_changed_url_and_deletes_the_replaced_download(client, user, image_server):
+    recipe = create_recipe(user, title="Soup", image_url="https://example.com/first.jpg")
+    first = recipe.image.name
+    client.force_login(user)
+
+    client.post(reverse("mampio:recipe-update", args=[recipe.pk]),
+                editor_data(recipe, image_url="https://example.com/second.jpg"))
+
+    recipe.refresh_from_db()
+    assert image_server.call_args.args == ("https://example.com/second.jpg",)
+    assert recipe.image.name.startswith("recipes/downloaded/") and recipe.image.name != first
+    assert default_storage.exists(recipe.image.name)
+    assert not default_storage.exists(first)
+
+
+def test_the_editor_does_not_download_an_unchanged_url_again(client, user, image_server):
+    recipe = create_recipe(user, title="Soup", image_url="https://example.com/soup.jpg")
+    stored = recipe.image.name
+    client.force_login(user)
+
+    client.post(reverse("mampio:recipe-update", args=[recipe.pk]),
+                editor_data(recipe, title="Better soup", image_url="https://example.com/soup.jpg"))
+
+    recipe.refresh_from_db()
+    assert image_server.call_count == 1
+    assert recipe.image.name == stored
+
+
+def test_an_uploaded_file_wins_over_a_url_in_the_same_save(client, user, image_server):
+    recipe = create_recipe(user, title="Soup")
+    client.force_login(user)
+
+    client.post(reverse("mampio:recipe-update", args=[recipe.pk]),
+                editor_data(recipe, image=upload("mine.png"), image_url="https://example.com/soup.jpg"))
+
+    recipe.refresh_from_db()
+    image_server.assert_not_called()
+    assert recipe.image.name.startswith("recipes/mine")
+    assert recipe.image_url == "https://example.com/soup.jpg"
+
+
+def test_clearing_the_url_removes_a_downloaded_image(client, user, image_server):
+    recipe = create_recipe(user, title="Soup", image_url="https://example.com/soup.jpg")
+    stored = recipe.image.name
+    client.force_login(user)
+
+    client.post(reverse("mampio:recipe-update", args=[recipe.pk]), editor_data(recipe, image_url=""))
+
+    recipe.refresh_from_db()
+    assert not recipe.image
+    assert not default_storage.exists(stored)
+
+
+def test_clearing_the_url_keeps_an_uploaded_image(client, user, image_server):
+    recipe = create_recipe(user, title="Soup")
+    client.force_login(user)
+    url = reverse("mampio:recipe-update", args=[recipe.pk])
+    client.post(url, editor_data(recipe, image=upload(), image_url="https://example.com/soup.jpg"))
+    recipe.refresh_from_db()
+    uploaded = recipe.image.name
+
+    client.post(url, editor_data(recipe, image_url=""))
+
+    recipe.refresh_from_db()
+    assert recipe.image.name == uploaded
+    assert default_storage.exists(uploaded)
+
+
+def test_the_api_reports_a_failed_download_and_still_creates_the_recipe(api, user):
+    response = api("post", reverse("recipe-list"), {"title": "Soup", "image_url": "https://example.com/soup.jpg"})
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["picture_url"] == ""
+    assert body["image_download_error"] == FAILED
+    assert Recipe.objects.filter(user=user, title="Soup").exists()
+
+
+def test_an_api_update_downloads_a_new_url_and_ignores_unrelated_changes(api, user, image_server):
+    recipe = create_recipe(user, title="Soup")
+    detail = reverse("recipe-detail", args=[recipe.pk])
+
+    changed = api("patch", detail, {"image_url": "https://example.com/soup.jpg"}).json()
+    renamed = api("patch", detail, {"title": "Better soup"}).json()
+
+    assert image_server.call_count == 1
+    assert changed["picture_url"].startswith("http://testserver/media/recipes/downloaded/")
+    assert renamed["picture_url"] == changed["picture_url"]
+
+
+def test_the_download_runs_after_the_recipe_is_committed(api, user, fetch_image, image_server):
+    seen = []
+
+    def fetch(url):
+        seen.append((connection.in_atomic_block, Recipe.objects.filter(user=user).exists()))
+        return image_server.return_value
+    fetch_image.side_effect = fetch
+
+    api("post", reverse("recipe-list"), {"title": "Soup", "image_url": "https://example.com/soup.jpg"})
+
+    assert seen == [(False, True)]
+
+
+def test_mcp_reports_a_failed_download_without_a_tool_error(mcp, user):
+    created = server.create_recipe(ctx=mcp, title="Soup", image_url="https://example.com/soup.jpg")
+    updated = server.update_recipe(ctx=mcp, recipe_id=created["id"], changes={"image_url": "https://example.com/other.jpg"})
+
+    for result in (created, updated):
+        assert result["picture_url"] == ""
+        assert result["image_download_error"] == FAILED
+
+
+def test_mcp_update_stores_a_new_image(mcp, user, image_server):
+    created = server.create_recipe(ctx=mcp, title="Soup")
+
+    updated = server.update_recipe(ctx=mcp, recipe_id=created["id"], changes={"image_url": "https://example.com/soup.jpg"})
+
+    assert updated["picture_url"].startswith("/media/recipes/downloaded/")
+    assert "image_download_error" not in updated
+
+
+@pytest.mark.parametrize("entry", ["web", "api", "mcp"])
+def test_imports_download_each_image_and_report_the_failed_ones(client, api, mcp, user, fetch_image, entry):
+    picture = io.BytesIO()
+    Image.new("RGB", (8, 8)).save(picture, "PNG")
+    fetch_image.side_effect = lambda url: picture.getvalue() if "good" in url else fetch_image_failure()
+    records = [{"title": "Good", "image_url": "https://example.com/good.jpg"},
+               {"title": "Bad", "image_url": "https://example.com/bad.jpg"}]
+
+    if entry == "web":
+        client.force_login(user)
+        response = client.post(reverse("mampio:import-json"), {"json_data": json.dumps(records)}, follow=True)
+        assert "The image of 1 recipe could not be downloaded." in [str(m) for m in response.context["messages"]]
+    elif entry == "api":
+        body = api("post", reverse("recipe-import-json"), records).json()
+        assert {item["title"]: item.get("image_download_error") for item in body} == {"Good": None, "Bad": FAILED}
+    else:
+        body = server.import_recipes(recipes=records, ctx=mcp)
+        assert {item["title"]: item.get("image_download_error") for item in body} == {"Good": None, "Bad": FAILED}
+
+    assert Recipe.objects.get(user=user, title="Good").image.name.startswith("recipes/downloaded/")
+    assert not Recipe.objects.get(user=user, title="Bad").image
+
+
+def fetch_image_failure() -> bytes:
+    raise ImageDownloadError(_("The image server could not be reached."))
+
+
+# A recipe that changes or disappears during the download
+
+
+@pytest.mark.parametrize("change", ["url", "upload", "delete"])
+def test_a_download_is_dropped_when_the_recipe_changed_meanwhile(user, fetch_image, image_server, change):
+    before = downloaded_files()
+
+    def fetch(url):
+        recipe = Recipe.objects.get(user=user)
+        if change == "url":
+            Recipe.objects.filter(pk=recipe.pk).update(image_url="https://example.com/newer.jpg")
+        elif change == "upload":
+            Recipe.objects.filter(pk=recipe.pk).update(image="recipes/uploaded-meanwhile.png")
+        else:
+            recipe.delete()
+        return image_server.return_value
+    fetch_image.side_effect = fetch
+
+    create_recipe(user, title="Soup", image_url="https://example.com/soup.jpg")
+
+    assert downloaded_files() == before
+    recipe = Recipe.objects.filter(user=user).first()
+    if change == "url":
+        assert recipe is not None and not recipe.image
+    elif change == "upload":
+        assert recipe is not None and recipe.image.name == "recipes/uploaded-meanwhile.png"
+    else:
+        assert recipe is None

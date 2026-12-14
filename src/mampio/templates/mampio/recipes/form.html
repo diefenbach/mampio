@@ -13,7 +13,7 @@
           <div class="mb-3 {% if field.field.widget.input_type == 'number' %}col-6 col-md-4{% else %}col-12{% endif %}">
             <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
             {{ field }}
-            {% if field.name == "image_url" %}<div class="form-text">{% translate "Used when no image file is uploaded." %}</div>{% endif %}
+            {% if field.name == "image_url" %}<div class="form-text">{% translate "Mampio downloads and stores the image when you save. An uploaded file takes precedence." %}</div>{% endif %}
             {{ field.errors }}
           </div>
         {% endfor %}

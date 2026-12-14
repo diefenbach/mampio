@@ -337,9 +337,9 @@ def test_planner_search_data_only_includes_owned_titles_and_pictures(
     documents = json.loads(data.group(1))
     assert set(documents) == {str(recipe.pk)}
     document = documents[str(recipe.pk)]
-    assert document["picture_url"] == (
-        "/media/recipes/uploaded-soup.png" if uploaded_picture else "https://example.com/soup.jpg"
-    )
+    # The image URL could not be downloaded (no network in tests), so only an upload is shown.
+    assert document["picture_url"] == ("/media/recipes/uploaded-soup.png" if uploaded_picture else "")
+    assert "https://example.com/soup.jpg" not in content
     text = document["text"]
     assert text == recipe.title
     for term in (recipe.description, "Onion", "200 g", "Simmer slowly."):

@@ -7,6 +7,9 @@ from datetime import date
 import pytest
 from playwright.sync_api import expect
 
+from project.settings.base import SRC_DIR
+
+from mampio.image_download import ImageDownloadError
 from mampio.models import MealPlanEntry, ShoppingList
 from mampio.services import create_recipe
 
@@ -203,12 +206,19 @@ def test_planner_searches_only_titles_and_combines_terms(authenticated_page, use
 @pytest.mark.e2e
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("width", [1280, 390])
-def test_recipe_suggestions_show_pictures_on_the_left(authenticated_page, user, live_server, width):
-    picture_url = f"{live_server.url}/static/mampio/logo.png"
+def test_recipe_suggestions_show_pictures_on_the_left(served_media, authenticated_page, user, live_server, width, fetch_image):
+    logo = (SRC_DIR / "mampio/static/mampio/logo.png").read_bytes()
+    picture_url = "https://example.com/soup.png"
+
+    def fetch(url: str) -> bytes:
+        if url != picture_url:
+            raise ImageDownloadError("unreachable")
+        return logo
+    fetch_image.side_effect = fetch
     title = "Soup with a picture and a long title for a relaxed weekday dinner"
-    create_recipe(user, title=title, image_url=picture_url)
+    pictured_recipe = create_recipe(user, title=title, image_url=picture_url)
     create_recipe(user, title="Soup without a picture")
-    create_recipe(user, title="Soup with a missing picture", image_url=f"{live_server.url}/missing.png")
+    create_recipe(user, title="Soup with a missing picture", image_url="https://example.com/missing.png")
     page = authenticated_page
     page.set_viewport_size({"width": width, "height": 844})
     page.get_by_role("link", name="Meal planner", exact=True).click()
@@ -218,7 +228,9 @@ def test_recipe_suggestions_show_pictures_on_the_left(authenticated_page, user, 
     pictured = day.get_by_role("option", name=title, exact=True)
     picture = pictured.locator("img")
     expect(picture).to_be_visible()
-    expect(picture).to_have_attribute("src", picture_url)
+    # The stored download, never the external address.
+    pictured_recipe.refresh_from_db()
+    expect(picture).to_have_attribute("src", pictured_recipe.image.url)
     expect(picture).to_have_js_property("complete", True)
     assert picture.evaluate("image => image.naturalWidth > 0")
     picture_box = picture.bounding_box()
@@ -241,7 +253,7 @@ def test_recipe_suggestions_show_pictures_on_the_left(authenticated_page, user, 
 
     selected_picture = day.locator(".planner-recipe-picture")
     expect(selected_picture).to_be_visible()
-    expect(selected_picture).to_have_attribute("src", picture_url)
+    expect(selected_picture).to_have_attribute("src", pictured_recipe.image.url)
     link = day.locator(".planner-recipe-title")
     expect(link).to_have_css("text-decoration-line", "none")
     assert abs(link.bounding_box()["y"] - selected_picture.bounding_box()["y"]) <= 1
