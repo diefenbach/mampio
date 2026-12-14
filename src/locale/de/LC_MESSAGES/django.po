@@ -1495,3 +1495,28 @@ msgstr "Dieses Rezept hat noch keine Schritte. Das brauchst du:"
 
 msgid "Back to the recipe"
 msgstr "Zurück zum Rezept"
+
+msgctxt "keyboard shortcut for Cook"
+msgid "C"
+msgstr "K"
+
+#, python-format
+msgid "Cook (%(cook_key)s)"
+msgstr "Kochen (%(cook_key)s)"
+
+msgid "Leave cooking mode (Esc)"
+msgstr "Kochmodus verlassen (Esc)"
+
+msgid "Previous (←)"
+msgstr "Zurück (←)"
+
+msgid "Next (→)"
+msgstr "Weiter (→)"
+
+msgctxt "keyboard shortcut for Done"
+msgid "D"
+msgstr "F"
+
+#, python-format
+msgid "Done (%(done_key)s)"
+msgstr "Fertig (%(done_key)s)"

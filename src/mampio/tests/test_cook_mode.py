@@ -122,3 +122,17 @@ def test_recipe_page_links_to_the_cooking_mode(client, user, recipe):
 
     assert f'href="{cook_url(recipe)}"' in html
 
+
+@pytest.mark.parametrize(("language", "cook_key", "done_key", "cook_title"), [("en", "C", "D", "Cook (C)"), ("de", "K", "F", "Kochen (K)")])
+def test_shortcut_keys_follow_the_language(client, user, recipe, settings, language, cook_key, done_key, cook_title):
+    settings.LANGUAGE_CODE = language
+    client.force_login(user)
+
+    detail = client.get(reverse("mampio:recipe-detail", args=[recipe.pk])).content.decode()
+    cook = client.get(cook_url(recipe, "?step=3")).content.decode()
+
+    cook_link = re.search(r"<a [^>]*data-cook-shortcut[^>]*>", detail).group(0)
+    assert f'data-cook-shortcut="{cook_key}"' in cook_link
+    assert f'aria-keyshortcuts="{cook_key}"' in cook_link
+    assert f'title="{cook_title}"' in cook_link
+    assert f'data-cook-shortcut="{done_key}"' in nav_link(cook, "data-cook-done")

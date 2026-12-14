@@ -15,7 +15,7 @@
   <header class="cook-header">
     <div class="container d-flex align-items-center gap-3">
     <h1 class="h2 mb-0 min-w-0 cook-title">{{ recipe.title }}</h1>
-    <a class="btn btn-outline-secondary cook-close" href="{% url 'mampio:recipe-detail' recipe.pk %}" aria-label="{% translate 'Leave cooking mode' %}">
+    <a class="btn btn-outline-secondary cook-close" data-cook-close href="{% url 'mampio:recipe-detail' recipe.pk %}" aria-label="{% translate 'Leave cooking mode' %}" title="{% translate 'Leave cooking mode (Esc)' %}" aria-keyshortcuts="Escape">
       <i class="bi bi-x-lg" aria-hidden="true"></i>
     </a>
     </div>
@@ -59,13 +59,13 @@
         </div>
         {# Previous and Next never disappear, so they never jump: at the ends they are disabled, and Done sits between them. #}
         <nav class="cook-nav">
-          <a class="btn btn-outline-secondary cook-nav-button{% if not previous_step %} disabled{% endif %}" role="link" data-cook-prev {% if previous_step %}href="?step={{ previous_step }}#step-{{ previous_step }}"{% else %}aria-disabled="true" tabindex="-1"{% endif %} aria-label="{% translate 'Previous' %}">
+          <a class="btn btn-outline-secondary cook-nav-button{% if not previous_step %} disabled{% endif %}" role="link" data-cook-prev {% if previous_step %}href="?step={{ previous_step }}#step-{{ previous_step }}"{% else %}aria-disabled="true" tabindex="-1"{% endif %} aria-label="{% translate 'Previous' %}" title="{% translate 'Previous (←)' %}" aria-keyshortcuts="ArrowLeft">
             <i class="bi bi-arrow-left d-md-none" aria-hidden="true"></i><span class="d-none d-md-inline">{% translate "Previous" %}</span>
           </a>
-          <a class="btn btn-primary cook-nav-button cook-done" data-cook-done href="{% url 'mampio:recipe-detail' recipe.pk %}"{% if next_step %} hidden{% endif %}>
+          {% translate "D" context "keyboard shortcut for Done" as done_key %}<a class="btn btn-primary cook-nav-button cook-done" data-cook-done data-cook-shortcut="{{ done_key }}" aria-keyshortcuts="{{ done_key }}" title="{% blocktranslate %}Done ({{ done_key }}){% endblocktranslate %}" href="{% url 'mampio:recipe-detail' recipe.pk %}"{% if next_step %} hidden{% endif %}>
             <i class="bi bi-check-lg" aria-hidden="true"></i> {% translate "Done" %}
           </a>
-          <a class="btn btn-primary cook-nav-button{% if not next_step %} disabled{% endif %}" role="link" data-cook-next {% if next_step %}href="?step={{ next_step }}#step-{{ next_step }}"{% else %}aria-disabled="true" tabindex="-1"{% endif %} aria-label="{% translate 'Next' %}">
+          <a class="btn btn-primary cook-nav-button{% if not next_step %} disabled{% endif %}" role="link" data-cook-next {% if next_step %}href="?step={{ next_step }}#step-{{ next_step }}"{% else %}aria-disabled="true" tabindex="-1"{% endif %} aria-label="{% translate 'Next' %}" title="{% translate 'Next (→)' %}" aria-keyshortcuts="ArrowRight">
             <span class="d-none d-md-inline">{% translate "Next" %}</span><i class="bi bi-arrow-right d-md-none" aria-hidden="true"></i>
           </a>
         </nav>

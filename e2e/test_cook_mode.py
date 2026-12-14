@@ -1,5 +1,5 @@
-"""Browser tests of the cooking mode: stepping through the card carousel, ingredients, and the layout on phones and
-wide screens."""
+"""Browser tests of the cooking mode: stepping through the card carousel, keyboard shortcuts, ingredients, and the
+layout on phones and wide screens."""
 
 import re
 
@@ -143,3 +143,57 @@ def test_desktop_buttons_sit_right_below_the_card(authenticated_page, live_serve
         expect(page.get_by_role("link", name="Next", exact=True)).to_be_visible()
         expect(page.locator("[data-cook-prev]")).to_have_attribute("aria-disabled", "true")
 
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+def test_escape_leaves_the_cooking_mode(authenticated_page, live_server, recipe):
+    page = authenticated_page
+    page.goto(f"{live_server.url}/recipes/{recipe.pk}/cook/?step=2")
+    expect(page.locator("#step-2")).to_be_in_viewport()
+
+    page.keyboard.press("Escape")
+
+    expect(page).to_have_url(f"{live_server.url}/recipes/{recipe.pk}/")
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(("language", "cook_key", "other_key"), [("en", "c", "k"), ("de", "k", "c")])
+def test_cook_key_on_the_recipe_page_opens_the_cooking_mode(
+    authenticated_page, live_server, recipe, settings, language, cook_key, other_key
+):
+    """The key follows the language (C for Cook, K for Kochen) and does nothing while a dialog is open."""
+    settings.LANGUAGE_CODE = language
+    page = authenticated_page
+    page.goto(f"{live_server.url}/recipes/{recipe.pk}/")
+    page.locator("#recipe-actions [data-cook-shortcut]").wait_for()
+
+    page.keyboard.press(other_key)
+    page.locator("#recipe-actions").get_by_role("button").first.click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog).to_be_visible()
+    page.keyboard.press(cook_key)
+    page.wait_for_timeout(300)
+    expect(page).to_have_url(f"{live_server.url}/recipes/{recipe.pk}/")
+
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
+    page.keyboard.press(cook_key)
+    expect(page).to_have_url(f"{live_server.url}/recipes/{recipe.pk}/cook/")
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+def test_done_key_finishes_only_on_the_last_step(authenticated_page, live_server, recipe):
+    page = authenticated_page
+    page.goto(f"{live_server.url}/recipes/{recipe.pk}/cook/?step=2")
+    expect(page.locator("#step-2")).to_be_in_viewport()
+
+    page.keyboard.press("d")
+    page.wait_for_timeout(300)
+    expect(page).to_have_url(re.compile(r"/cook/\?step=2$"))
+
+    page.keyboard.press("ArrowRight")
+    expect_step(page, 3)
+    page.keyboard.press("d")
+    expect(page).to_have_url(f"{live_server.url}/recipes/{recipe.pk}/")

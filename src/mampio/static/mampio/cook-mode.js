@@ -91,6 +91,15 @@ if (track) {
       event.preventDefault();
       showStep(shown + 1, true);
     }
+    // The Done key (D in English, F in German, from the button) only works while Done is shown, on the last step.
+    if (
+      !done.hidden &&
+      !event.shiftKey &&
+      event.key.toLowerCase() === done.dataset.cookShortcut.toLowerCase()
+    ) {
+      event.preventDefault();
+      window.location.assign(done.href);
+    }
   });
 }
 
@@ -101,4 +110,15 @@ document.addEventListener("click", (event) => {
     "aria-pressed",
     String(ingredient.getAttribute("aria-pressed") !== "true"),
   );
+});
+
+// Escape leaves the cooking mode, like the close button.
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || event.altKey || event.ctrlKey || event.metaKey) return;
+  const close = document.querySelector("[data-cook-close]");
+  if (!close) return;
+  // Without preventDefault, Chrome hands the unhandled Escape to its own "stop loading" shortcut, which cancels
+  // the navigation that was just started, so it took several presses to leave.
+  event.preventDefault();
+  window.location.assign(close.href);
 });
