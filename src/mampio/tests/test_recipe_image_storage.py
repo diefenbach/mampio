@@ -13,6 +13,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.db import connection, transaction
 from django.urls import reverse
 from django.utils import translation
@@ -369,3 +370,39 @@ def test_an_editor_save_that_fails_validation_keeps_the_old_file(client, user):
     recipe.refresh_from_db()
     assert recipe.image.name == old
     assert default_storage.exists(old)
+
+
+# Existing recipes: the management command
+
+
+def test_the_command_downloads_missing_images_and_prints_only_counts_and_ids(user, other_user, fetch_image, image_server):
+    good = Recipe.objects.create(user=user, title="Private title", image_url="https://example.com/good.jpg")
+    bad = Recipe.objects.create(user=user, title="Other private title", image_url="https://example.com/bad.jpg")
+    foreign = Recipe.objects.create(user=other_user, title="Foreign", image_url="https://example.com/good.jpg")
+    Recipe.objects.create(user=user, title="No URL")
+    picture = image_server.return_value
+    fetch_image.side_effect = lambda url: picture if "good" in url else fetch_image_failure()
+    out = io.StringIO()
+
+    call_command("download_recipe_images", "--user", str(user.pk), stdout=out)
+
+    for recipe in (good, bad, foreign):
+        recipe.refresh_from_db()
+    assert good.image.name.startswith("recipes/downloaded/")
+    assert not bad.image and not foreign.image
+    assert out.getvalue() == f"Downloaded 1 image(s); 1 failed.\nFailed recipe IDs: {bad.pk}\n"
+    assert user.email not in out.getvalue()
+
+
+def test_the_command_dry_run_only_counts(user, other_user, fetch_image):
+    Recipe.objects.create(user=user, title="A", image_url="https://example.com/a.jpg")
+    Recipe.objects.create(user=other_user, title="B", image_url="https://example.com/b.jpg")
+    Recipe.objects.create(user=user, title="C")
+    counts = []
+    for args in ([], ["--user", str(user.pk)]):
+        out = io.StringIO()
+        call_command("download_recipe_images", "--dry-run", *args, stdout=out)
+        counts.append(out.getvalue())
+
+    assert counts == ["2 recipe(s) would be downloaded.\n", "1 recipe(s) would be downloaded.\n"]
+    fetch_image.assert_not_called()
