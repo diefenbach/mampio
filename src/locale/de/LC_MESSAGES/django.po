@@ -1473,3 +1473,33 @@ msgstr "Aufräumen"
 
 msgid "Editor actions"
 msgstr "Bearbeitungsaktionen"
+
+msgid "The image server could not be found."
+msgstr "Der Bildserver wurde nicht gefunden."
+
+msgid "The image address is not allowed."
+msgstr "Diese Bildadresse ist nicht erlaubt."
+
+msgid "The image server took too long to answer."
+msgstr "Der Bildserver hat zu lange nicht geantwortet."
+
+msgid "Only http and https image URLs can be downloaded."
+msgstr "Nur Bild-URLs mit http oder https können heruntergeladen werden."
+
+msgid "Image URLs with credentials are not allowed."
+msgstr "Bild-URLs mit Zugangsdaten sind nicht erlaubt."
+
+msgid "The image server answered with an error."
+msgstr "Der Bildserver hat mit einem Fehler geantwortet."
+
+msgid "The image is too large."
+msgstr "Das Bild ist zu groß."
+
+msgid "The image server could not be reached."
+msgstr "Der Bildserver war nicht erreichbar."
+
+msgid "The image URL redirects too often."
+msgstr "Die Bild-URL leitet zu oft weiter."
+
+msgid "The URL does not point to a supported image."
+msgstr "Die URL zeigt nicht auf ein unterstütztes Bild."
