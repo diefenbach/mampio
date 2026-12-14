@@ -118,7 +118,10 @@ def test_list_action_bar_fits_with_german_labels(authenticated_page, user, live_
     page.goto(f"{live_server.url}/lists/{shopping_list.pk}/")
     actions = page.locator("#list-actions")
     expect(actions.get_by_role("button", name="Liste löschen", exact=True)).to_be_visible()
+    # The short labels on every screen width, also on wide screens.
+    expect(actions.locator(".btn span:visible")).to_have_text(["Ausblenden", "Aufräumen", "Bearbeiten", "Löschen"])
     assert_actions_fit(page, actions, width)
     actions.get_by_role("button", name="Erledigte ausblenden", exact=True).click()
     expect(actions.get_by_role("button", name="Erledigte anzeigen", exact=True)).to_be_visible()
+    expect(actions.locator(".btn span:visible")).to_have_text(["Anzeigen", "Aufräumen", "Bearbeiten", "Löschen"])
     assert_actions_fit(page, actions, width)
