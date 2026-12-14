@@ -5,9 +5,9 @@ from unittest.mock import patch
 
 import pytest
 from django.urls import reverse
-from django.utils import translation
 
 from mampio.models import MealPlanEntry, Recipe
+from mampio.tests.language import browser_language
 
 
 @pytest.mark.django_db
@@ -41,7 +41,7 @@ def test_home_shows_only_current_users_current_week_in_date_order(client, user, 
 @pytest.mark.django_db
 def test_home_empty_week_is_translated(client, user):
     client.force_login(user)
-    with translation.override("de"):
+    with browser_language(client, "de"):
         response = client.get(reverse("mampio:home"))
     assert response.context["planned_meals"] == []
     assert response.context["next_week_planned_meals"] == []

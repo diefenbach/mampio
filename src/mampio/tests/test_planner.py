@@ -9,7 +9,6 @@ import pytest
 from django.db import IntegrityError, connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from django.utils import translation
 
 from mampio.models import MealPlanEntry, ShoppingList
 from mampio.services import (
@@ -19,6 +18,7 @@ from mampio.services import (
     set_meal_plan_recipe,
     week_start_for,
 )
+from mampio.tests.language import browser_language
 
 
 @pytest.mark.django_db
@@ -291,7 +291,7 @@ def test_planner_requires_login(client, action):
 @pytest.mark.django_db
 def test_planner_uses_german_translations(client, user):
     client.force_login(user)
-    with translation.override("de"):
+    with browser_language(client, "de"):
         content = client.get(reverse("mampio:planner")).content.decode()
 
     assert "Wochenplaner" in content

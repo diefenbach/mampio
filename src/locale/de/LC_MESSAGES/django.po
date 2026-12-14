@@ -1526,3 +1526,56 @@ msgstr "Das Bild wird beim Speichern entfernt."
 
 msgid "or paste an image URL"
 msgstr "oder Bild-URL einfügen"
+
+msgid "Cook"
+msgstr "Kochen"
+
+msgid "Leave cooking mode"
+msgstr "Kochmodus verlassen"
+
+#, python-format
+msgid "of %(total)s"
+msgstr "von %(total)s"
+
+msgid "Previous"
+msgstr "Zurück"
+
+msgid "Next"
+msgstr "Weiter"
+
+msgid "This recipe has no steps yet. Here is what you need:"
+msgstr "Dieses Rezept hat noch keine Schritte. Das brauchst du:"
+
+msgid "Back to the recipe"
+msgstr "Zurück zum Rezept"
+
+msgctxt "keyboard shortcut for Cook"
+msgid "C"
+msgstr "K"
+
+#, python-format
+msgid "Cook (%(cook_key)s)"
+msgstr "Kochen (%(cook_key)s)"
+
+msgid "Leave cooking mode (Esc)"
+msgstr "Kochmodus verlassen (Esc)"
+
+msgid "Previous (←)"
+msgstr "Zurück (←)"
+
+msgid "Next (→)"
+msgstr "Weiter (→)"
+
+msgctxt "keyboard shortcut for Done"
+msgid "D"
+msgstr "F"
+
+#, python-format
+msgid "Done (%(done_key)s)"
+msgstr "Fertig (%(done_key)s)"
+
+msgid "Blog"
+msgstr "Blog"
+
+msgid "Legal notice & privacy"
+msgstr "Impressum & Datenschutz"

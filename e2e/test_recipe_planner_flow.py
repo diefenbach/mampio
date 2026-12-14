@@ -19,10 +19,14 @@ def test_recipe_detail_can_plan_a_recipe_using_a_date_modal(authenticated_page, 
     pdf = page.get_by_role("link", name="Download PDF", exact=True)
     actions = page.locator("#recipe-actions")
     shopping = actions.get_by_role("button", name="Add to a shopping list", exact=True)
-    pdf_box = pdf.bounding_box()
     actions_box = actions.bounding_box()
-    assert pdf_box["x"] > shopping.bounding_box()["x"]
-    for action in (trigger, shopping, pdf):
+    if width < 768:
+        # Phones leave the PDF action out of the bar.
+        expect(pdf).to_be_hidden()
+    else:
+        assert pdf.bounding_box()["x"] > shopping.bounding_box()["x"]
+        expect(pdf.locator("span:visible")).to_have_count(1)
+    for action in (trigger, shopping):
         expect(action.locator("span:visible")).to_have_count(1)
     # The actions stay fixed to the bottom of the screen: a full-width bar on phones, a centred pill on wide screens.
     assert abs(actions_box["y"] + actions_box["height"] - 844) <= 1 if width < 768 else 844 - actions_box["y"] - actions_box["height"] > 8
