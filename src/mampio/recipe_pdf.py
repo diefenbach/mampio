@@ -40,6 +40,8 @@ def _fact_lines(recipe: Recipe) -> list[str]:
         facts.append(_("%(protein)s g protein") % {"protein": recipe.protein})
     if recipe.carbohydrates is not None:
         facts.append(_("%(carbohydrates)s g carbohydrates") % {"carbohydrates": recipe.carbohydrates})
+    if recipe.fiber is not None:
+        facts.append(_("%(fiber)s g fiber") % {"fiber": recipe.fiber})
     if recipe.fat is not None:
         facts.append(_("%(fat)s g fat") % {"fat": recipe.fat})
     if recipe.preparation_minutes is not None:
