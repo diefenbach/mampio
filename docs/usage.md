@@ -27,7 +27,7 @@ A recipe has a title, a description, one picture, optional calories, protein, ca
 
 When a recipe has servings, its page shows **Servings** with − and + next to the ingredients. Changing the number recalculates every number in the quantities: `200 g` becomes `400 g`, `½ TL` becomes `1 TL`, `1–2 EL` becomes `2–4 EL`, and `1 Stück (ca. 100 g)` becomes `2 Stück (ca. 200 g)`. Text without numbers, such as `Nach Geschmack`, stays as it is. Fractions are shown as kitchen fractions (`1 ½`), decimals keep a comma, and amounts of ten or more are rounded to whole numbers. The stored recipe does not change; the page address keeps the chosen number (`?servings=4`), and **Add to a shopping list** copies the recalculated quantities.
 
-- The picture is a file uploaded in the app, or an image URL from the API, MCP, or JSON import. The uploaded file is shown when both are present.
+- The picture is a file uploaded in the app (drag it onto the image area or choose it; on a phone this offers the camera and photos), or an image URL from the app, the API, MCP, or JSON import. Mampio downloads an image URL once when the recipe is saved and stores it like an uploaded file; pages never load pictures from other servers. An uploaded file wins over a URL sent in the same save. When the download fails (the address is unreachable or not allowed, the file is larger than 5 MB, or it is not a JPEG, PNG, WebP or GIF image), the recipe is still saved without a picture and the app shows a warning.
 - An ingredient has a name and a quantity, in the same way a shopping-list item does.
 - A step is one block of text. Drag the handle to reorder ingredients or steps.
 - **Add to a shopping list** beside the back button opens a modal to choose an existing list or name a new one. **Add to list** copies the ingredients onto a shopping list that belongs to the same user. Choose an existing list, or enter a title to create one for today.
@@ -51,6 +51,12 @@ Open **Meal planner** in the navigation to plan one recipe per day from Monday t
 Search recipe titles. All search terms must occur in the title; their order and capitalization do not matter. Descriptions, ingredients, and cooking steps are excluded. Choose a suggestion, then **Save**. You can also select a suggestion with the arrow keys and Enter. After saving, the day shows only the linked recipe title and **Remove**. **Remove** clears the day and brings back the recipe selection so you can choose another recipe.
 
 Under **Create shopping list from plan**, choose an existing shopping list or enter a new list title. All ingredients from the selected week are copied to that list using the usual quantity-merging rules. Planning a recipe twice adds its ingredients twice. Empty days contribute nothing. An entirely empty week cannot create a list. Creating the list again adds the ingredients again.
+
+## Deleting your account
+
+Open the user menu and choose **Delete account**. The page lists what is removed for good: shopping lists and their items, articles, departments, recipes with uploaded images, the meal plan, API tokens and MCP access, and the account itself. It cannot be undone, so export your lists and recipes as JSON first if you want to keep them.
+
+Confirm with your current password. An account without a password (signed up with Google only) confirms with its email address instead. A wrong confirmation deletes nothing. After deleting, you are logged out and see the login page.
 
 ## Web application
 

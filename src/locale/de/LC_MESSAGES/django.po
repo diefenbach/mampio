@@ -985,8 +985,8 @@ msgid "Add to list"
 msgstr "Zur Liste hinzufügen"
 
 #: src/mampio/templates/mampio/recipes/form.html:16
-msgid "Used when no image file is uploaded."
-msgstr "Wird verwendet, wenn keine Bilddatei hochgeladen ist."
+msgid "Mampio downloads and stores the image when you save. An uploaded file takes precedence."
+msgstr "Mampio lädt das Bild beim Speichern herunter und speichert es. Eine hochgeladene Datei hat Vorrang."
 
 #: src/mampio/templates/mampio/recipes/overview.html:71
 msgid "Save a recipe with ingredients and steps."
@@ -1473,6 +1473,116 @@ msgstr "Aufräumen"
 
 msgid "Editor actions"
 msgstr "Bearbeitungsaktionen"
+
+msgid "Delete account"
+msgstr "Konto löschen"
+
+msgid "Current password"
+msgstr "Aktuelles Passwort"
+
+msgid "Your email address"
+msgstr "Deine E-Mail-Adresse"
+
+msgid "The password is not correct."
+msgstr "Das Passwort ist nicht korrekt."
+
+msgid "The email address does not match your account."
+msgstr "Die E-Mail-Adresse passt nicht zu deinem Konto."
+
+msgid "Your account has been deleted."
+msgstr "Dein Konto wurde gelöscht."
+
+msgid "Deleting your account removes the following for good:"
+msgstr "Wenn du dein Konto löschst, wird Folgendes endgültig entfernt:"
+
+msgid "all shopping lists and their items"
+msgstr "alle Einkaufslisten und ihre Einträge"
+
+msgid "your articles and departments"
+msgstr "deine Artikel und Abteilungen"
+
+msgid "all recipes, including uploaded images"
+msgstr "alle Rezepte, einschließlich hochgeladener Bilder"
+
+msgid "your meal plan"
+msgstr "dein Wochenplan"
+
+msgid "API tokens and MCP access (for example, Claude)"
+msgstr "API-Tokens und MCP-Zugang (zum Beispiel Claude)"
+
+msgid "the account itself"
+msgstr "das Konto selbst"
+
+msgid "This cannot be undone."
+msgstr "Das lässt sich nicht rückgängig machen."
+
+#, python-format
+msgid ""
+"If you want to keep your lists and recipes, <a href=\"%(export_url)s\">export "
+"them as JSON</a> first."
+msgstr ""
+"Wenn du deine Listen und Rezepte behalten willst, <a href=\"%(export_url)s\">"
+"exportiere sie vorher als JSON</a>."
+
+msgid "Your account has no password. Type your email address to confirm."
+msgstr ""
+"Dein Konto hat kein Passwort. Gib zur Bestätigung deine E-Mail-Adresse ein."
+
+msgid "Delete my account"
+msgstr "Mein Konto löschen"
+
+msgid "The image server could not be found."
+msgstr "Der Bildserver wurde nicht gefunden."
+
+msgid "The image address is not allowed."
+msgstr "Diese Bildadresse ist nicht erlaubt."
+
+msgid "The image server took too long to answer."
+msgstr "Der Bildserver hat zu lange nicht geantwortet."
+
+msgid "Only http and https image URLs can be downloaded."
+msgstr "Nur Bild-URLs mit http oder https können heruntergeladen werden."
+
+msgid "Image URLs with credentials are not allowed."
+msgstr "Bild-URLs mit Zugangsdaten sind nicht erlaubt."
+
+msgid "The image server answered with an error."
+msgstr "Der Bildserver hat mit einem Fehler geantwortet."
+
+msgid "The image is too large."
+msgstr "Das Bild ist zu groß."
+
+msgid "The image server could not be reached."
+msgstr "Der Bildserver war nicht erreichbar."
+
+msgid "The image URL redirects too often."
+msgstr "Die Bild-URL leitet zu oft weiter."
+
+msgid "The URL does not point to a supported image."
+msgstr "Die URL zeigt nicht auf ein unterstütztes Bild."
+
+msgid "The image could not be downloaded: %(reason)s"
+msgstr "Das Bild konnte nicht heruntergeladen werden: %(reason)s"
+
+msgid "The image of %(count)d recipe could not be downloaded."
+msgid_plural "The images of %(count)d recipes could not be downloaded."
+msgstr[0] "Das Bild von %(count)d Rezept konnte nicht heruntergeladen werden."
+msgstr[1] "Die Bilder von %(count)d Rezepten konnten nicht heruntergeladen werden."
+
+msgid "Drag an image here or choose one"
+msgstr "Bild hierher ziehen oder auswählen"
+
+msgid "Current image"
+msgstr "Aktuelles Bild"
+
+msgid "Replace"
+msgstr "Ersetzen"
+
+msgid "The image will be removed when you save."
+msgstr "Das Bild wird beim Speichern entfernt."
+
+msgid "or paste an image URL"
+msgstr "oder Bild-URL einfügen"
 
 msgid "Cook"
 msgstr "Kochen"
