@@ -5,10 +5,10 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from django.test import Client
 from django.urls import reverse
-from django.utils import translation
 
 from mampio.models import Recipe
 from mampio.services import create_recipe
+from mampio.tests.language import browser_language
 
 
 @pytest.mark.django_db
@@ -88,7 +88,7 @@ def test_favorites_require_authentication_ownership_post_and_csrf(client, user, 
 def test_favorites_and_filters_have_german_labels(client, user):
     Recipe.objects.create(user=user, title="Soup")
     client.force_login(user)
-    with translation.override("de"):
+    with browser_language(client, "de"):
         response = client.get(reverse("mampio:recipes"))
     content = response.content.decode()
     assert "Nur Favoriten" in content

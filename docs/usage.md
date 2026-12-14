@@ -49,6 +49,6 @@ Under **Create shopping list from plan**, choose an existing shopping list or en
 - Django 6.1 templates and class-based views. HTMX updates items in place. SortableJS is used only for reordering.
 - Bootstrap 5.3, with touch targets large enough for a phone.
 - Supported browsers: current versions of Chrome, Edge, Firefox, and Safari (macOS and iOS). New code uses only web features that are [Baseline Widely available](https://web.dev/baseline).
-- English source strings. German is the default interface language.
+- English source strings. The interface follows the browser language: English when the browser prefers English, German otherwise.
 - Django accounts, login, logout, and the Django admin.
 - JSON import at `/import/` and `/recipes/import/`. JSON export at `/export/`. See {doc}`json`.

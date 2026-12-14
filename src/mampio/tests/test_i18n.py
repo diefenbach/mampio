@@ -2,9 +2,10 @@
 
 import pytest
 from django.urls import reverse
-from django.utils import translation
 from rest_framework.authtoken.models import Token
 from mampio.models import ShoppingItem, ShoppingList
+from project.settings import base as base_settings
+from mampio.tests.language import browser_language
 
 
 @pytest.mark.django_db
@@ -34,7 +35,7 @@ def test_interface_is_english_by_default(client, user):
 def test_german_translation_is_available(client, user, shopping_list):
     client.force_login(user)
 
-    with translation.override("de"):
+    with browser_language(client, "de"):
         home = client.get(reverse("mampio:home"))
         overview = client.get(reverse("mampio:list"))
     home_content = home.content.decode()
@@ -51,7 +52,7 @@ def test_german_translation_is_available(client, user, shopping_list):
     assert "Bearbeiten" in overview_content
     assert "Fertig" in overview_content
 
-    with translation.override("de"):
+    with browser_language(client, "de"):
         detail = client.get(reverse("mampio:detail", args=[shopping_list.pk]))
     detail_content = detail.content.decode()
     assert "Einkaufslisten" in detail_content
@@ -60,7 +61,7 @@ def test_german_translation_is_available(client, user, shopping_list):
     assert "Hinzufügen" in detail_content
     assert "Erledigte ausblenden" in detail_content
 
-    with translation.override("de"):
+    with browser_language(client, "de"):
         edit = client.get(reverse("mampio:update", args=[shopping_list.pk]))
     edit_content = edit.content.decode()
     assert "Liste bearbeiten" in edit_content
@@ -78,7 +79,7 @@ def test_article_management_uses_the_active_language(client, user):
     assert "These articles are offered in the dropdown when you add an item to a shopping list." in english
     assert ">Edit articles</span>" in client.get(reverse("mampio:list")).content.decode()
 
-    with translation.override("de"):
+    with browser_language(client, "de"):
         german = client.get(reverse("mampio:articles")).content.decode()
         overview = client.get(reverse("mampio:list")).content.decode()
     assert "Artikel" in german
@@ -92,7 +93,7 @@ def test_login_page_uses_the_active_language(client):
     assert "Sign in" in english
     assert "Email" in english
 
-    with translation.override("de"):
+    with browser_language(client, "de"):
         german = client.get(reverse("account_login")).content.decode()
     assert "Anmelden" in german
     assert "E-Mail" in german
@@ -111,7 +112,7 @@ def test_recipe_pages_use_the_active_language(client, user):
     assert f'href="{reverse("mampio:list")}"' in overview
     assert ">Shopping lists</span>" in overview
 
-    with translation.override("de"):
+    with browser_language(client, "de"):
         german = client.get(reverse("mampio:recipes")).content.decode()
         overview = client.get(reverse("mampio:list")).content.decode()
     assert "Rezepte" in german
@@ -130,7 +131,7 @@ def test_import_page_uses_the_active_language(client, user):
     assert "A title, a date, and items. Each item has a name and a quantity." in english
     assert "A title. Add ingredients, steps, or nutrition when you have them." in english
 
-    with translation.override("de"):
+    with browser_language(client, "de"):
         german = client.get(reverse("mampio:import-json")).content.decode()
     assert "JSON importieren" in german
     assert "Füge eine Einkaufsliste, ein Rezept oder mehrere davon ein." in german
@@ -147,7 +148,7 @@ def test_export_page_uses_the_active_language(client, user):
     assert "Choose the shopping lists and recipes to download as JSON." in english
     assert ">Export JSON</span>" in client.get(reverse("mampio:list")).content.decode()
 
-    with translation.override("de"):
+    with browser_language(client, "de"):
         german = client.get(reverse("mampio:export-json")).content.decode()
         overview = client.get(reverse("mampio:list")).content.decode()
     assert "JSON exportieren" in german
@@ -159,7 +160,7 @@ def test_export_page_uses_the_active_language(client, user):
 def test_list_and_recipe_status_messages_use_the_active_language(client, user):
     client.force_login(user)
 
-    with translation.override("de"):
+    with browser_language(client, "de"):
         created_list = client.post(
             reverse("mampio:create"),
             {"title": "Markt", "date": "2026-11-01"},
@@ -186,7 +187,7 @@ def test_api_errors_are_english_and_can_be_german(client, user):
     assert english_import.status_code == 400
     assert english_import.json()["detail"] == "Expected a list or {'lists': [...]}."
 
-    with translation.override("de"):
+    with browser_language(client, "de"):
         german_import = client.post(
             import_url,
             {"title": "nope"},
@@ -198,7 +199,7 @@ def test_api_errors_are_english_and_can_be_german(client, user):
     english_reorder = client.post(reorder_url, {"item_ids": [999999]}, content_type="application/json", **headers)
     assert english_reorder.json()["detail"] == "Invalid order."
 
-    with translation.override("de"):
+    with browser_language(client, "de"):
         german_reorder = client.post(
             reorder_url,
             {"item_ids": [999999]},
@@ -215,7 +216,48 @@ def test_delete_completed_modal_uses_german_plural(client, user):
         ShoppingItem.objects.create(shopping_list=shopping_list, name=name, checked=True)
     client.force_login(user)
 
-    with translation.override("de"):
+    with browser_language(client, "de"):
         content = client.get(reverse("mampio:detail", args=[shopping_list.pk])).content.decode()
 
     assert "Alle 4 erledigten Artikel auf dieser Liste werden dauerhaft gelöscht." in content
+
+
+@pytest.fixture
+def production_language(settings):
+    """Use the production default language; the test settings default to English."""
+    settings.LANGUAGE_CODE = base_settings.LANGUAGE_CODE
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("accept_language", ["en", "en-US,en;q=0.9", "en-GB"])
+def test_english_browser_gets_the_english_interface(client, user, production_language, accept_language):
+    client.force_login(user)
+
+    content = client.get(reverse("mampio:home"), HTTP_ACCEPT_LANGUAGE=accept_language).content.decode()
+
+    assert '<html lang="en">' in content
+    assert "See all lists" in content
+    assert "Alle Listen ansehen" not in content
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("accept_language", ["de", "de-DE,de;q=0.9,en;q=0.8", "fr-FR,fr;q=0.9", "xx", None])
+def test_german_and_unsupported_browser_languages_get_german(client, user, production_language, accept_language):
+    client.force_login(user)
+    headers = {} if accept_language is None else {"HTTP_ACCEPT_LANGUAGE": accept_language}
+
+    content = client.get(reverse("mampio:home"), **headers).content.decode()
+
+    assert '<html lang="de">' in content
+    assert "Alle Listen ansehen" in content
+    assert "See all lists" not in content
+
+
+@pytest.mark.django_db
+def test_login_page_follows_the_browser_language(client, production_language):
+    english = client.get(reverse("account_login"), HTTP_ACCEPT_LANGUAGE="en").content.decode()
+    german = client.get(reverse("account_login"), HTTP_ACCEPT_LANGUAGE="de").content.decode()
+
+    assert "Sign in" in english and "Anmelden" not in english
+    assert "Anmelden" in german
+
