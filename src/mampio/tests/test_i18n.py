@@ -1,5 +1,7 @@
 """English by default and German translations of the pages."""
 
+import datetime
+
 import pytest
 from django.urls import reverse
 from rest_framework.authtoken.models import Token
@@ -261,3 +263,17 @@ def test_login_page_follows_the_browser_language(client, production_language):
     assert "Sign in" in english and "Anmelden" not in english
     assert "Anmelden" in german
 
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("accept_language", "expected", "unexpected"),
+    [("en", "Nov. 1, 2026", "1. November 2026"), ("de", "1. November 2026", "Nov. 1, 2026")],
+)
+def test_list_date_follows_the_browser_language(client, user, production_language, accept_language, expected, unexpected):
+    ShoppingList.objects.create(user=user, title="Market", date=datetime.date(2026, 11, 1))
+    client.force_login(user)
+
+    content = client.get(reverse("mampio:list"), HTTP_ACCEPT_LANGUAGE=accept_language).content.decode()
+
+    assert expected in content
+    assert unexpected not in content
