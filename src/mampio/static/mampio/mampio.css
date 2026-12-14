@@ -407,6 +407,7 @@ textarea:not(.form-control) {
 #steps { counter-reset: step; }
 #steps .step-number::before { counter-increment: step; content: counter(step) "."; margin-inline-end: .35rem; }
 .errorlist { color: #b02a37; list-style: none; padding: 0; font-size: .875rem; }
+.alert > :last-child { margin-bottom: 0; }
 .alert[data-autohide] {
   overflow: hidden;
   max-height: 8rem;
@@ -572,3 +573,8 @@ textarea:not(.form-control) {
   .cook-nav .cook-done { flex: 1; min-height: 3.5rem; font-size: 1.25rem; }
   .cook-nav-button .bi, .cook-nav-button .bi::before { display: block; line-height: 1; vertical-align: 0; }
 }
+/* Footer on every app page: the website and its legal notice. Pages with the fixed action bar keep it clear of the bar. */
+.app-footer { padding: 1.5rem 0 calc(1.5rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--ek-line); font-size: .875rem; }
+.app-footer a { color: var(--bs-secondary-color); }
+.app-footer a:hover { color: var(--ek-ink); }
+body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }

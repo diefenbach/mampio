@@ -1520,3 +1520,9 @@ msgstr "F"
 #, python-format
 msgid "Done (%(done_key)s)"
 msgstr "Fertig (%(done_key)s)"
+
+msgid "Blog"
+msgstr "Blog"
+
+msgid "Legal notice & privacy"
+msgstr "Impressum & Datenschutz"

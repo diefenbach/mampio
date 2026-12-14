@@ -59,4 +59,5 @@ Under **Create shopping list from plan**, choose an existing shopping list or en
 - Supported browsers: current versions of Chrome, Edge, Firefox, and Safari (macOS and iOS). New code uses only web features that are [Baseline Widely available](https://web.dev/baseline).
 - English source strings. German is the default interface language.
 - Django accounts, login, logout, and the Django admin.
+- Links to the website in the active language: signed in, the navigation has a **Blog** button to the mampio.com blog (on phones it is in the account menu); every page, including sign-in, ends with a footer linking to mampio.com and its **Legal notice & privacy** page.
 - JSON import at `/import/` and `/recipes/import/`. JSON export at `/export/`. See {doc}`json`.
