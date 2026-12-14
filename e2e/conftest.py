@@ -43,6 +43,26 @@ class SerializedWSGIServer(ThreadedWSGIServer):
         return serialized_app
 
 
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Keep only one shard of the browser tests when `E2E_SHARD` is set, e.g. `1/2`.
+
+    CI runs the shards as parallel jobs. Tests are dealt round-robin in node ID order, so the shards
+    are disjoint, together cover every test, and get about the same number of tests.
+    """
+    shard = os.getenv("E2E_SHARD")
+    if not shard:
+        return
+    index, total = (int(part) for part in shard.split("/"))
+    if not 1 <= index <= total:
+        raise pytest.UsageError(
+            f"E2E_SHARD must be <index>/<total> with 1 <= index <= total, got {shard!r}"
+        )
+    ordered = sorted(items, key=lambda item: item.nodeid)
+    keep = {item.nodeid for item in ordered[index - 1 :: total]}
+    config.hook.pytest_deselected(items=[item for item in items if item.nodeid not in keep])
+    items[:] = [item for item in items if item.nodeid in keep]
+
+
 @pytest.fixture(scope="session")
 def live_server(request):
     """pytest-django's live server, but with `SerializedWSGIServer`."""

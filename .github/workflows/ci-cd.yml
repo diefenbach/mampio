@@ -29,9 +29,8 @@ jobs:
               - 'pyproject.toml'
               - 'uv.lock'
 
-  test:
-    # Linters and the unit tests (src). The browser tests run in parallel in the job "e2e"; the job "coverage"
-    # combines the coverage data of both.
+  lint:
+    # Ruff, pyright and the Sphinx docs build, in parallel with the tests.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -43,6 +42,18 @@ jobs:
       - run: uv run ruff check src e2e
       - run: uv run pyright
       - run: uv run sphinx-build -W -b html docs docs/_build/html
+
+  test:
+    # The unit tests (src). The browser tests run in parallel in the jobs "e2e shard"; the job "coverage" combines
+    # the coverage data of all of them.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.15"
+          enable-cache: true
+      - run: uv sync --frozen --all-groups
       - run: uv run python -m pytest --cov --cov-report= src
       - uses: actions/upload-artifact@v7
         with:
@@ -51,9 +62,17 @@ jobs:
           include-hidden-files: true
           retention-days: 1
 
-  e2e:
-    # The browser tests (Playwright). The live server runs in the test process, so they count for the coverage too.
+  e2e-shard:
+    # The browser tests (Playwright), split into three parallel shards (E2E_SHARD, see e2e/conftest.py). The live
+    # server runs in the test process, so they count for the coverage too.
+    name: e2e shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      E2E_SHARD: ${{ matrix.shard }}/3
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
@@ -65,13 +84,21 @@ jobs:
       - run: uv run python -m pytest --cov --cov-report= e2e
       - uses: actions/upload-artifact@v7
         with:
-          name: coverage-e2e
+          name: coverage-e2e-${{ matrix.shard }}
           path: .coverage
           include-hidden-files: true
           retention-days: 1
 
+  e2e:
+    # The required check "e2e": green only when every browser test shard passed.
+    if: always()
+    needs: e2e-shard
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.e2e-shard.result }}" = success
+
   coverage:
-    # The coverage of unit and browser tests together, as one run of the whole suite would measure it. Both jobs
+    # The coverage of unit and browser tests together, as one run of the whole suite would measure it. All jobs
     # run in the same workspace path, so their data files combine without path remapping.
     needs: [test, e2e]
     runs-on: ubuntu-latest
@@ -87,7 +114,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           pattern: coverage-*
-      - run: uv run coverage combine coverage-unit/.coverage coverage-e2e/.coverage
+      - run: uv run coverage combine coverage-unit/.coverage coverage-e2e-*/.coverage
       - run: uv run coverage report --skip-covered
       - name: Coverage
         id: coverage
@@ -172,14 +199,10 @@ jobs:
       - run: npm run format:check
 
   build:
-    # Every pull request and push: build the image and probe it under the production settings. Only a push to
-    # main with runtime changes pushes it to ghcr.io/diefenbach/mampio:<tag> and deploys it. <tag> is the
-    # commit date (Europe/Berlin) and the short commit, e.g. 20261125-02f9793; a re-run gives the same tag.
-    needs: [changes, test, e2e, postgres, javascript]
+    # Every pull request and push: build the image and probe it under the production settings, in parallel with
+    # the tests. It pushes nothing; the job "publish" does that once the tests are green. <tag> is the commit date
+    # (Europe/Berlin) and the short commit, e.g. 20261125-02f9793; a re-run gives the same tag.
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     services:
@@ -195,7 +218,6 @@ jobs:
           --health-timeout 5s --health-retries 10
     env:
       IMAGE: ghcr.io/diefenbach/mampio
-      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.deploy == 'true' }}
     steps:
       - uses: actions/checkout@v7
       - name: Tag
@@ -230,13 +252,34 @@ jobs:
             -e DJANGO_DEFAULT_FROM_EMAIL=ci@localhost -e EMAIL_HOST=localhost \
             "${IMAGE}:${TAG}" \
             sh -c "python manage.py check && python manage.py migrate --noinput -v 0 && python -c 'import project.wsgi' && python manage.py collectstatic --noinput -v 0"
+
+  publish:
+    # Only a push to main with runtime changes, and only after the tests and the image probe passed: push the image
+    # to ghcr.io/diefenbach/mampio:<tag> for the deploy. It builds again from the GHA cache that "build" just
+    # filled, so every layer is a cache hit and the pushed image has the layers that were probed.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.deploy == 'true'
+    needs: [changes, build, lint, test, e2e, postgres, javascript]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/diefenbach/mampio
+      TAG: ${{ needs.build.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Log in to ghcr.io
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - name: Push
-        if: env.PUBLISH == 'true'
-        run: |
-          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker push "${IMAGE}:${TAG}"
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.IMAGE }}:${{ env.TAG }}
+          cache-from: type=gha
       - name: Delete old images (keep the last 10)
-        if: env.PUBLISH == 'true'
         # Housekeeping only: a failure here must never block the deploy. Deleting needs the Admin role for this
         # repository on the package (iqpp_prod/docs/access.md).
         continue-on-error: true
@@ -248,7 +291,7 @@ jobs:
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.deploy == 'true'
-    needs: [changes, build]
+    needs: [changes, build, publish]
     uses: ./.github/workflows/deploy.yml
     with:
       tag: ${{ needs.build.outputs.tag }}
