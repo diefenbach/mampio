@@ -44,6 +44,12 @@ Search recipe titles. All search terms must occur in the title; their order and 
 
 Under **Create shopping list from plan**, choose an existing shopping list or enter a new list title. All ingredients from the selected week are copied to that list using the usual quantity-merging rules. Planning a recipe twice adds its ingredients twice. Empty days contribute nothing. An entirely empty week cannot create a list. Creating the list again adds the ingredients again.
 
+## Deleting your account
+
+Open the user menu and choose **Delete account**. The page lists what is removed for good: shopping lists and their items, articles, departments, recipes with uploaded images, the meal plan, API tokens and MCP access, and the account itself. It cannot be undone, so export your lists and recipes as JSON first if you want to keep them.
+
+Confirm with your current password. An account without a password (signed up with Google only) confirms with its email address instead. A wrong confirmation deletes nothing. After deleting, you are logged out and see the login page.
+
 ## Web application
 
 - Django 6.1 templates and class-based views. HTMX updates items in place. SortableJS is used only for reordering.
