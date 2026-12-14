@@ -30,7 +30,7 @@ from accounts.models import User
 
 from .departments import DEFAULT_DEPARTMENTS
 from .quantities import scale_quantity
-from .image_download import ImageDownloadError, download_image
+from .image_download import MAX_BYTES as MAX_IMAGE_BYTES, ImageDownloadError, NotAnImageError, download_image, reencode_image
 from .errors import ObjectNotFoundError, QuantityOverflowError, SelectionMismatchError, ServiceError
 from .validation import (
     NAME_LIMIT, QUANTITY_LIMIT, RECIPE_FIELDS, COUNT_LIMIT, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT,
@@ -53,6 +53,8 @@ logger = logging.getLogger(__name__)
 # from uploaded images (an upload's name never contains a slash) and removed when the URL is cleared
 # or changes.
 DOWNLOADED_IMAGE_DIR = "recipes/downloaded/"
+# Images uploaded through the API or MCP go where the editor's uploads go (Recipe.image upload_to).
+UPLOADED_IMAGE_DIR = "recipes/"
 
 _QUANTITY_AMOUNT = re.compile(r"^(\d+(?:[.,]\d+)?)\s*([^\d/–-]*)$")
 _INGREDIENT_AMOUNT = r"\d+(?:[.,]\d+)?(?:/\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?"
@@ -890,6 +892,74 @@ def sync_recipe_image(recipe: Recipe, *, previous_url: str, uploaded: bool = Fal
             recipe.save(update_fields=["image", "updated_at"])
         return
     transaction.on_commit(lambda: download_recipe_image(recipe))
+
+
+def check_image_size(size: int) -> None:
+    """Raise ServiceError (field "image") when an image of `size` bytes is over the 5 MB limit.
+
+    Lets an entry point refuse a large upload before reading it into memory.
+    """
+    if size > MAX_IMAGE_BYTES:
+        raise ServiceError(_("The image is too large."), field="image")
+
+
+def _reencoded_upload(data: bytes) -> bytes:
+    """Return uploaded image data as WebP; ServiceError (field "image") when too large or not an image."""
+    check_image_size(len(data))
+    try:
+        return reencode_image(data)
+    except NotAnImageError:
+        raise ServiceError(
+            _("The file is not a supported image (JPEG, PNG, WebP or GIF)."), field="image"
+        ) from None
+    except ImageDownloadError as error:
+        raise ServiceError(str(error), field="image") from None
+
+
+def set_owned_recipe_image(user: User, *, recipe_id: int, data: bytes) -> Recipe:
+    """Store image bytes as the picture of the user's recipe; shared by the REST API and MCP.
+
+    The data is processed like a downloaded image: at most 5 MB, only JPEG, PNG, WebP or GIF,
+    re-encoded as WebP of at most 1600 px per side without metadata. The replaced image file
+    (uploaded or downloaded) is deleted once the change commits. The image URL is kept, as in the
+    editor, where an upload wins over the URL. Raises ObjectNotFoundError for unknown or foreign
+    ids and ServiceError (field "image") for data that is too large or not an image.
+    """
+    _owned_record(user.recipes, recipe_id, _("Recipe not found."))
+    webp = _reencoded_upload(data)  # outside the row lock: decoding can take a moment
+    with transaction.atomic():
+        recipe = _owned_record(
+            user.recipes.select_for_update().prefetch_related("ingredients", "steps"), recipe_id,
+            _("Recipe not found."),
+        )
+        storage = recipe.image.storage
+        new_name = storage.save(f"{UPLOADED_IMAGE_DIR}{uuid4().hex}.webp", ContentFile(webp))
+        try:
+            delete_file_on_commit(recipe.image)
+            recipe.image.name = new_name
+            recipe.save(update_fields=["image", "updated_at"])
+        except Exception:
+            storage.delete(new_name)
+            raise
+    return recipe
+
+
+@transaction.atomic
+def clear_owned_recipe_image(user: User, *, recipe_id: int) -> Recipe:
+    """Remove the picture of the user's recipe (uploaded or downloaded); the file is deleted on commit.
+
+    The image URL is kept, as when the image is cleared in the editor. A recipe without a picture
+    is unchanged. Raises ObjectNotFoundError for unknown or foreign ids.
+    """
+    recipe = _owned_record(
+        user.recipes.select_for_update().prefetch_related("ingredients", "steps"), recipe_id,
+        _("Recipe not found."),
+    )
+    if recipe.image:
+        delete_file_on_commit(recipe.image)
+        recipe.image.name = ""
+        recipe.save(update_fields=["image", "updated_at"])
+    return recipe
 
 
 @transaction.atomic

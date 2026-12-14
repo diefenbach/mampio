@@ -279,6 +279,12 @@ class RecipeFavoriteSerializer(StrictSerializer):
     is_favorite = StrictBooleanField()
 
 
+class RecipeImageSerializer(StrictSerializer):
+    """Multipart body of PUT /recipes/{id}/image/: the image file in the field `image`."""
+
+    image = serializers.FileField()
+
+
 class AddShoppingItemSerializer(StrictSerializer):
     """Body of POST /shopping-lists/{id}/add_item/."""
 
