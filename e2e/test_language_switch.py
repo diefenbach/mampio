@@ -16,8 +16,6 @@ def test_language_is_chosen_in_the_account_menu(authenticated_page, user, live_s
     account.click()
     menu = page.locator(".dropdown-menu")
     expect(menu.get_by_role("button", name="English")).to_have_attribute("aria-current", "true")
-    if width < 768:
-        expect(menu.get_by_role("link", name="Blog", exact=True)).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     menu.get_by_role("button", name="Deutsch").click()
 
@@ -28,10 +26,9 @@ def test_language_is_chosen_in_the_account_menu(authenticated_page, user, live_s
 
     account.click()
     expect(menu.get_by_role("button", name="Deutsch")).to_have_attribute("aria-current", "true")
-    if width < 768:
-        expect(menu.get_by_role("link", name="Blog", exact=True)).to_have_attribute(
-            "href", "https://mampio.com/de/blog/"
-        )
+    expect(page.locator("footer").get_by_role("link", name="Blog", exact=True)).to_have_attribute(
+        "href", "https://mampio.com/de/blog/"
+    )
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     menu.get_by_role("button", name="English").click()
 

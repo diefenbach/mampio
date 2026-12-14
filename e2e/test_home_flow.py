@@ -80,9 +80,9 @@ def test_navigation_buttons_keep_icon_and_label_on_one_line(authenticated_page, 
     page = authenticated_page
     page.set_viewport_size({"width": width, "height": 844})
     page.reload()
-    buttons = page.locator(".navbar .btn:visible")
+    buttons = page.locator(".navbar .btn")
     heights = {round(button.bounding_box()["height"]) for button in buttons.all()}
     assert len(heights) == 1
     labels = page.locator(".navbar .btn span:visible")
-    expect(labels).to_have_count(6 if width >= 992 else 0)
+    expect(labels).to_have_count(5 if width >= 992 else 0)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

@@ -41,11 +41,6 @@
             <i class="bi bi-calendar-week" aria-hidden="true"></i>
             <span class="d-none d-lg-inline">{% translate "Meal planner" %}</span>
           </a>
-          {# A sixth button does not fit next to the brand on a phone: there the blog is in the account menu. #}
-          <a class="btn btn-sm btn-outline-secondary d-none d-md-inline-block" href="{% if LANGUAGE_CODE == 'de' %}https://mampio.com/de/blog/{% else %}https://mampio.com/blog/{% endif %}" aria-label="{% translate 'Blog' %}">
-            <i class="bi bi-newspaper" aria-hidden="true"></i>
-            <span class="d-none d-lg-inline">{% translate "Blog" %}</span>
-          </a>
           <div class="dropdown">
             <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ user.get_username }}">
               <i class="bi bi-person" aria-hidden="true"></i>
@@ -74,12 +69,6 @@
                 <a class="dropdown-item" href="{% url 'mampio:departments' %}{% if request.resolver_match.namespace == 'mampio' and request.resolver_match.url_name == 'detail' or request.resolver_match.namespace == 'mampio' and request.resolver_match.url_name == 'update' %}?list={{ request.resolver_match.kwargs.pk }}{% elif return_list %}?list={{ return_list.pk }}{% endif %}" aria-label="{% translate 'Edit departments' %}">
                   <i class="bi bi-grid" aria-hidden="true"></i>
                   <span>{% translate "Edit departments" %}</span>
-                </a>
-              </li>
-              <li class="d-md-none">
-                <a class="dropdown-item" href="{% if LANGUAGE_CODE == 'de' %}https://mampio.com/de/blog/{% else %}https://mampio.com/blog/{% endif %}">
-                  <i class="bi bi-newspaper" aria-hidden="true"></i>
-                  <span>{% translate "Blog" %}</span>
                 </a>
               </li>
               <li><hr class="dropdown-divider"></li>
@@ -124,6 +113,7 @@
   <footer class="app-footer">
     <div class="container d-flex flex-wrap justify-content-center gap-3">
       <a href="{% if LANGUAGE_CODE == 'de' %}https://mampio.com/de/{% else %}https://mampio.com/{% endif %}">mampio.com</a>
+      <a href="{% if LANGUAGE_CODE == 'de' %}https://mampio.com/de/blog/{% else %}https://mampio.com/blog/{% endif %}">{% translate "Blog" %}</a>
       <a href="{% if LANGUAGE_CODE == 'de' %}https://mampio.com/de/impressum.html{% else %}https://mampio.com/imprint.html{% endif %}">{% translate "Legal notice & privacy" %}</a>
       {% if not user.is_authenticated %}
         {% include "mampio/components/language_switch.html" with button_class="" %}
