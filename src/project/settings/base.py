@@ -117,6 +117,9 @@ def google_provider_from_environment():
 
 
 SOCIALACCOUNT_PROVIDERS = google_provider_from_environment()
+
+# Google AI Studio key for generate_recipe_image; empty means the command refuses to run.
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 REST_FRAMEWORK = {
     # The DRF token as the standard `Authorization: Bearer <token>`; DRF's own `Token <token>` is not accepted.
     "DEFAULT_AUTHENTICATION_CLASSES": [
