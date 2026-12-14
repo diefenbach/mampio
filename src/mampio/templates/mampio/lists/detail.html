@@ -82,23 +82,23 @@
 <section class="card shadow-sm mb-3">
   <div class="card-body" id="item-form">{% partial item_form %}</div>
 </section>
-{# Fixed to the bottom of the screen: a full-width bar on phones, a floating pill on wide screens. Short labels below lg. #}
+{# Fixed to the bottom of the screen: a full-width bar on phones, a floating pill on wide screens. Short labels on every width; the full action names are the aria-labels. #}
 <div id="list-actions" class="action-bar d-flex flex-row gap-2" role="group" aria-label="{% translate 'List actions' %}">
   <button id="toggle-checked-items" type="button" class="btn btn-outline-secondary" aria-pressed="{% if object.hide_completed_items %}true{% else %}false{% endif %}" aria-label="{% if object.hide_completed_items %}{% translate 'Show completed' %}{% else %}{% translate 'Hide completed' %}{% endif %}" data-label-hide="{% translate 'Hide completed' %}" data-label-show="{% translate 'Show completed' %}" data-short-label-hide="{% translate 'Hide' context 'completed items' %}" data-short-label-show="{% translate 'Show' context 'completed items' %}">
     <i class="bi bi-eye-slash" aria-hidden="true"></i>
-    <span class="btn-label d-none d-lg-inline">{% if object.hide_completed_items %}{% translate "Show completed" %}{% else %}{% translate "Hide completed" %}{% endif %}</span><span class="btn-label-short d-lg-none">{% if object.hide_completed_items %}{% translate "Show" context "completed items" %}{% else %}{% translate "Hide" context "completed items" %}{% endif %}</span>
+    <span class="btn-label-short">{% if object.hide_completed_items %}{% translate "Show" context "completed items" %}{% else %}{% translate "Hide" context "completed items" %}{% endif %}</span>
   </button>
   <button id="delete-completed-trigger" type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#delete-completed-modal" aria-label="{% translate 'Delete completed' %}"{% if not completed_item_count %} disabled{% endif %}>
     <i class="bi bi-eraser" aria-hidden="true"></i>
-    <span class="d-none d-lg-inline">{% translate "Delete completed" %}</span><span class="d-lg-none">{% translate "Clear" context "completed items" %}</span>
+    <span>{% translate "Clear" context "completed items" %}</span>
   </button>
   <a href="{% url 'mampio:update' object.pk %}" hx-get="{% url 'mampio:update' object.pk %}" hx-target="main" hx-select="main" hx-swap="outerHTML show:none focus-scroll:false" data-editor-open hx-push-url="true" class="btn btn-outline-secondary" aria-label="{% translate 'Edit list' %}">
     <i class="bi bi-pencil" aria-hidden="true"></i>
-    <span class="d-none d-lg-inline">{% translate "Edit list" %}</span><span class="d-lg-none">{% translate "Edit" %}</span>
+    <span>{% translate "Edit" %}</span>
   </a>
   <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#delete-list-modal" aria-label="{% translate 'Delete list' %}">
     <i class="bi bi-trash" aria-hidden="true"></i>
-    <span class="d-none d-lg-inline">{% translate "Delete list" %}</span><span class="d-lg-none">{% translate "Delete" %}</span>
+    <span>{% translate "Delete" %}</span>
   </button>
 </div>
 {# Add and toggle responses each replace the whole list, so they share one sync queue on #items: a toggle is dropped while a request is pending, an add waits for it. #}
