@@ -89,6 +89,9 @@ msgstr "Proteine (g)"
 msgid "Carbohydrates (g)"
 msgstr "Kohlenhydrate (g)"
 
+msgid "Fiber (g)"
+msgstr "Ballaststoffe (g)"
+
 #: src/mampio/forms.py:209
 msgid "Fat (g)"
 msgstr "Fett (g)"
@@ -303,6 +306,9 @@ msgstr "Proteine"
 msgid "carbohydrates"
 msgstr "Kohlenhydrate"
 
+msgid "fiber"
+msgstr "Ballaststoffe"
+
 #: src/mampio/models.py:150
 msgid "fat"
 msgstr "Fett"
@@ -385,6 +391,10 @@ msgstr "%(protein)s g Proteine"
 #, python-format
 msgid "%(carbohydrates)s g carbohydrates"
 msgstr "%(carbohydrates)s g Kohlenhydrate"
+
+#, python-format
+msgid "%(fiber)s g fiber"
+msgstr "%(fiber)s g Ballaststoffe"
 
 #: src/mampio/recipe_pdf.py:44
 #: src/mampio/templates/mampio/recipes/partials/facts.html:26
