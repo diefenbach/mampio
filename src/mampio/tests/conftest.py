@@ -1,4 +1,4 @@
-"""Shared fixtures: verified users, a shopping list, a cleared rate-limit cache, and a faked
+"""Shared fixtures: verified users, a shopping list, a cleared rate-limit cache, a reset language, and a faked
 network fetch for recipe image URLs."""
 
 import asyncio
@@ -10,6 +10,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from PIL import Image
 
+from django.utils import translation
 from django.utils.translation import gettext_lazy as _
 
 from mampio.image_download import ImageDownloadError
@@ -35,6 +36,13 @@ def no_running_event_loop():
 def clear_rate_limits():
     """allauth keeps its rate limits in the cache, which would leak between tests."""
     cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def reset_language():
+    """A request leaves its language active in the thread (LocaleMiddleware), which would leak between tests."""
+    yield
+    translation.deactivate()
 
 
 def verified_user(email, password="test-password"):
