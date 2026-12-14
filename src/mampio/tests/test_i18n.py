@@ -267,13 +267,48 @@ def test_login_page_follows_the_browser_language(client, production_language):
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     ("accept_language", "expected", "unexpected"),
-    [("en", "Nov. 1, 2026", "1. November 2026"), ("de", "1. November 2026", "Nov. 1, 2026")],
+    [("en", "1 November 2026", "Nov. 1, 2026"), ("de", "1. November 2026", "Nov. 1, 2026")],
 )
 def test_list_date_follows_the_browser_language(client, user, production_language, accept_language, expected, unexpected):
     ShoppingList.objects.create(user=user, title="Market", date=datetime.date(2026, 11, 1))
     client.force_login(user)
 
     content = client.get(reverse("mampio:list"), HTTP_ACCEPT_LANGUAGE=accept_language).content.decode()
+
+    assert expected in content
+    assert unexpected not in content
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("accept_language", "expected", "unexpected"),
+    [("en", ["14 Dec 2026", "20 Dec 2026"], "12/14/2026"), ("de", ["14.12.2026", "20.12.2026"], "14 Dec 2026")],
+)
+def test_planner_dates_follow_the_browser_language(
+    client, user, production_language, accept_language, expected, unexpected
+):
+    client.force_login(user)
+
+    content = client.get(
+        reverse("mampio:planner"), {"week": "2026-12-14"}, HTTP_ACCEPT_LANGUAGE=accept_language
+    ).content.decode()
+
+    assert all(day in content for day in expected)
+    assert unexpected not in content
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("accept_language", "expected", "unexpected"),
+    [("en", "14 Dec 2026 – 20 Dec 2026", "12/14/2026"), ("de", "14.12.2026 – 20.12.2026", "14 Dec 2026")],
+)
+def test_home_week_follows_the_browser_language(
+    client, user, production_language, monkeypatch, accept_language, expected, unexpected
+):
+    monkeypatch.setattr("mampio.views.timezone.localdate", lambda: datetime.date(2026, 12, 16))
+    client.force_login(user)
+
+    content = client.get(reverse("mampio:home"), HTTP_ACCEPT_LANGUAGE=accept_language).content.decode()
 
     assert expected in content
     assert unexpected not in content
