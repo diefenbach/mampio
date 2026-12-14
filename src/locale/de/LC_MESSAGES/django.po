@@ -1511,3 +1511,18 @@ msgid "The image of %(count)d recipe could not be downloaded."
 msgid_plural "The images of %(count)d recipes could not be downloaded."
 msgstr[0] "Das Bild von %(count)d Rezept konnte nicht heruntergeladen werden."
 msgstr[1] "Die Bilder von %(count)d Rezepten konnten nicht heruntergeladen werden."
+
+msgid "Drag an image here or choose one"
+msgstr "Bild hierher ziehen oder auswählen"
+
+msgid "Current image"
+msgstr "Aktuelles Bild"
+
+msgid "Replace"
+msgstr "Ersetzen"
+
+msgid "The image will be removed when you save."
+msgstr "Das Bild wird beim Speichern entfernt."
+
+msgid "or paste an image URL"
+msgstr "oder Bild-URL einfügen"

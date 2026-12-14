@@ -1,0 +1,45 @@
+{% load i18n %}
+{# The recipe image as one section: a drop zone around the file input (image-drop.js), the current image with #}
+{# Replace and Remove, and the image URL below it. Without JavaScript the plain file input and the URL still work. #}
+{% with image=form.image url=form.image_url current=form.instance.image %}
+<fieldset class="col-12 mb-3">
+  <legend class="form-label fs-6 mb-2" id="{{ image.id_for_label }}-legend">{{ image.label }}</legend>
+  <div class="image-drop{% if current %} has-current{% endif %}" data-image-drop>
+    <input type="file" class="form-control image-drop-input" name="{{ image.html_name }}" id="{{ image.id_for_label }}" accept="image/*" aria-labelledby="{{ image.id_for_label }}-legend"{% if image.errors %} aria-invalid="true"{% endif %}>
+    <label class="image-drop-prompt" for="{{ image.id_for_label }}">
+      <i class="bi bi-image" aria-hidden="true"></i>
+      <span>{% translate "Drag an image here or choose one" %}</span>
+    </label>
+    {% if current %}
+      <div class="image-drop-current">
+        <img class="image-drop-thumb" src="{{ current.url }}" alt="" width="96" height="96">
+        <div class="image-drop-meta">
+          <span class="fw-semibold">{% translate "Current image" %}</span>
+          <span class="image-drop-removed small text-danger">{% translate "The image will be removed when you save." %}</span>
+          <div class="d-flex flex-wrap gap-2">
+            <label class="btn btn-sm btn-outline-secondary" for="{{ image.id_for_label }}"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> {% translate "Replace" %}</label>
+            <input type="checkbox" class="btn-check" name="{{ image.html_name }}-clear" id="{{ image.id_for_label }}-clear" autocomplete="off">
+            <label class="btn btn-sm btn-outline-danger" for="{{ image.id_for_label }}-clear"><i class="bi bi-trash" aria-hidden="true"></i> {% translate "Remove" %}</label>
+          </div>
+        </div>
+      </div>
+    {% endif %}
+    <div class="image-drop-preview" data-image-preview hidden>
+      <img class="image-drop-thumb" alt="" width="96" height="96" data-image-preview-img>
+      <div class="image-drop-meta">
+        <span class="fw-semibold text-break" data-image-preview-name></span>
+        <div>
+          <button type="button" class="btn btn-sm btn-outline-danger" data-image-preview-remove><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Remove" %}</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  {{ image.errors }}
+  <div class="mt-2">
+    <label class="form-label small text-secondary mb-1" for="{{ url.id_for_label }}">{% translate "or paste an image URL" %}</label>
+    <input type="url" class="form-control form-control-sm" name="{{ url.html_name }}" id="{{ url.id_for_label }}" value="{{ url.value|default_if_none:'' }}" maxlength="500" placeholder="https://" aria-describedby="{{ url.id_for_label }}-hint"{% if url.errors %} aria-invalid="true"{% endif %}>
+    <div class="form-text" id="{{ url.id_for_label }}-hint">{% translate "Mampio downloads and stores the image when you save. An uploaded file takes precedence." %}</div>
+    {{ url.errors }}
+  </div>
+</fieldset>
+{% endwith %}
