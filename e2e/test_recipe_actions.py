@@ -62,8 +62,10 @@ def test_recipe_action_bar_fits_with_german_labels(authenticated_page, user, liv
     page.goto(f"{live_server.url}/recipes/{recipe.pk}/")
     actions = page.locator("#recipe-actions")
     expect(actions.get_by_role("button", name="Rezept löschen", exact=True)).to_be_visible()
-    # The short labels on every screen width, also on wide screens.
-    expect(actions.locator(".btn span:visible")).to_have_text(["Planen", "Zur Liste", "PDF", "Bearbeiten", "Löschen"])
+    # The short labels on every screen width, also on wide screens; phones have no PDF action.
+    pdf = ["PDF"] if width >= 768 else []
+    expected = ["Kochen", "Planen", "Zur Liste", *pdf, "Bearbeiten", "Löschen"]
+    expect(actions.locator(".btn span:visible")).to_have_text(expected)
     assert_actions_fit(page, actions, width)
 
 
