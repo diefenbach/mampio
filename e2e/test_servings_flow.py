@@ -24,6 +24,8 @@ def test_servings_scale_the_ingredients_and_the_shopping_list(authenticated_page
     expect(ingredients).to_contain_text("200 g")
 
     control.get_by_role("link", name="More servings", exact=True).click()
+    # Wait for the swap: a second click on the old link would ask for ?servings=3 again.
+    expect(control.locator(".servings-count")).to_have_text("3")
     control.get_by_role("link", name="More servings", exact=True).click()
     expect(control.locator(".servings-count")).to_have_text("4")
     expect(ingredients).to_contain_text("400 g")
