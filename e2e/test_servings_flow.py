@@ -45,5 +45,7 @@ def test_servings_scale_the_ingredients_and_the_shopping_list(authenticated_page
     assert items == {"Tofu": "300 g", "Salz": "¾ TL"}
 
     page.go_back()
+    # Under load go_back() can return before the traversal has left the list; reloading then reloads the list.
+    page.wait_for_url(f"{live_server.url}/recipes/{recipe.pk}/?servings=3")
     page.reload()
     expect(page.get_by_role("group", name="Servings", exact=True).locator(".servings-count")).to_have_text("3")
