@@ -124,9 +124,20 @@ once. Missing, duplicate and foreign IDs are rejected without changing order.
 - Collection: `/api/v1/recipes/`
 - The same token and the same user scope as shopping lists.
 - `POST /api/v1/recipes/{id}/reorder-ingredients/` and `POST /api/v1/recipes/{id}/reorder-steps/` accept `{"line_ids": [3, 1, 2]}`.
-- `POST /api/v1/recipes/import_json/` accepts `{"recipes": [...]}` or a bare list. An image file is not part of the JSON; send `image_url` or upload the file in the app.
+- `POST /api/v1/recipes/import_json/` accepts `{"recipes": [...]}` or a bare list. An image file is not part of the JSON; send `image_url`, or upload the file afterwards with `PUT /api/v1/recipes/{id}/image/`.
+- `PUT /api/v1/recipes/{id}/image/` uploads a picture as `multipart/form-data` with the file in the field `image` and returns the recipe. The file must be a JPEG, PNG, WebP or GIF image of at most 5 MB; it is re-encoded as WebP of at most 1600 px per side (metadata removed) and replaces the current picture, whose file is deleted. `image_url` is kept, as when uploading in the app. Too large files or files that are not images return HTTP 400 with the reason in `detail` and `image`; another user's recipe returns 404.
+- `DELETE /api/v1/recipes/{id}/image/` removes the picture (uploaded or downloaded) and its file and returns the recipe. `image_url` is kept, so it is not downloaded again until it changes.
 - `POST /api/v1/recipes/{id}/favorite/` accepts `{"is_favorite": true}` or `false` and returns the recipe. Recipe responses expose the read-only `is_favorite` state; this action sets it explicitly rather than toggling it.
 
+
+Uploading an image from a script:
+
+```bash
+curl -X PUT \
+  -H "Authorization: Bearer <token>" \
+  -F "image=@soup.png" \
+  http://127.0.0.1:8050/api/v1/recipes/12/image/
+```
 
 ## Meal planner
 
