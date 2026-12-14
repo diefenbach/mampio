@@ -281,6 +281,40 @@ class RecipeDetailView(UserRecipeMixin, View):
         }
 
 
+class RecipeCookView(UserRecipeMixin, View):
+    """Cooking mode: the steps of an owned recipe as a carousel of cards, with the ingredients at hand."""
+
+    def get(self, request: HttpRequest, pk: int) -> HttpResponse:
+        """Show all steps, starting at `?step=n` (1-based, clamped to the recipe's steps).
+
+        Other recipes than the user's answer 404.
+        """
+        recipe = get_object_or_404(
+            self.get_queryset().prefetch_related("ingredients", "steps"), pk=pk
+        )
+        steps = list(recipe.steps.all())
+        number = self._step_number(request, len(steps))
+        context = {
+            "recipe": recipe,
+            "ingredients": recipe.ingredients.all(),
+            "steps": steps,
+            "step_number": number,
+            "step_count": len(steps),
+            "previous_step": number - 1 if number > 1 else None,
+            "next_step": number + 1 if number < len(steps) else None,
+        }
+        return render(request, "mampio/recipes/cook.html", context)
+
+    @staticmethod
+    def _step_number(request: HttpRequest, step_count: int) -> int:
+        """Return `?step=` clamped to 1..step_count; missing or invalid values mean the first step."""
+        try:
+            number = int(request.GET.get("step", "1"))
+        except ValueError:
+            number = 1
+        return max(1, min(number, max(step_count, 1)))
+
+
 class RecipeAddToPlannerView(UserRecipeMixin, View):
     """Plan an owned recipe for the chosen date and show that week."""
 
