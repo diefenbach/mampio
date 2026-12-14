@@ -36,6 +36,10 @@ class ImageDownloadError(Exception):
     """
 
 
+class NotAnImageError(ImageDownloadError):
+    """The data is not a JPEG, PNG, WebP or GIF image Pillow can decode."""
+
+
 def _public_address(host: str, port: int) -> str:
     """Resolve the host and return its first address; every address must be public.
 
@@ -155,7 +159,8 @@ def fetch_image_bytes(url: str) -> bytes:
 def reencode_image(data: bytes) -> bytes:
     """Decode JPEG, PNG, WebP or GIF data and return it as WebP, at most MAX_SIDE px per side.
 
-    Re-encoding drops metadata. Raises ImageDownloadError for other data or too many pixels.
+    Re-encoding drops metadata. Raises NotAnImageError for other data and ImageDownloadError for
+    too many pixels.
     """
     try:
         with Image.open(io.BytesIO(data), formats=ALLOWED_FORMATS) as image:
@@ -172,7 +177,7 @@ def reencode_image(data: bytes) -> bytes:
     except ImageDownloadError:
         raise
     except (OSError, ValueError, Image.DecompressionBombError, SyntaxError):
-        raise ImageDownloadError(_("The URL does not point to a supported image.")) from None
+        raise NotAnImageError(_("The URL does not point to a supported image.")) from None
 
 
 def download_image(url: str) -> bytes:

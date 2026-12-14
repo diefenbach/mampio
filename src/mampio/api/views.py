@@ -12,6 +12,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
+from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from mampio.authentication import signed_in_user
@@ -33,6 +34,9 @@ from mampio.services import (
     reorder_recipes,
     reorder_shopping_lists,
     set_owned_recipe_favorite,
+    set_owned_recipe_image,
+    check_image_size,
+    clear_owned_recipe_image,
     delete_owned_shopping_item,
     delete_completed_items_from_owned_list,
     add_item_to_owned_list,
@@ -49,6 +53,7 @@ from .serializers import (
     ArticleSerializer,
     ShoppingItemUpdateSerializer,
     RecipeFavoriteSerializer,
+    RecipeImageSerializer,
     AddShoppingItemSerializer,
     AddRecipeToListSerializer,
     DeletedItemsSerializer,
@@ -324,6 +329,34 @@ class RecipeViewSet(ServiceErrorsMixin, viewsets.ModelViewSet):
         serializer = RecipeFavoriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         recipe = set_owned_recipe_favorite(request.user, recipe_id=recipe.pk, **serializer.validated_data)
+        return Response(self.get_serializer(recipe).data)
+
+    @extend_schema(
+        # Inline: drf-spectacular documents the serializer's FileField as a URI, not a binary part.
+        request={"multipart/form-data": {
+            "type": "object", "required": ["image"],
+            "properties": {"image": {"type": "string", "format": "binary",
+                                     "description": "JPEG, PNG, WebP or GIF, at most 5 MB."}},
+        }},
+        responses={200: RecipeSerializer, 400: OpenApiTypes.OBJECT, 404: OpenApiTypes.OBJECT},
+    )
+    @action(detail=True, methods=["put"], url_path="image", parser_classes=[MultiPartParser])
+    def image(self, request, pk=None):
+        """Store the uploaded file as the recipe's picture (re-encoded as WebP) and return the recipe."""
+        recipe = self.get_object()
+        serializer = RecipeImageSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        upload = serializer.validated_data["image"]
+        check_image_size(upload.size)  # before reading the file into memory
+        recipe = set_owned_recipe_image(signed_in_user(request), recipe_id=recipe.pk, data=upload.read())
+        return Response(self.get_serializer(recipe).data)
+
+    @extend_schema(request=None, responses={200: RecipeSerializer, 404: OpenApiTypes.OBJECT})
+    @image.mapping.delete
+    def delete_image(self, request, pk=None):
+        """Remove the recipe's picture and return the recipe."""
+        recipe = self.get_object()
+        recipe = clear_owned_recipe_image(signed_in_user(request), recipe_id=recipe.pk)
         return Response(self.get_serializer(recipe).data)
 
     def _reorder(self, request, kind):
