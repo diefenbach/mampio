@@ -1114,8 +1114,8 @@ msgstr[1] "%(count)s erledigte Artikel wurden gelöscht."
 #~ msgstr ""
 #~ "Füge JSON ein. Jedes Rezept wird für den angemeldeten Benutzer angelegt."
 
-#~ msgid "Language"
-#~ msgstr "Sprache"
+msgid "Language"
+msgstr "Sprache"
 
 msgid "Plan recipe"
 msgstr "Rezept planen"
