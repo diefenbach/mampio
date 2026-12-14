@@ -6,6 +6,7 @@ from django.urls import reverse
 from mampio.api.serializers import ShoppingListSerializer
 from mampio.models import Article, ShoppingList
 from mampio.services import create_item, shopping_list_export_data, update_owned_shopping_item
+from mampio.tests.language import browser_language
 
 pytestmark = pytest.mark.django_db
 
@@ -110,11 +111,10 @@ def test_article_management_saves_department_without_changing_lists(client, user
 
 
 def test_department_labels_are_translated(client, user, shopping_list):
-    from django.utils.translation import override
 
     create_item(shopping_list, name="Milk", department="dairy")
     client.force_login(user)
-    with override("de"):
+    with browser_language(client, "de"):
         html = client.get(reverse("mampio:detail", args=[shopping_list.pk])).content.decode()
     for label in ["Abteilung", "Milchprodukte", "Ohne Abteilung", "Öl &amp; Soßen", "Schreibwaren"]:
         assert label in html

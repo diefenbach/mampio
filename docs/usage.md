@@ -27,16 +27,24 @@ A recipe has a title, a description, one picture, optional calories, protein, ca
 
 When a recipe has servings, its page shows **Servings** with − and + next to the ingredients. Changing the number recalculates every number in the quantities: `200 g` becomes `400 g`, `½ TL` becomes `1 TL`, `1–2 EL` becomes `2–4 EL`, and `1 Stück (ca. 100 g)` becomes `2 Stück (ca. 200 g)`. Text without numbers, such as `Nach Geschmack`, stays as it is. Fractions are shown as kitchen fractions (`1 ½`), decimals keep a comma, and amounts of ten or more are rounded to whole numbers. The stored recipe does not change; the page address keeps the chosen number (`?servings=4`), and **Add to a shopping list** copies the recalculated quantities.
 
-- The picture is a file uploaded in the app, or an image URL from the API, MCP, or JSON import. The uploaded file is shown when both are present.
+- The picture is a file uploaded in the app (drag it onto the image area or choose it; on a phone this offers the camera and photos), or an image URL from the app, the API, MCP, or JSON import. Mampio downloads an image URL once when the recipe is saved and stores it like an uploaded file; pages never load pictures from other servers. An uploaded file wins over a URL sent in the same save. When the download fails (the address is unreachable or not allowed, the file is larger than 5 MB, or it is not a JPEG, PNG, WebP or GIF image), the recipe is still saved without a picture and the app shows a warning.
 - An ingredient has a name and a quantity, in the same way a shopping-list item does.
 - A step is one block of text. Drag the handle to reorder ingredients or steps.
 - **Add to a shopping list** beside the back button opens a modal to choose an existing list or name a new one. **Add to list** copies the ingredients onto a shopping list that belongs to the same user. Choose an existing list, or enter a title to create one for today.
+
+### Cooking mode
+
+**Cook** on a recipe’s page opens the cooking mode: a calm, full-screen view for the kitchen with large type. Each step is one card with its number and a progress bar for all steps. Swipe sideways to the next or previous card, or use **Previous** and **Next** (on phones, arrow buttons pinned to the bottom of the screen) or the left and right arrow keys. On the last step, **Done** goes back to the recipe; so does the × in the top-right corner. The page address keeps the current step (`?step=3`), so a reload stays where you are.
+
+With a keyboard: on a recipe’s page, **C** (German: **K**) opens the cooking mode. In the cooking mode, the left and right arrow keys move between steps, **D** (German: **F**) finishes on the last step, and **Esc** goes back to the recipe. Hovering a button shows its key.
+
+**Ingredients** above the cards opens the list with quantities. Tap an ingredient to strike it through once it is in the pot; nothing is saved, and a reload clears the marks. While the cooking mode is open, the screen stays on where the browser supports it. A recipe without steps shows its ingredients instead.
 
 ## Meal planner
 
 The recipe overview also offers cart and calendar buttons in the top-right corner of each recipe picture. They open the shopping-list and planner dialogs for that recipe.
 
-On a recipe’s detail page, **Plan recipe**, **Add to a shopping list**, and **Download PDF** stay at the bottom of the screen while you scroll: a bar across the bottom on phones, a floating bar in the middle on wider screens. **Plan recipe** opens a modal with the same native datepicker used for shopping lists. Select a date, then **Add to planner**. The selected week opens with the recipe planned for that day. An existing recipe on that date is replaced; the modal explains this before saving. **Cancel** leaves the plan unchanged.
+On a recipe’s detail page, **Cook**, **Plan recipe**, **Add to a shopping list**, and **Download PDF** stay at the bottom of the screen while you scroll: a bar across the bottom on phones, a floating bar in the middle on wider screens. Phones leave out **Download PDF** to keep the bar on one line. **Plan recipe** opens a modal with the same native datepicker used for shopping lists. Select a date, then **Add to planner**. The selected week opens with the recipe planned for that day. An existing recipe on that date is replaced; the modal explains this before saving. **Cancel** leaves the plan unchanged.
 
 Open **Meal planner** in the navigation to plan one recipe per day from Monday through Sunday. The arrows switch weeks; **Current week** returns to this week. Empty days are allowed.
 
@@ -55,6 +63,7 @@ Confirm with your current password. An account without a password (signed up wit
 - Django 6.1 templates and class-based views. HTMX updates items in place. SortableJS is used only for reordering.
 - Bootstrap 5.3, with touch targets large enough for a phone.
 - Supported browsers: current versions of Chrome, Edge, Firefox, and Safari (macOS and iOS). New code uses only web features that are [Baseline Widely available](https://web.dev/baseline).
-- English source strings. German is the default interface language.
+- English source strings. The interface follows the browser language: English when the browser prefers English, German otherwise.
 - Django accounts, login, logout, and the Django admin.
+- Links to the website in the active language: signed in, the navigation has a **Blog** button to the mampio.com blog (on phones it is in the account menu); every page, including sign-in, ends with a footer linking to mampio.com and its **Legal notice & privacy** page.
 - JSON import at `/import/` and `/recipes/import/`. JSON export at `/export/`. See {doc}`json`.

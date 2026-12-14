@@ -89,12 +89,14 @@ def test_mcp_item_responses_use_one_shape(user, shopping_list):
     assert set(added) == set(updated) == set(checked) == set(listed)
 
 
-def test_mcp_recipe_metadata_includes_child_ids_positions_and_picture(user):
+def test_mcp_recipe_metadata_includes_child_ids_positions_and_picture(user, image_server):
     recipe = create_recipe(user, title="Soup", image_url="https://example.com/soup.jpg",
                            ingredients=[{"name": "Salt"}], steps=["Cook"])
     ctx = authorization_context(Token.objects.create(user=user))
     data = server.list_recipes(ctx)[0]
-    assert data["picture_url"] == recipe.image_url
+    recipe.refresh_from_db()
+    assert data["picture_url"] == recipe.image.url
+    assert data["picture_url"].startswith("/media/recipes/downloaded/")
     assert data["ingredients"][0]["id"] == recipe.ingredients.get().pk
     assert data["steps"][0]["position"] == 1
 

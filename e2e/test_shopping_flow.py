@@ -50,7 +50,7 @@ def test_saved_articles_are_suggested_and_can_be_renamed(authenticated_page):
     expect(page.get_by_role("alert").filter(has_text="Articles updated.")).to_be_visible()
     expect(page.get_by_label("Article", exact=True)).to_have_value("Räuchertofu")
 
-    page.get_by_role("link", name="Mampio").click()
+    page.get_by_role("link", name="Mampio", exact=True).click()
     page.get_by_role("link", name="Vorrat").click()
     expect(page.locator('#articles option[value="Räuchertofu"]')).to_have_count(1)
     expect(page.locator('#articles option[value="Naturtofu"]')).to_have_count(0)
@@ -99,7 +99,7 @@ def test_articles_return_to_the_page_they_were_opened_from(authenticated_page):
     page.get_by_role("link", name="Vorrat").click()
     expect(page.get_by_role("heading", name="Vorrat")).to_be_visible()
 
-    page.get_by_role("link", name="Mampio").click()
+    page.get_by_role("link", name="Mampio", exact=True).click()
     open_account_menu(page)
     page.get_by_role("link", name="Edit articles", exact=True).click()
     page.locator("main").get_by_role("link", name="Shopping lists").click()
@@ -403,11 +403,17 @@ def test_user_can_reorder_items_with_drag_and_drop(authenticated_page, user):
 
 @pytest.mark.e2e
 @pytest.mark.django_db(transaction=True)
-def test_interface_uses_the_test_settings_language(authenticated_page):
+def test_interface_follows_the_browser_language(authenticated_page):
     page = authenticated_page
-    page.set_extra_http_headers({"Accept-Language": "de"})
+    page.set_extra_http_headers({"Accept-Language": "de-DE,de;q=0.9"})
+    page.reload()
+    expect(page.get_by_role("heading", name="Einkaufslisten")).to_be_visible()
+    expect(page.locator("html")).to_have_attribute("lang", "de")
+
+    page.set_extra_http_headers({"Accept-Language": "en-US,en;q=0.9"})
     page.reload()
     expect(page.get_by_role("heading", name="Shopping lists")).to_be_visible()
+    expect(page.locator("html")).to_have_attribute("lang", "en")
 
 
 @pytest.mark.e2e

@@ -985,8 +985,8 @@ msgid "Add to list"
 msgstr "Zur Liste hinzufügen"
 
 #: src/mampio/templates/mampio/recipes/form.html:16
-msgid "Used when no image file is uploaded."
-msgstr "Wird verwendet, wenn keine Bilddatei hochgeladen ist."
+msgid "Mampio downloads and stores the image when you save. An uploaded file takes precedence."
+msgstr "Mampio lädt das Bild beim Speichern herunter und speichert es. Eine hochgeladene Datei hat Vorrang."
 
 #: src/mampio/templates/mampio/recipes/overview.html:71
 msgid "Save a recipe with ingredients and steps."
@@ -1530,3 +1530,109 @@ msgstr ""
 
 msgid "Delete my account"
 msgstr "Mein Konto löschen"
+
+msgid "The image server could not be found."
+msgstr "Der Bildserver wurde nicht gefunden."
+
+msgid "The image address is not allowed."
+msgstr "Diese Bildadresse ist nicht erlaubt."
+
+msgid "The image server took too long to answer."
+msgstr "Der Bildserver hat zu lange nicht geantwortet."
+
+msgid "Only http and https image URLs can be downloaded."
+msgstr "Nur Bild-URLs mit http oder https können heruntergeladen werden."
+
+msgid "Image URLs with credentials are not allowed."
+msgstr "Bild-URLs mit Zugangsdaten sind nicht erlaubt."
+
+msgid "The image server answered with an error."
+msgstr "Der Bildserver hat mit einem Fehler geantwortet."
+
+msgid "The image is too large."
+msgstr "Das Bild ist zu groß."
+
+msgid "The image server could not be reached."
+msgstr "Der Bildserver war nicht erreichbar."
+
+msgid "The image URL redirects too often."
+msgstr "Die Bild-URL leitet zu oft weiter."
+
+msgid "The URL does not point to a supported image."
+msgstr "Die URL zeigt nicht auf ein unterstütztes Bild."
+
+msgid "The image could not be downloaded: %(reason)s"
+msgstr "Das Bild konnte nicht heruntergeladen werden: %(reason)s"
+
+msgid "The image of %(count)d recipe could not be downloaded."
+msgid_plural "The images of %(count)d recipes could not be downloaded."
+msgstr[0] "Das Bild von %(count)d Rezept konnte nicht heruntergeladen werden."
+msgstr[1] "Die Bilder von %(count)d Rezepten konnten nicht heruntergeladen werden."
+
+msgid "Drag an image here or choose one"
+msgstr "Bild hierher ziehen oder auswählen"
+
+msgid "Current image"
+msgstr "Aktuelles Bild"
+
+msgid "Replace"
+msgstr "Ersetzen"
+
+msgid "The image will be removed when you save."
+msgstr "Das Bild wird beim Speichern entfernt."
+
+msgid "or paste an image URL"
+msgstr "oder Bild-URL einfügen"
+
+msgid "Cook"
+msgstr "Kochen"
+
+msgid "Leave cooking mode"
+msgstr "Kochmodus verlassen"
+
+#, python-format
+msgid "of %(total)s"
+msgstr "von %(total)s"
+
+msgid "Previous"
+msgstr "Zurück"
+
+msgid "Next"
+msgstr "Weiter"
+
+msgid "This recipe has no steps yet. Here is what you need:"
+msgstr "Dieses Rezept hat noch keine Schritte. Das brauchst du:"
+
+msgid "Back to the recipe"
+msgstr "Zurück zum Rezept"
+
+msgctxt "keyboard shortcut for Cook"
+msgid "C"
+msgstr "K"
+
+#, python-format
+msgid "Cook (%(cook_key)s)"
+msgstr "Kochen (%(cook_key)s)"
+
+msgid "Leave cooking mode (Esc)"
+msgstr "Kochmodus verlassen (Esc)"
+
+msgid "Previous (←)"
+msgstr "Zurück (←)"
+
+msgid "Next (→)"
+msgstr "Weiter (→)"
+
+msgctxt "keyboard shortcut for Done"
+msgid "D"
+msgstr "F"
+
+#, python-format
+msgid "Done (%(done_key)s)"
+msgstr "Fertig (%(done_key)s)"
+
+msgid "Blog"
+msgstr "Blog"
+
+msgid "Legal notice & privacy"
+msgstr "Impressum & Datenschutz"
