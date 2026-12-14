@@ -79,6 +79,13 @@
                   </button>
                 </form>
               </li>
+              <li><hr class="dropdown-divider"></li>
+              <li>
+                <a class="dropdown-item text-danger" href="{% url 'mampio:account-delete' %}" aria-label="{% translate 'Delete account' %}">
+                  <i class="bi bi-person-x" aria-hidden="true"></i>
+                  <span>{% translate "Delete account" %}</span>
+                </a>
+              </li>
             </ul>
           </div>
         </div>
