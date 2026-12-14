@@ -5,9 +5,9 @@ from unittest.mock import patch
 
 import pytest
 from django.urls import reverse
-from django.utils import translation
 
 from mampio.models import MealPlanEntry, Recipe
+from mampio.tests.language import browser_language
 
 
 @pytest.mark.django_db
@@ -32,14 +32,16 @@ def test_home_shows_only_current_users_current_week_in_date_order(client, user, 
     assert section.count("Weekly pasta") == 2
     assert "Private dinner" not in section
     assert f'href="{reverse("mampio:recipe-detail", args=[own_recipe.pk])}"' in section
-    assert "https://example.com/pasta.jpg" in section
+    # Only stored images are shown; a bare image URL is never loaded from the foreign server.
+    assert "https://example.com/pasta.jpg" not in section
+    assert "mampio/recipe-placeholder.svg" in section
     assert reverse("mampio:planner") in section
 
 
 @pytest.mark.django_db
 def test_home_empty_week_is_translated(client, user):
     client.force_login(user)
-    with translation.override("de"):
+    with browser_language(client, "de"):
         response = client.get(reverse("mampio:home"))
     assert response.context["planned_meals"] == []
     assert response.context["next_week_planned_meals"] == []

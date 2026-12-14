@@ -374,6 +374,11 @@ class RecipeSerializer(StrictUpdateSerializer):
     ingredients = RecipeIngredientSerializer(many=True, required=False)
     steps = RecipeStepSerializer(many=True, required=False)
     picture_url = serializers.URLField(read_only=True, allow_blank=True)
+    image_download_error = serializers.CharField(
+        read_only=True,
+        required=False,
+        help_text="Only present when `image_url` was set but the image could not be downloaded.",
+    )
 
     class Meta:
         model = Recipe
@@ -384,6 +389,7 @@ class RecipeSerializer(StrictUpdateSerializer):
             "description",
             "image_url",
             "picture_url",
+            "image_download_error",
             "calories",
             "protein",
             "carbohydrates",

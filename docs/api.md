@@ -42,7 +42,7 @@ When both an ID and a title/name are provided, the supplied name must match the 
 
 Checked-only item PATCH operations and MCP `set_item_checked` use the same update service. They preserve quantities, departments and article defaults, and do not recreate deleted saved articles.
 
-List and recipe responses share their record shapes with MCP: IDs, positions and timestamps are included, recipe children have IDs/positions, and recipe responses expose only `picture_url` for images. The external `image_url` remains a write-only input for creation, editing and imports; `image` is not exposed. REST resolves uploaded image paths to absolute URLs; MCP exposes their stored media paths. These are metadata additions to MCP responses. Send writable fields rather than echoing a full response into an update request.
+List and recipe responses share their record shapes with MCP: IDs, positions and timestamps are included, recipe children have IDs/positions, and recipe responses expose only `picture_url` for images. The external `image_url` remains a write-only input for creation, editing and imports; `image` is not exposed. `picture_url` is always a stored image (uploaded, or downloaded from `image_url`) or an empty string, never the external address. A new or changed `image_url` is downloaded once while the request is saved; when that fails, the recipe is still saved without a picture and the response carries `image_download_error` with the reason. REST resolves stored image paths to absolute URLs; MCP exposes their stored media paths. These are metadata additions to MCP responses. Send writable fields rather than echoing a full response into an update request.
 
 ## Departments
 

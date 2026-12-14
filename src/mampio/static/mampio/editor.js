@@ -195,6 +195,8 @@ document.addEventListener("htmx:afterSwap", (event) => {
     const transfer = new DataTransfer();
     saved.files.forEach((file) => transfer.items.add(file));
     input.files = transfer.files;
+    // Lets the image drop zone show its preview of the restored file.
+    if (saved.files.length) input.dispatchEvent(new Event("change", { bubbles: true }));
   }
   validationFiles.delete(event.detail.xhr);
 });

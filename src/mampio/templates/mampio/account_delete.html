@@ -1,0 +1,51 @@
+{% extends "mampio/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Delete account" %} · Mampio{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="card shadow-sm border-danger">
+      <div class="card-body p-4">
+        <h1 class="h2 mb-3 text-danger">{% translate "Delete account" %}</h1>
+        <p>{% translate "Deleting your account removes the following for good:" %}</p>
+        <ul>
+          <li>{% translate "all shopping lists and their items" %}</li>
+          <li>{% translate "your articles and departments" %}</li>
+          <li>{% translate "all recipes, including uploaded images" %}</li>
+          <li>{% translate "your meal plan" %}</li>
+          <li>{% translate "API tokens and MCP access (for example, Claude)" %}</li>
+          <li>{% translate "the account itself" %}</li>
+        </ul>
+        <div class="alert alert-warning">
+          <strong>{% translate "This cannot be undone." %}</strong>
+          {% url 'mampio:export-json' as export_url %}
+          {% blocktranslate %}If you want to keep your lists and recipes, <a href="{{ export_url }}">export them as JSON</a> first.{% endblocktranslate %}
+        </div>
+        <form method="post" novalidate>
+          {% csrf_token %}
+          <div class="mb-4">
+            <label class="form-label" for="{{ form.confirmation.id_for_label }}">{{ form.confirmation.label }}</label>
+            <input type="{{ form.confirmation.field.widget.input_type }}" name="{{ form.confirmation.html_name }}" id="{{ form.confirmation.id_for_label }}" class="form-control{% if form.confirmation.errors %} is-invalid{% endif %}" autocomplete="{{ form.confirmation.field.widget.attrs.autocomplete }}" required>
+            {% for error in form.confirmation.errors %}
+              <div class="invalid-feedback">{{ error }}</div>
+            {% endfor %}
+            {% if not user.has_usable_password %}
+              <div class="form-text">{% translate "Your account has no password. Type your email address to confirm." %}</div>
+            {% endif %}
+          </div>
+          <div class="d-flex gap-2">
+            <button class="btn btn-danger" aria-label="{% translate 'Delete my account' %}">
+              <i class="bi bi-trash" aria-hidden="true"></i>
+              <span>{% translate "Delete my account" %}</span>
+            </button>
+            <a href="{% url 'mampio:home' %}" class="btn btn-outline-secondary" aria-label="{% translate 'Cancel' %}">
+              <i class="bi bi-x-lg" aria-hidden="true"></i>
+              <span class="d-none d-md-inline">{% translate "Cancel" %}</span>
+            </a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

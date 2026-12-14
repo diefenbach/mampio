@@ -212,12 +212,24 @@ class ImportView(LoginRequiredMixin, View):
                 % {"count": count},
             )
         if recipes is not None:
-            count = len(import_recipes(request.user, recipes))
+            created = import_recipes(request.user, recipes)
+            count = len(created)
             messages.success(
                 request,
                 ngettext("Imported %(count)d recipe.", "Imported %(count)d recipes.", count)
                 % {"count": count},
             )
+            failed = sum(1 for recipe in created if recipe.image_download_error)
+            if failed:
+                messages.warning(
+                    request,
+                    ngettext(
+                        "The image of %(count)d recipe could not be downloaded.",
+                        "The images of %(count)d recipes could not be downloaded.",
+                        failed,
+                    )
+                    % {"count": failed},
+                )
         if lists is not None and recipes is None:
             return redirect("mampio:list")
         if recipes is not None and lists is None:
