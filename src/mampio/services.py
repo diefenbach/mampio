@@ -753,6 +753,7 @@ def create_recipe(
     calories: int | None = None,
     protein: int | None = None,
     carbohydrates: int | None = None,
+    fiber: int | None = None,
     fat: int | None = None,
     preparation_minutes: int | None = None,
     servings: int | None = None,
@@ -765,7 +766,7 @@ def create_recipe(
     changes = clean_recipe_changes({
         "title": title, "description": description, "image_url": image_url,
         "calories": calories, "protein": protein, "carbohydrates": carbohydrates,
-        "fat": fat, "preparation_minutes": preparation_minutes, "servings": servings,
+        "fiber": fiber, "fat": fat, "preparation_minutes": preparation_minutes, "servings": servings,
         **({"ingredients": list(ingredients)} if ingredients is not None else {}),
         **({"steps": list(steps)} if steps is not None else {}),
     })
@@ -1297,6 +1298,8 @@ def recipe_export_data(recipe: Recipe) -> dict[str, Any]:
         data["protein"] = recipe.protein
     if recipe.carbohydrates is not None:
         data["carbohydrates"] = recipe.carbohydrates
+    if recipe.fiber is not None:
+        data["fiber"] = recipe.fiber
     if recipe.fat is not None:
         data["fat"] = recipe.fat
     if recipe.preparation_minutes is not None:
