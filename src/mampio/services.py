@@ -1404,20 +1404,12 @@ def export_records(
 
 
 def delete_account(user: User) -> None:
-    """Delete the user and everything they own, including uploaded recipe image files.
+    """Delete the user and everything they own, including recipe image files (uploaded and downloaded).
 
     Lists, items, articles, departments, recipes with ingredients and steps, meal plan entries, API tokens and
-    the allauth email addresses and social accounts go with the user through CASCADE. The image files are
-    removed from storage only after the transaction commits, so a failed delete keeps them.
+    the allauth email addresses and social accounts go with the user through CASCADE. Each deleted recipe's
+    image file is removed by the Recipe post_delete signal through delete_file_on_commit, so only after the
+    transaction commits; a failed delete keeps the files.
     """
-    storage_names = [
-        (recipe.image.storage, recipe.image.name) for recipe in user.recipes.exclude(image="") if recipe.image.name
-    ]
     with transaction.atomic():
         user.delete()
-
-        def remove_files() -> None:
-            for storage, name in storage_names:
-                storage.delete(name)
-
-        transaction.on_commit(remove_files)

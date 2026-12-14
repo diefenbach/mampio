@@ -21,7 +21,13 @@ from mampio.models import (
     ShoppingItem,
     ShoppingList,
 )
-from mampio.services import create_item, create_recipe, create_shopping_list, remember_article
+from mampio.services import (
+    DOWNLOADED_IMAGE_DIR,
+    create_item,
+    create_recipe,
+    create_shopping_list,
+    remember_article,
+)
 
 URL = reverse("mampio:account-delete")
 
@@ -142,3 +148,23 @@ def test_get_shows_the_confirmation_without_deleting(client, user):
     assert reverse("mampio:export-json") in content
     assert 'type="password"' in content
     assert owned_rows(user.pk)["users"] == 1
+
+
+def test_deleting_the_account_deletes_each_image_file_once(
+    client, user, django_capture_on_commit_callbacks, mocker
+):
+    """The Recipe post_delete signal removes the files on the cascade; a second deletion path would repeat it."""
+    uploaded = fill_account(user).image.name
+    downloaded_recipe = create_recipe(user, title="Salad")
+    downloaded_recipe.image.name = default_storage.save(f"{DOWNLOADED_IMAGE_DIR}salad.webp", ContentFile(b"webp"))
+    downloaded_recipe.save(update_fields=["image"])
+    delete = mocker.spy(type(default_storage._wrapped), "delete")
+    client.force_login(user)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        client.post(URL, {"confirmation": "test-password"})
+
+    deleted = sorted(call.args[1] for call in delete.call_args_list)
+    assert deleted == sorted([uploaded, downloaded_recipe.image.name])
+    assert not default_storage.exists(uploaded)
+    assert not default_storage.exists(downloaded_recipe.image.name)
