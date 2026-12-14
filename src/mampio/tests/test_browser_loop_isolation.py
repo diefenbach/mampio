@@ -25,8 +25,12 @@ import pytest
 
 @pytest.fixture(scope="session")
 def playwright_loop():
-    # Like pytest-playwright: a loop marked as running in this thread for the rest of the session.
-    asyncio.events._set_running_loop(asyncio.new_event_loop())
+    # Like pytest-playwright: a loop marked as running in this thread for the rest of the session,
+    # which Playwright needs again when it stops at the end of the session.
+    loop = asyncio.new_event_loop()
+    asyncio.events._set_running_loop(loop)
+    yield
+    assert asyncio.events._get_running_loop() is loop
 
 
 @pytest.mark.django_db
@@ -47,6 +51,11 @@ def test_writes_a_user():
 @pytest.mark.django_db
 def test_the_user_from_the_previous_test_is_gone():
     assert not get_user_model().objects.exists()
+
+
+def test_the_last_test_of_the_session():
+    # Without a database, so it runs after the later browser test and the session ends in its teardown.
+    pass
 """
 
 # Runs last (no database), as a browser test after the unit tests in the same worker would.
@@ -86,4 +95,4 @@ def test_database_tests_after_a_browser_test_are_rolled_back_and_browser_tests_k
     )
 
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "4 passed" in result.stdout
+    assert "5 passed" in result.stdout
