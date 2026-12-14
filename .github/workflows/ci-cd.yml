@@ -172,14 +172,10 @@ jobs:
       - run: npm run format:check
 
   build:
-    # Every pull request and push: build the image and probe it under the production settings. Only a push to
-    # main with runtime changes pushes it to ghcr.io/diefenbach/mampio:<tag> and deploys it. <tag> is the
-    # commit date (Europe/Berlin) and the short commit, e.g. 20261125-02f9793; a re-run gives the same tag.
-    needs: [changes, test, e2e, postgres, javascript]
+    # Every pull request and push: build the image and probe it under the production settings, in parallel with
+    # the tests. It pushes nothing; the job "publish" does that once the tests are green. <tag> is the commit date
+    # (Europe/Berlin) and the short commit, e.g. 20261125-02f9793; a re-run gives the same tag.
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
     services:
@@ -195,7 +191,6 @@ jobs:
           --health-timeout 5s --health-retries 10
     env:
       IMAGE: ghcr.io/diefenbach/mampio
-      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.deploy == 'true' }}
     steps:
       - uses: actions/checkout@v7
       - name: Tag
@@ -230,13 +225,34 @@ jobs:
             -e DJANGO_DEFAULT_FROM_EMAIL=ci@localhost -e EMAIL_HOST=localhost \
             "${IMAGE}:${TAG}" \
             sh -c "python manage.py check && python manage.py migrate --noinput -v 0 && python -c 'import project.wsgi' && python manage.py collectstatic --noinput -v 0"
+
+  publish:
+    # Only a push to main with runtime changes, and only after the tests and the image probe passed: push the image
+    # to ghcr.io/diefenbach/mampio:<tag> for the deploy. It builds again from the GHA cache that "build" just
+    # filled, so every layer is a cache hit and the pushed image has the layers that were probed.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.deploy == 'true'
+    needs: [changes, build, test, e2e, postgres, javascript]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/diefenbach/mampio
+      TAG: ${{ needs.build.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Log in to ghcr.io
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - name: Push
-        if: env.PUBLISH == 'true'
-        run: |
-          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker push "${IMAGE}:${TAG}"
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.IMAGE }}:${{ env.TAG }}
+          cache-from: type=gha
       - name: Delete old images (keep the last 10)
-        if: env.PUBLISH == 'true'
         # Housekeeping only: a failure here must never block the deploy. Deleting needs the Admin role for this
         # repository on the package (iqpp_prod/docs/access.md).
         continue-on-error: true
@@ -248,7 +264,7 @@ jobs:
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.deploy == 'true'
-    needs: [changes, build]
+    needs: [changes, build, publish]
     uses: ./.github/workflows/deploy.yml
     with:
       tag: ${{ needs.build.outputs.tag }}
