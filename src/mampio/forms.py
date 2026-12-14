@@ -187,9 +187,12 @@ class BaseArticleEditorFormSet(BaseModelFormSet):
                 draft_names[key] = form
 
 
-ArticleEditorFormSet = modelformset_factory(
-    Article, form=ArticleEditorForm, formset=BaseArticleEditorFormSet,
-    extra=0, can_delete=True,
+ArticleEditorFormSet = cast(
+    "type[BaseArticleEditorFormSet]",
+    modelformset_factory(
+        Article, form=ArticleEditorForm, formset=BaseArticleEditorFormSet,
+        extra=0, can_delete=True,
+    ),
 )
 
 
@@ -264,9 +267,12 @@ class BaseDepartmentEditorFormSet(BaseModelFormSet):
                 draft_names[key] = form
 
 
-DepartmentEditorFormSet = modelformset_factory(
-    Department, form=DepartmentEditorForm, formset=BaseDepartmentEditorFormSet,
-    extra=0, can_delete=True,
+DepartmentEditorFormSet = cast(
+    "type[BaseDepartmentEditorFormSet]",
+    modelformset_factory(
+        Department, form=DepartmentEditorForm, formset=BaseDepartmentEditorFormSet,
+        extra=0, can_delete=True,
+    ),
 )
 
 

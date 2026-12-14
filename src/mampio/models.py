@@ -68,7 +68,7 @@ class ShoppingList(models.Model):
         GIFT = "gift", _("Gift")
         HEART = "heart", _("Heart")
 
-    ICON_CLASSES = {
+    ICON_CLASSES: dict[str, str] = {
         Icon.BASKET: "bi-basket",
         Icon.CART: "bi-cart",
         Icon.BAG: "bi-bag",
