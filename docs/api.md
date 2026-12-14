@@ -32,7 +32,7 @@ All collections accept `q`, `limit` and `offset`. Search is case-insensitive and
 
 REST and MCP use the same business validation and record projections. Requests accept only writable fields: unknown fields and attempts to submit read-only metadata are rejected. Names and titles cannot consist only of whitespace; supplied ingredients and steps cannot contain blank names/text. Invalid input leaves existing records and their children unchanged.
 
-Recipe descriptions are limited to 5,000 characters, names/titles to 255, ingredient quantities to 100, step text to 2,000, and image URLs to 500. Nutrition and preparation time accept whole numbers from 0 to 2,147,483,647 or explicit null; booleans and fractional values are rejected. Checked and favorite states require JSON booleans.
+Recipe descriptions are limited to 5,000 characters, names/titles to 255, ingredient quantities to 100, step text to 2,000, and image URLs to 500. Nutrition (`calories`, `protein`, `carbohydrates`, `fiber`, `fat`, each for the whole dish) and preparation time accept whole numbers from 0 to 2,147,483,647 or explicit null; booleans and fractional values are rejected. Checked and favorite states require JSON booleans.
 
 Recipe PATCH operations lock the current owned record and write only supplied fields. An intervening update to another field is retained even when the PATCH serializer was initialized with an older object. Supplied child arrays still replace their collection atomically; an empty array intentionally clears it.
 
@@ -42,7 +42,7 @@ When both an ID and a title/name are provided, the supplied name must match the 
 
 Checked-only item PATCH operations and MCP `set_item_checked` use the same update service. They preserve quantities, departments and article defaults, and do not recreate deleted saved articles.
 
-List and recipe responses share their record shapes with MCP: IDs, positions and timestamps are included, recipe children have IDs/positions, and recipe responses expose only `picture_url` for images. The external `image_url` remains a write-only input for creation, editing and imports; `image` is not exposed. REST resolves uploaded image paths to absolute URLs; MCP exposes their stored media paths. These are metadata additions to MCP responses. Send writable fields rather than echoing a full response into an update request.
+List and recipe responses share their record shapes with MCP: IDs, positions and timestamps are included, recipe children have IDs/positions, and recipe responses expose only `picture_url` for images. The external `image_url` remains a write-only input for creation, editing and imports; `image` is not exposed. `picture_url` is always a stored image (uploaded, or downloaded from `image_url`) or an empty string, never the external address. A new or changed `image_url` is downloaded once while the request is saved; when that fails, the recipe is still saved without a picture and the response carries `image_download_error` with the reason. REST resolves stored image paths to absolute URLs; MCP exposes their stored media paths. These are metadata additions to MCP responses. Send writable fields rather than echoing a full response into an update request.
 
 ## Departments
 
@@ -124,9 +124,20 @@ once. Missing, duplicate and foreign IDs are rejected without changing order.
 - Collection: `/api/v1/recipes/`
 - The same token and the same user scope as shopping lists.
 - `POST /api/v1/recipes/{id}/reorder-ingredients/` and `POST /api/v1/recipes/{id}/reorder-steps/` accept `{"line_ids": [3, 1, 2]}`.
-- `POST /api/v1/recipes/import_json/` accepts `{"recipes": [...]}` or a bare list. An image file is not part of the JSON; send `image_url` or upload the file in the app.
+- `POST /api/v1/recipes/import_json/` accepts `{"recipes": [...]}` or a bare list. An image file is not part of the JSON; send `image_url`, or upload the file afterwards with `PUT /api/v1/recipes/{id}/image/`.
+- `PUT /api/v1/recipes/{id}/image/` uploads a picture as `multipart/form-data` with the file in the field `image` and returns the recipe. The file must be a JPEG, PNG, WebP or GIF image of at most 5 MB; it is re-encoded as WebP of at most 1600 px per side (metadata removed) and replaces the current picture, whose file is deleted. `image_url` is kept, as when uploading in the app. Too large files or files that are not images return HTTP 400 with the reason in `detail` and `image`; another user's recipe returns 404.
+- `DELETE /api/v1/recipes/{id}/image/` removes the picture (uploaded or downloaded) and its file and returns the recipe. `image_url` is kept, so it is not downloaded again until it changes.
 - `POST /api/v1/recipes/{id}/favorite/` accepts `{"is_favorite": true}` or `false` and returns the recipe. Recipe responses expose the read-only `is_favorite` state; this action sets it explicitly rather than toggling it.
 
+
+Uploading an image from a script:
+
+```bash
+curl -X PUT \
+  -H "Authorization: Bearer <token>" \
+  -F "image=@soup.png" \
+  http://127.0.0.1:8050/api/v1/recipes/12/image/
+```
 
 ## Meal planner
 

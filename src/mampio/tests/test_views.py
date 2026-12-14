@@ -61,7 +61,7 @@ def test_home_shows_the_three_newest_lists_and_recipes(client, user, other_user)
     assert 'class="list-preview"' in content
     assert 'class="card-footer list-card-date"' in content
     assert "bi-calendar3" in content
-    assert date_format(newest_list.date, "j. F Y") in content
+    assert date_format(newest_list.date, "DATE_FORMAT") in content
     assert "Sun," not in content
     assert 'class="btn btn-sm btn-outline-secondary is-active" href="/" aria-label="Overview"' in content
     assert 'class="btn btn-sm btn-outline-secondary dropdown-toggle"' in content
@@ -354,7 +354,7 @@ def test_list_detail_uses_a_minimal_icon_header(client, user, shopping_list):
     assert 'class="btn btn-outline-secondary btn-sm list-back-button mb-3"' in content
     assert f'class="card list-accent list-accent-{shopping_list.icon} mb-4"' in content
     assert 'class="card-footer list-card-date"' in content
-    assert date_format(shopping_list.date, "j. F Y") in content
+    assert date_format(shopping_list.date, "DATE_FORMAT") in content
     assert "Sun," not in content
     assert "bi-arrow-left" in content
     assert "bi-calendar3" in content

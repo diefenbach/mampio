@@ -55,6 +55,7 @@ The body is either an object with a `recipes` array or the array itself. Every r
       "calories": 450,
       "protein": 12,
       "carbohydrates": 55,
+      "fiber": 4,
       "fat": 18,
       "preparation_minutes": 25,
       "servings": 2,
@@ -75,10 +76,11 @@ The body is either an object with a `recipes` array or the array itself. Every r
 | --- | --- | --- |
 | `title` | yes | Recipe title |
 | `description` | no | Longer text. An empty string is allowed. |
-| `image_url` | no | `http` or `https` address of a picture. Shown when no file has been uploaded. |
+| `image_url` | no | `http` or `https` address of a picture. Mampio downloads it once on import and stores it; a picture that cannot be downloaded is left out with a warning. |
 | `calories` | no | Whole number of kilocalories. Omit it or send `null` when unknown. |
 | `protein` | no | Whole number of grams of protein. Omit it or send `null` when unknown. |
 | `carbohydrates` | no | Whole number of grams of carbohydrates. Omit it or send `null` when unknown. |
+| `fiber` | no | Whole number of grams of fiber. Omit it or send `null` when unknown; exports from before fiber existed import without it. |
 | `fat` | no | Whole number of grams of fat. Omit it or send `null` when unknown. |
 | `preparation_minutes` | no | Whole number of minutes. Omit it or send `null` when unknown. |
 | `servings` | no | Number of servings the quantities are for, 1 to 100. The recipe page and adding to a list can scale the quantities from it. Omit it or send `null` when unknown. |
@@ -90,4 +92,4 @@ The body is either an object with a `recipes` array or the array itself. Every r
 | `steps[].text` | yes | One step |
 | `steps[].position` | no | Order, starting at `1`. Steps keep the array order when this is omitted. |
 
-Recipe responses expose only `picture_url` for images: the uploaded file address when one exists, otherwise the saved external URL, or an empty string. `image_url` is a write-only input for creation, editing and imports. `id`, `picture_url`, `created_at`, and `updated_at` are read-only response metadata and must be omitted from imports.
+Recipe responses expose only `picture_url` for images: the address of the stored (uploaded or downloaded) file, or an empty string. When an `image_url` could not be downloaded, the response also contains `image_download_error`. `image_url` is a write-only input for creation, editing and imports. `id`, `picture_url`, `created_at`, and `updated_at` are read-only response metadata and must be omitted from imports.

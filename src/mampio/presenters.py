@@ -30,18 +30,21 @@ def shopping_list_data(shopping_list, *, summary=False):
 def recipe_data(recipe, *, absolute_url=lambda value: value, summary=False):
     """Return a recipe as JSON-ready data; without `summary` it includes ingredients and steps.
 
-    `absolute_url` turns the uploaded image's path into a full URL for API and MCP clients.
+    `absolute_url` turns the stored image's path into a full URL for API and MCP clients. When the
+    image URL could not be downloaded in this request, `image_download_error` says why.
     """
-    picture_url = absolute_url(recipe.image.url) if recipe.image else recipe.image_url
+    picture_url = absolute_url(recipe.image.url) if recipe.image else ""
     data = {
         "id": recipe.pk, "title": recipe.title, "description": recipe.description,
         "is_favorite": recipe.is_favorite, "picture_url": picture_url,
         "calories": recipe.calories, "protein": recipe.protein,
-        "carbohydrates": recipe.carbohydrates, "fat": recipe.fat,
+        "carbohydrates": recipe.carbohydrates, "fiber": recipe.fiber, "fat": recipe.fat,
         "preparation_minutes": recipe.preparation_minutes, "servings": recipe.servings,
         "position": recipe.position,
         "created_at": recipe.created_at.isoformat(), "updated_at": recipe.updated_at.isoformat(),
     }
+    if recipe.image_download_error:
+        data["image_download_error"] = recipe.image_download_error
     if not summary:
         data["ingredients"] = [{"id": line.pk, "name": line.name, "quantity": line.quantity,
                                 "position": line.position} for line in recipe.ingredients.all()]

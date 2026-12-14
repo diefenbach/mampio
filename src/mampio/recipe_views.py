@@ -30,12 +30,14 @@ from .recipe_pdf import build_recipe_pdf
 from .views import save_form_fields
 from .services import (
     copy_recipe_to_list,
+    delete_file_on_commit,
     recipe_servings,
     scaled_ingredients,
     ServiceError,
     reorder_recipes,
     set_meal_plan_recipe,
     set_owned_recipe_favorite,
+    sync_recipe_image,
     week_start_for,
 )
 
@@ -79,7 +81,11 @@ class RecipeListView(LoginRequiredMixin, View):
 
 
 class RecipeFavoriteView(UserRecipeMixin, View):
-    """Set the favorite state of an owned recipe and return to its originating page."""
+    """Set the favorite state of an owned recipe.
+
+    An HTMX request gets the re-rendered favourite button; a plain form post is redirected back to its
+    originating page.
+    """
 
     def post(self, request, pk):
         """Mark or unmark the recipe as favourite (is_favorite 0 or 1) and return to the detail page
@@ -90,6 +96,13 @@ class RecipeFavoriteView(UserRecipeMixin, View):
         if value not in {"0", "1"}:
             return HttpResponseBadRequest(_("Invalid request."))
         set_owned_recipe_favorite(request.user, recipe_id=recipe.pk, is_favorite=value == "1")
+        if request.headers.get("HX-Request") == "true":
+            recipe.refresh_from_db(fields=["is_favorite"])
+            return render(request, "mampio/components/favorite_button.html", {
+                "recipe": recipe,
+                "favorite_return_to": request.POST.get("return_to", ""),
+                "search_query": request.POST.get("q", "").strip(),
+            })
         if request.POST.get("return_to") == "detail":
             return redirect("mampio:recipe-detail", pk=recipe.pk)
         parameters = {}
@@ -131,6 +144,10 @@ class RecipeCreateView(LoginRequiredMixin, CreateView):
         form.instance.user = self.request.user
         response = super().form_valid(form)
         messages.success(self.request, _("Recipe created."))
+        assert self.object is not None, "saved by the create view"
+        sync_recipe_image(self.object, previous_url="", uploaded=bool(self.request.FILES.get("image")))
+        if self.object.image_download_error:
+            messages.warning(self.request, self.object.image_download_error)
         return response
 
     def get_success_url(self):
@@ -160,6 +177,7 @@ class RecipeUpdateView(UserRecipeMixin, View):
         Invalid input re-renders the editor with 422; HTMX requests get the target page directly.
         """
         recipe = get_object_or_404(self.get_queryset(), pk=pk)
+        previous_url, previous_image = recipe.image_url, recipe.image
         form = RecipeForm(request.POST, request.FILES, instance=recipe)
         ingredients = RecipeIngredientEditorFormSet(request.POST, instance=recipe, prefix="ingredients")
         steps = RecipeStepEditorFormSet(request.POST, instance=recipe, prefix="steps")
@@ -169,7 +187,12 @@ class RecipeUpdateView(UserRecipeMixin, View):
                 save_form_fields(form)
                 ingredients.save_ordered()
                 steps.save_ordered()
+                if previous_image.name != recipe.image.name:
+                    delete_file_on_commit(previous_image)
+                sync_recipe_image(recipe, previous_url=previous_url, uploaded=bool(request.FILES.get("image")))
             messages.success(request, _("Recipe updated."))
+            if recipe.image_download_error:
+                messages.warning(request, recipe.image_download_error)
             if request.headers.get("HX-Request") == "true":
                 if request.GET.get("return_to") == "overview":
                     response = RecipeListView().get(request)
@@ -279,6 +302,40 @@ class RecipeDetailView(UserRecipeMixin, View):
                 else AddRecipeToListForm(user=request.user, initial={"servings": servings})
             ),
         }
+
+
+class RecipeCookView(UserRecipeMixin, View):
+    """Cooking mode: the steps of an owned recipe as a carousel of cards, with the ingredients at hand."""
+
+    def get(self, request: HttpRequest, pk: int) -> HttpResponse:
+        """Show all steps, starting at `?step=n` (1-based, clamped to the recipe's steps).
+
+        Other recipes than the user's answer 404.
+        """
+        recipe = get_object_or_404(
+            self.get_queryset().prefetch_related("ingredients", "steps"), pk=pk
+        )
+        steps = list(recipe.steps.all())
+        number = self._step_number(request, len(steps))
+        context = {
+            "recipe": recipe,
+            "ingredients": recipe.ingredients.all(),
+            "steps": steps,
+            "step_number": number,
+            "step_count": len(steps),
+            "previous_step": number - 1 if number > 1 else None,
+            "next_step": number + 1 if number < len(steps) else None,
+        }
+        return render(request, "mampio/recipes/cook.html", context)
+
+    @staticmethod
+    def _step_number(request: HttpRequest, step_count: int) -> int:
+        """Return `?step=` clamped to 1..step_count; missing or invalid values mean the first step."""
+        try:
+            number = int(request.GET.get("step", "1"))
+        except ValueError:
+            number = 1
+        return max(1, min(number, max(step_count, 1)))
 
 
 class RecipeAddToPlannerView(UserRecipeMixin, View):

@@ -30,9 +30,9 @@ jobs:
               - 'uv.lock'
 
   test:
+    # Linters and the unit tests (src). The browser tests run in parallel in the job "e2e"; the job "coverage"
+    # combines the coverage data of both.
     runs-on: ubuntu-latest
-    outputs:
-      coverage: ${{ steps.coverage.outputs.percent }}
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
@@ -43,11 +43,56 @@ jobs:
       - run: uv run ruff check src e2e
       - run: uv run pyright
       - run: uv run sphinx-build -W -b html docs docs/_build/html
+      - run: uv run python -m pytest --cov --cov-report= src
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-unit
+          path: .coverage
+          include-hidden-files: true
+          retention-days: 1
+
+  e2e:
+    # The browser tests (Playwright). The live server runs in the test process, so they count for the coverage too.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.15"
+          enable-cache: true
+      - run: uv sync --frozen --all-groups
       - run: uv run playwright install --with-deps chromium
-      - run: uv run python -m pytest --cov --cov-report=term:skip-covered --cov-report=json
+      - run: uv run python -m pytest --cov --cov-report= e2e
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-e2e
+          path: .coverage
+          include-hidden-files: true
+          retention-days: 1
+
+  coverage:
+    # The coverage of unit and browser tests together, as one run of the whole suite would measure it. Both jobs
+    # run in the same workspace path, so their data files combine without path remapping.
+    needs: [test, e2e]
+    runs-on: ubuntu-latest
+    outputs:
+      coverage: ${{ steps.coverage.outputs.percent }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.15"
+          enable-cache: true
+      - run: uv sync --frozen --all-groups
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: coverage-*
+      - run: uv run coverage combine coverage-unit/.coverage coverage-e2e/.coverage
+      - run: uv run coverage report --skip-covered
       - name: Coverage
         id: coverage
         run: |
+          uv run coverage json -q
           percent=$(python3 -c "import json; print(round(json.load(open('coverage.json'))['totals']['percent_covered']))")
           echo "percent=$percent" >> "$GITHUB_OUTPUT"
           echo "Coverage: ${percent}%" >> "$GITHUB_STEP_SUMMARY"
@@ -56,12 +101,12 @@ jobs:
     # After a push to main: publish the coverage as a Shields.io endpoint file on the branch "badges", which the
     # README badge reads. The branch holds only that one file and is replaced on every run.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: test
+    needs: coverage
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
-      PERCENT: ${{ needs.test.outputs.coverage }}
+      PERCENT: ${{ needs.coverage.outputs.coverage }}
       TOKEN: ${{ github.token }}
       REPOSITORY: ${{ github.repository }}
     steps:
@@ -130,7 +175,7 @@ jobs:
     # Every pull request and push: build the image and probe it under the production settings. Only a push to
     # main with runtime changes pushes it to ghcr.io/diefenbach/mampio:<tag> and deploys it. <tag> is the
     # commit date (Europe/Berlin) and the short commit, e.g. 20261125-02f9793; a re-run gives the same tag.
-    needs: [changes, test, postgres, javascript]
+    needs: [changes, test, e2e, postgres, javascript]
     runs-on: ubuntu-latest
     permissions:
       contents: read

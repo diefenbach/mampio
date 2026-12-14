@@ -32,6 +32,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -64,6 +65,7 @@ LANGUAGES = [
     ("de", "German"),
 ]
 LOCALE_PATHS = [SRC_DIR / "locale"]
+FORMAT_MODULE_PATH = ["project.formats"]
 TIME_ZONE = "Europe/Berlin"
 USE_I18N = True
 USE_TZ = True
@@ -115,6 +117,9 @@ def google_provider_from_environment():
 
 
 SOCIALACCOUNT_PROVIDERS = google_provider_from_environment()
+
+# Google AI Studio key for generate_recipe_image; empty means the command refuses to run.
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 REST_FRAMEWORK = {
     # The DRF token as the standard `Authorization: Bearer <token>`; DRF's own `Token <token>` is not accepted.
     "DEFAULT_AUTHENTICATION_CLASSES": [

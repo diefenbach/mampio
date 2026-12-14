@@ -14,16 +14,18 @@
 </div>
 {% endpartialdef %}
 {% partialdef servings_control %}
-{% comment %}Change the servings shown on the recipe page. Plain links; with HTMX the view answers with the ingredients partial and servings_input.{% endcomment %}
+{% comment %}Change the servings shown on the recipe page. Plain links; with HTMX the view answers with the ingredients partial and servings_input. servings-control.js counts from data-servings, so fast clicks add up; hx-sync lets the latest click replace a pending request.{% endcomment %}
 <div class="servings-control d-flex align-items-center gap-2" data-servings="{{ servings }}" role="group" aria-label="{% translate 'Servings' %}">
   <span class="text-secondary">{% translate "Servings" %}</span>
   {% with fewer=servings|add:"-1" more=servings|add:"1" %}
   <a class="btn btn-outline-secondary btn-sm{% if servings <= 1 %} disabled{% endif %}" href="?servings={{ fewer }}"{% if servings <= 1 %} aria-disabled="true" tabindex="-1"{% endif %}
      hx-get="?servings={{ fewer }}" hx-target="#ingredients-section" hx-swap="outerHTML" hx-push-url="true"
+     hx-sync="closest .servings-control:replace" data-servings-step="-1"
      aria-label="{% translate 'Fewer servings' %}"><i class="bi bi-dash" aria-hidden="true"></i></a>
   <strong class="servings-count" aria-live="polite">{{ servings }}</strong>
   <a class="btn btn-outline-secondary btn-sm{% if servings >= 100 %} disabled{% endif %}" href="?servings={{ more }}"{% if servings >= 100 %} aria-disabled="true" tabindex="-1"{% endif %}
      hx-get="?servings={{ more }}" hx-target="#ingredients-section" hx-swap="outerHTML" hx-push-url="true"
+     hx-sync="closest .servings-control:replace" data-servings-step="1"
      aria-label="{% translate 'More servings' %}"><i class="bi bi-plus" aria-hidden="true"></i></a>
   {% endwith %}
 </div>
@@ -38,6 +40,10 @@
 </a>
 {# Fixed to the bottom of the screen: a full-width bar on phones, a floating pill on wide screens. Short labels on every width; the full action names are the aria-labels. #}
 <div id="recipe-actions" class="action-bar d-flex flex-row flex-wrap gap-2 ms-auto" role="group" aria-label="{% translate 'Recipe actions' %}">
+  {% translate "C" context "keyboard shortcut for Cook" as cook_key %}<a href="{% url 'mampio:recipe-cook' recipe.pk %}" class="btn btn-primary" aria-label="{% translate 'Cook' %}" data-cook-shortcut="{{ cook_key }}" aria-keyshortcuts="{{ cook_key }}" title="{% blocktranslate %}Cook ({{ cook_key }}){% endblocktranslate %}">
+    <i class="bi bi-fire" aria-hidden="true"></i>
+    <span>{% translate "Cook" %}</span>
+  </a>
   <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#add-to-planner-modal" aria-label="{% translate 'Plan recipe' %}">
     <i class="bi bi-calendar-plus" aria-hidden="true"></i>
     <span>{% translate "Plan" context "recipe action" %}</span>
@@ -46,7 +52,7 @@
     <i class="bi bi-cart-plus" aria-hidden="true"></i>
     <span>{% translate "To list" %}</span>
   </button>
-  <a href="{% url 'mampio:recipe-pdf' recipe.pk %}" class="btn btn-outline-secondary" aria-label="{% translate 'Download PDF' %}">
+  <a href="{% url 'mampio:recipe-pdf' recipe.pk %}" class="btn btn-outline-secondary d-none d-md-inline-block" aria-label="{% translate 'Download PDF' %}">
     <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
     <span>PDF</span>
   </a>

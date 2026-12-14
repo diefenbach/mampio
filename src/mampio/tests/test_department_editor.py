@@ -7,6 +7,7 @@ from django.urls import reverse
 
 from mampio.models import Department
 from mampio.services import create_item
+from mampio.tests.language import browser_language
 
 pytestmark = pytest.mark.django_db
 
@@ -112,10 +113,9 @@ def test_department_service_rejects_foreign_ids(user, other_user):
 
 
 def test_german_editor_displays_translations_and_preserves_canonical_names(client, user):
-    from django.utils.translation import override
 
     client.force_login(user)
-    with override("de"):
+    with browser_language(client, "de"):
         response = client.get(reverse("mampio:departments"))
         formset = response.context["department_formset"]
         data = editor_data(user)

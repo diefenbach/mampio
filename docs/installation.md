@@ -70,11 +70,34 @@ EMAIL_USE_TLS=true
 # Optional: enables "Continue with Google".
 GOOGLE_CLIENT_ID=<client-id>
 GOOGLE_CLIENT_SECRET=<client-secret>
+# Optional: enables generate_recipe_image.
+GEMINI_API_KEY=<ai-studio-key>
 ```
 
 Production refuses to start without `DJANGO_DEFAULT_FROM_EMAIL` and `EMAIL_HOST`, because sign-up needs confirmation mail. Use `EMAIL_USE_SSL=true` with `EMAIL_USE_TLS=false` for port 465.
 
 The deploy script runs migrations and `collectstatic`. Static files go to a shared Nginx volume at `/static/`. Production stores them with a content hash in the name (`project.storage.HashedStaticFilesStorage`, Django's `ManifestStaticFilesStorage` that also rewrites ES module imports), so Nginx can let browsers cache `/static/` for good and a deploy still reaches every browser at once. A `{% static %}` path that is not collected makes that page fail with a server error, because hashed names are looked up in the manifest. `collectstatic` does not read templates, so a test (`test_every_static_path_in_the_templates_is_collected`) checks every `{% static %}` path in the templates against the manifest; it requires literal paths so it can see all of them. A CSS `url()` to a missing file makes `collectstatic` fail in the CI image probe. Uploaded recipe pictures go to `/media/`. Do not commit `src/staticfiles/` or `src/media/`.
+
+Recipe pictures given as an image URL are downloaded and stored when a recipe is saved (`src/mampio/image_download.py`: only public `http`/`https` addresses, at most 3 redirects, 10 seconds and 5 MB, re-encoded as WebP of at most 1600 px). Recipes saved before this existed may have an image URL but no stored picture; they show the placeholder until their picture is downloaded with:
+
+```bash
+docker exec mampio python manage.py download_recipe_images --dry-run   # count only
+docker exec mampio python manage.py download_recipe_images             # download
+```
+
+`--user <id>` limits both to one user. The command prints only counts and recipe IDs; recipes whose picture fails are listed by ID and keep the placeholder.
+
+### Generated recipe pictures
+
+`generate_recipe_image` asks Google's Gemini image model (`gemini-2.5-flash-image`) for a realistic photo of a recipe, built from its title and ingredients, and stores it like an uploaded picture (WebP of at most 1600 px; a replaced file is deleted). It needs `GEMINI_API_KEY`, a key from [Google AI Studio](https://aistudio.google.com/) whose project has billing enabled: the free tier allows no image generation. At the time of writing an image costs about 4 US cents; check [Google's pricing](https://ai.google.dev/gemini-api/docs/pricing) before generating many.
+
+```bash
+python manage.py generate_recipe_image 42 --user 1                   # replace the picture of recipe 42
+python manage.py generate_recipe_image --missing --user 1            # every recipe of user 1 without a picture
+python manage.py generate_recipe_image --missing --user 1 --output /tmp/previews   # only write the files
+```
+
+`--user` is always required; a recipe ID of another user is refused. `--missing` never touches a recipe that has a picture. `--prompt "..."` adds hints to the prompt. Without `--output` the pictures are stored; with it they are only written to that folder as `recipe-<id>.webp`. The command prints recipe IDs and counts. A recipe that fails (for example HTTP 429 when the quota is used up, or an invalid key) is reported with Google's status and message, the others still run, and the command ends with an error listing the failed IDs. To undo a picture, remove it in the editor.
 
 To roll back, run `gh workflow run deploy.yml -R diefenbach/mampio -f tag=<older-tag>`.
 

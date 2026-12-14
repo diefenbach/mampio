@@ -68,7 +68,7 @@ class ShoppingList(models.Model):
         GIFT = "gift", _("Gift")
         HEART = "heart", _("Heart")
 
-    ICON_CLASSES = {
+    ICON_CLASSES: dict[str, str] = {
         Icon.BASKET: "bi-basket",
         Icon.CART: "bi-cart",
         Icon.BAG: "bi-bag",
@@ -240,6 +240,7 @@ class Recipe(models.Model):
     calories = models.PositiveIntegerField(_("calories"), null=True, blank=True)
     protein = models.PositiveIntegerField(_("protein"), null=True, blank=True)
     carbohydrates = models.PositiveIntegerField(_("carbohydrates"), null=True, blank=True)
+    fiber = models.PositiveIntegerField(_("fiber"), null=True, blank=True)
     fat = models.PositiveIntegerField(_("fat"), null=True, blank=True)
     preparation_minutes = models.PositiveIntegerField(_("preparation time"), null=True, blank=True)
     servings = models.PositiveSmallIntegerField(
@@ -269,12 +270,16 @@ class Recipe(models.Model):
             _place_new_record_first(self)
             return super().save(*args, **kwargs)
 
+    # Not a database field: the reason the last image download failed during this request, for
+    # the API and MCP response (set by services.download_recipe_image).
+    image_download_error = ""
+
     @property
     def picture_url(self) -> str:
-        """Uploaded image when one is set, otherwise the image URL."""
+        """URL of the stored image (uploaded or downloaded), or "" for the placeholder."""
         if self.image:
             return self.image.url
-        return self.image_url
+        return ""
 
 
 class MealPlanEntry(models.Model):

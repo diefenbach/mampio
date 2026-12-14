@@ -5,6 +5,7 @@ id behaves as if it did not exist (ObjectNotFoundError). Invalid input raises Se
 stable code.
 """
 
+import logging
 import re
 import unicodedata
 from difflib import SequenceMatcher
@@ -17,7 +18,9 @@ from uuid import uuid4
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
+from django.db.models.fields.files import FieldFile
 from django.db.models import CharField, Exists, F, Manager, Max, Model, OuterRef, Q, QuerySet
 from django.utils import timezone
 from django.utils.text import slugify
@@ -27,6 +30,7 @@ from accounts.models import User
 
 from .departments import DEFAULT_DEPARTMENTS
 from .quantities import scale_quantity
+from .image_download import MAX_BYTES as MAX_IMAGE_BYTES, ImageDownloadError, NotAnImageError, download_image, reencode_image
 from .errors import ObjectNotFoundError, QuantityOverflowError, SelectionMismatchError, ServiceError
 from .validation import (
     NAME_LIMIT, QUANTITY_LIMIT, RECIPE_FIELDS, COUNT_LIMIT, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT,
@@ -42,6 +46,15 @@ from .models import (
     ShoppingList,
     lock_owner_positions,
 )
+
+logger = logging.getLogger(__name__)
+
+# Images downloaded from a recipe's image URL are stored in this folder, so they can be told apart
+# from uploaded images (an upload's name never contains a slash) and removed when the URL is cleared
+# or changes.
+DOWNLOADED_IMAGE_DIR = "recipes/downloaded/"
+# Images uploaded through the API or MCP go where the editor's uploads go (Recipe.image upload_to).
+UPLOADED_IMAGE_DIR = "recipes/"
 
 _QUANTITY_AMOUNT = re.compile(r"^(\d+(?:[.,]\d+)?)\s*([^\d/–-]*)$")
 _INGREDIENT_AMOUNT = r"\d+(?:[.,]\d+)?(?:/\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?"
@@ -740,6 +753,7 @@ def create_recipe(
     calories: int | None = None,
     protein: int | None = None,
     carbohydrates: int | None = None,
+    fiber: int | None = None,
     fat: int | None = None,
     preparation_minutes: int | None = None,
     servings: int | None = None,
@@ -752,13 +766,14 @@ def create_recipe(
     changes = clean_recipe_changes({
         "title": title, "description": description, "image_url": image_url,
         "calories": calories, "protein": protein, "carbohydrates": carbohydrates,
-        "fat": fat, "preparation_minutes": preparation_minutes, "servings": servings,
+        "fiber": fiber, "fat": fat, "preparation_minutes": preparation_minutes, "servings": servings,
         **({"ingredients": list(ingredients)} if ingredients is not None else {}),
         **({"steps": list(steps)} if steps is not None else {}),
     })
     if recipe is None:
         values = {field: changes[field] for field in RECIPE_FIELDS}
         recipe = user.recipes.create(position=position, **values)
+        sync_recipe_image(recipe, previous_url="")
         # Scalars are already saved; only write supplied children below.
         changes = {key: value for key, value in changes.items() if key not in RECIPE_FIELDS}
     else:
@@ -771,14 +786,180 @@ def create_recipe(
 def _save_recipe_changes(recipe: Recipe, changes: Mapping[str, Any]) -> Recipe:
     """Write only supplied scalars and replace only supplied child collections."""
     fields = [field for field in RECIPE_FIELDS if field in changes]
+    previous_url = recipe.image_url
     for field in fields:
         setattr(recipe, field, changes[field])
     if changes:
         recipe.save(update_fields=[*fields, "updated_at"])
+    if "image_url" in changes:
+        sync_recipe_image(recipe, previous_url=previous_url)
     if "ingredients" in changes:
         _write_ingredients(recipe.ingredients, changes["ingredients"])
     if "steps" in changes:
         _write_lines(recipe.steps, changes["steps"])
+    return recipe
+
+
+def delete_file_on_commit(file: FieldFile | None) -> None:
+    """Delete a stored file from its storage once the current transaction commits.
+
+    A rollback keeps the file, so the row that still points to it stays valid. Outside a
+    transaction the file is deleted at once. Does nothing for an empty file field.
+    """
+    if not file or not file.name:
+        return
+    name, storage = file.name, file.storage
+    transaction.on_commit(lambda: storage.delete(name))
+
+
+def _is_downloaded_image(name: str) -> bool:
+    """Tell whether a stored image name belongs to a downloaded (not uploaded) image."""
+    return name.startswith(DOWNLOADED_IMAGE_DIR)
+
+
+def _store_downloaded_image(recipe: Recipe, url: str, image_name: str, data: bytes | None) -> None:
+    """In a short transaction, store `data` as the image (None removes a downloaded image).
+
+    Only applies when the recipe still exists with the same image URL and image as when the
+    download started; otherwise nothing changes and the new file is dropped. The replaced
+    downloaded file is deleted after the commit.
+    """
+    new_name = ""
+    if data is not None:
+        new_name = recipe.image.storage.save(
+            f"{DOWNLOADED_IMAGE_DIR}{uuid4().hex}.webp", ContentFile(data)
+        )
+    try:
+        with transaction.atomic():
+            current = Recipe.objects.select_for_update().filter(pk=recipe.pk).first()
+            if current is None or current.image_url != url or (current.image.name or "") != image_name:
+                if new_name:
+                    recipe.image.storage.delete(new_name)
+                return
+            replaces_download = bool(image_name) and _is_downloaded_image(image_name)
+            if not new_name and not replaces_download:
+                return  # nothing to remove; an uploaded image stays
+            if replaces_download:
+                delete_file_on_commit(current.image)
+            current.image.name = new_name
+            current.save(update_fields=["image", "updated_at"])
+    except Exception:
+        if new_name:
+            recipe.image.storage.delete(new_name)
+        raise
+    recipe.image.name = new_name
+    recipe.updated_at = current.updated_at
+
+
+def download_recipe_image(recipe: Recipe) -> str:
+    """Download the recipe's image URL once and store it as the recipe image.
+
+    Call it outside a transaction: the download holds no lock; the result is stored in a short
+    update afterwards, and dropped if the recipe changed or was deleted meanwhile. A previously
+    downloaded image is replaced (its file deleted). On failure the recipe keeps no downloaded
+    image, the reason is logged, and the user-facing message is returned and set on
+    `recipe.image_download_error`; on success an empty string is returned.
+    """
+    url, image_name = recipe.image_url, recipe.image.name or ""
+    try:
+        data = download_image(url)
+    except ImageDownloadError as error:
+        with override("en"):
+            logger.warning("Recipe %s: image download failed: %s", recipe.pk, str(error))
+        _store_downloaded_image(recipe, url, image_name, None)
+        message = _("The image could not be downloaded: %(reason)s") % {"reason": error}
+        recipe.image_download_error = message
+        return message
+    _store_downloaded_image(recipe, url, image_name, data)
+    recipe.image_download_error = ""
+    return ""
+
+
+def sync_recipe_image(recipe: Recipe, *, previous_url: str, uploaded: bool = False) -> None:
+    """Bring the stored image in line with a saved image URL; shared by every entry point.
+
+    Downloads only when the URL is new or changed and no file was uploaded in the same save (an
+    upload wins); a cleared URL removes a downloaded image. The work runs after the surrounding
+    transaction commits (at once outside one), so no row lock is held while downloading; a
+    failure is reported on `recipe.image_download_error`.
+    """
+    if uploaded or recipe.image_url == previous_url:
+        return
+    if not recipe.image_url:
+        image_name = recipe.image.name or ""
+        if image_name and _is_downloaded_image(image_name):
+            delete_file_on_commit(recipe.image)
+            recipe.image.name = ""
+            recipe.save(update_fields=["image", "updated_at"])
+        return
+    transaction.on_commit(lambda: download_recipe_image(recipe))
+
+
+def check_image_size(size: int) -> None:
+    """Raise ServiceError (field "image") when an image of `size` bytes is over the 5 MB limit.
+
+    Lets an entry point refuse a large upload before reading it into memory.
+    """
+    if size > MAX_IMAGE_BYTES:
+        raise ServiceError(_("The image is too large."), field="image")
+
+
+def _reencoded_upload(data: bytes) -> bytes:
+    """Return uploaded image data as WebP; ServiceError (field "image") when too large or not an image."""
+    check_image_size(len(data))
+    try:
+        return reencode_image(data)
+    except NotAnImageError:
+        raise ServiceError(
+            _("The file is not a supported image (JPEG, PNG, WebP or GIF)."), field="image"
+        ) from None
+    except ImageDownloadError as error:
+        raise ServiceError(str(error), field="image") from None
+
+
+def set_owned_recipe_image(user: User, *, recipe_id: int, data: bytes) -> Recipe:
+    """Store image bytes as the picture of the user's recipe; shared by the REST API and MCP.
+
+    The data is processed like a downloaded image: at most 5 MB, only JPEG, PNG, WebP or GIF,
+    re-encoded as WebP of at most 1600 px per side without metadata. The replaced image file
+    (uploaded or downloaded) is deleted once the change commits. The image URL is kept, as in the
+    editor, where an upload wins over the URL. Raises ObjectNotFoundError for unknown or foreign
+    ids and ServiceError (field "image") for data that is too large or not an image.
+    """
+    _owned_record(user.recipes, recipe_id, _("Recipe not found."))
+    webp = _reencoded_upload(data)  # outside the row lock: decoding can take a moment
+    with transaction.atomic():
+        recipe = _owned_record(
+            user.recipes.select_for_update().prefetch_related("ingredients", "steps"), recipe_id,
+            _("Recipe not found."),
+        )
+        storage = recipe.image.storage
+        new_name = storage.save(f"{UPLOADED_IMAGE_DIR}{uuid4().hex}.webp", ContentFile(webp))
+        try:
+            delete_file_on_commit(recipe.image)
+            recipe.image.name = new_name
+            recipe.save(update_fields=["image", "updated_at"])
+        except Exception:
+            storage.delete(new_name)
+            raise
+    return recipe
+
+
+@transaction.atomic
+def clear_owned_recipe_image(user: User, *, recipe_id: int) -> Recipe:
+    """Remove the picture of the user's recipe (uploaded or downloaded); the file is deleted on commit.
+
+    The image URL is kept, as when the image is cleared in the editor. A recipe without a picture
+    is unchanged. Raises ObjectNotFoundError for unknown or foreign ids.
+    """
+    recipe = _owned_record(
+        user.recipes.select_for_update().prefetch_related("ingredients", "steps"), recipe_id,
+        _("Recipe not found."),
+    )
+    if recipe.image:
+        delete_file_on_commit(recipe.image)
+        recipe.image.name = ""
+        recipe.save(update_fields=["image", "updated_at"])
     return recipe
 
 
@@ -1117,6 +1298,8 @@ def recipe_export_data(recipe: Recipe) -> dict[str, Any]:
         data["protein"] = recipe.protein
     if recipe.carbohydrates is not None:
         data["carbohydrates"] = recipe.carbohydrates
+    if recipe.fiber is not None:
+        data["fiber"] = recipe.fiber
     if recipe.fat is not None:
         data["fat"] = recipe.fat
     if recipe.preparation_minutes is not None:
@@ -1196,7 +1379,7 @@ def add_meal_plan_week_to_list(
             user=user, date__in=dates, recipe__isnull=False
         ).select_related("recipe")
     }
-    planned = [entries[day].recipe for day in dates if day in entries and entries[day].recipe]
+    planned = [recipe for day in dates if day in entries and (recipe := entries[day].recipe) is not None]
     if not planned:
         raise ServiceError(_("This week has no planned recipes yet."))
 
@@ -1291,3 +1474,15 @@ def export_records(
     if recipes:
         payload["recipes"] = [recipe_export_data(recipe) for recipe in recipes]
     return payload
+
+
+def delete_account(user: User) -> None:
+    """Delete the user and everything they own, including recipe image files (uploaded and downloaded).
+
+    Lists, items, articles, departments, recipes with ingredients and steps, meal plan entries, API tokens and
+    the allauth email addresses and social accounts go with the user through CASCADE. Each deleted recipe's
+    image file is removed by the Recipe post_delete signal through delete_file_on_commit, so only after the
+    transaction commits; a failed delete keeps the files.
+    """
+    with transaction.atomic():
+        user.delete()

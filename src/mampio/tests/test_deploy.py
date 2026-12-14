@@ -101,8 +101,17 @@ def test_deploy_runs_the_restricted_server_script_with_a_tag():
     assert "workflow_dispatch:" in workflow
     assert "StrictHostKeyChecking=yes" in workflow
     assert "BatchMode=yes" in workflow
-    assert 'iqpp@46.101.162.117 deploy mampio "$TAG"' in workflow
+    assert 'iqpp@100.106.163.123 deploy mampio "$TAG"' in workflow
     assert "scp " not in workflow
+
+
+def test_deploy_reaches_the_server_only_through_the_tailnet():
+    workflow = DEPLOY.read_text()
+
+    assert "uses: tailscale/github-action@v4" in workflow
+    assert "tags: tag:ci" in workflow
+    assert "-p 65237" in workflow
+    assert "@46.101.162.117" not in workflow
 
 
 def test_the_old_self_copied_deploy_script_is_gone():

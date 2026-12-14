@@ -10,7 +10,7 @@ Every REST business action has an MCP equivalent, currently 37 tools in total. T
 
 The REST and MCP adapters share business validation, partial recipe updates and public record projections. Tool argument schemas reject unknown fields. Names/titles and ingredient/step content must contain non-whitespace text. Descriptions are limited to 5,000 characters; nutrition/preparation values are null or whole numbers from 0 to 2,147,483,647. Boolean flags require actual JSON booleans. See {doc}`api` for the full shared input, metadata and error contract.
 
-Record responses include positions and timestamps; recipe children include IDs and positions, and recipe responses expose only the selected `picture_url`. External `image_url` remains accepted as input for creation, editing and imports, but is not returned. Item responses use the same shape across listing, addition, update and checked-state tools. Business errors carry stable JSON `code` and `message` fields. Existing human-readable messages remain in those errors. Each registered MCP call closes its worker's database connections after returning or failing.
+Record responses include positions and timestamps; recipe children include IDs and positions, and recipe responses expose only the selected `picture_url`. External `image_url` remains accepted as input for creation, editing and imports, but is not returned: Mampio downloads it once and stores it, and `picture_url` points to the stored file. When the download fails, the tool still succeeds and the recipe response carries `image_download_error`. Item responses use the same shape across listing, addition, update and checked-state tools. Business errors carry stable JSON `code` and `message` fields. Existing human-readable messages remain in those errors. Each registered MCP call closes its worker's database connections after returning or failing.
 
 ## Collection queries
 
@@ -31,13 +31,13 @@ The checked-state convenience tool and general item update use the same service 
 | `list_shopping_lists` | Read the token owner's lists and items. |
 | `list_recipes` | Read the token owner's recipes, ingredients, and steps. |
 | `list_shopping_items` | Read entries across all owned shopping lists, including their list IDs. |
-| `get_recipe` | Read one owned `recipe_id`, including ingredients, steps and metadata. |
+| `get_recipe` | Read one owned `recipe_id`, including ingredients, steps, nutrition (`calories`, `protein`, `carbohydrates`, `fiber`, `fat`) and metadata. |
 | `get_shopping_list` | Read one existing owned `list_id`, including items. Never creates a list. |
 | `get_shopping_item` | Read one owned list entry by `item_id`. |
 | `get_article` | Read one owned saved article by `article_id`. |
 | `get_department` | Read one owned department by `department_id`. |
 | `create_shopping_list` | Create a list. Confirm `title`, an ISO `date`, and `items` first. |
-| `create_recipe` | Create a recipe. Confirm `title`, `ingredients`, and `steps` first. `image_url`, `calories`, `protein`, `carbohydrates`, `fat`, `preparation_minutes`, and `servings` are optional. |
+| `create_recipe` | Create a recipe. Confirm `title`, `ingredients`, and `steps` first. `image_url`, `calories`, `protein`, `carbohydrates`, `fiber`, `fat`, `preparation_minutes`, and `servings` are optional. |
 | `update_recipe` | Edit an owned recipe by `recipe_id` or unique `recipe_title`. Pass only fields to change in `changes`; omitted fields are preserved. |
 | `update_shopping_item` | Edit an owned `item_id` using `changes` (`name`, `quantity`, `department`, `checked`). Quantity replaces the previous amount. |
 | `delete_shopping_item` | Delete an owned shopping entry by `item_id`, retaining its list and saved article. Missing or foreign IDs return an error. |
@@ -55,6 +55,8 @@ The checked-state convenience tool and general item update use the same service 
 | `list_articles` | Read the token owner's saved article IDs, names and default department codes. |
 | `update_article` | Edit an owned `article_id` using `changes` (`name`, `department`). Existing shopping-list entries are preserved. |
 | `update_department` | Rename an owned `department_id` using `changes: {"name": "..."}`. Its stable code and references are preserved. |
+| `set_recipe_image` | Set the picture of an owned `recipe_id` from `image_base64`: the plain base64 of a JPEG, PNG, WebP or GIF file (no `data:` prefix, no line breaks), at most 5 MB decoded. Use it for files and generated images without a public URL. Re-encoded as WebP of at most 1600 px; replaces the current picture and keeps `image_url`. Invalid base64, too large data and non-images return an error. |
+| `clear_recipe_image` | Remove the picture of an owned `recipe_id` (uploaded or downloaded). `image_url` is kept. |
 | `set_recipe_favorite` | Set `is_favorite` to `true` or `false` for an owned `recipe_id` or unique `recipe_title`. |
 | `set_item_checked` | Set checked state by owned `item_id` (preferred), or an unambiguous `name` and optional `list_id`. Duplicate names are rejected. `checked` defaults to `true`. |
 | `add_item_to_list` | Add an item. Pass `list_id` or `list_title`. Omit the list to use today's list, or create one titled Today. |
@@ -70,7 +72,7 @@ Use `list_recipes` to find the recipe, then call `update_recipe` with its `recip
 
 For example, `{"recipe_id": 11, "changes": {"fat": 65, "carbohydrates": 50}}` updates only those two nutrition fields. These are illustrative values, not calculated nutrition facts.
 
-`changes` accepts `title`, `description`, `image_url`, `calories`, `protein`, `carbohydrates`, `fat`, `preparation_minutes`, `servings`, `ingredients`, and `steps`. Omitted fields remain unchanged. Explicit `null` clears a numeric field; zero is stored as zero. Empty strings clear the description or image URL. A title must remain non-empty. Supplied ingredient and step arrays replace the entire corresponding collection; `[]` removes all entries. An empty `changes` object preserves the recipe. Invalid changes leave the entire recipe unchanged. Repeating the same update is idempotent.
+`changes` accepts `title`, `description`, `image_url`, `calories`, `protein`, `carbohydrates`, `fiber`, `fat`, `preparation_minutes`, `servings`, `ingredients`, and `steps`. Omitted fields remain unchanged. Explicit `null` clears a numeric field; zero is stored as zero. Empty strings clear the description or image URL. A title must remain non-empty. Supplied ingredient and step arrays replace the entire corresponding collection; `[]` removes all entries. An empty `changes` object preserves the recipe. Invalid changes leave the entire recipe unchanged. Repeating the same update is idempotent.
 
 ## Reading, deleting, sorting and importing
 

@@ -50,7 +50,7 @@ def test_saved_articles_are_suggested_and_can_be_renamed(authenticated_page):
     expect(page.get_by_role("alert").filter(has_text="Articles updated.")).to_be_visible()
     expect(page.get_by_label("Article", exact=True)).to_have_value("Räuchertofu")
 
-    page.get_by_role("link", name="Mampio").click()
+    page.get_by_role("link", name="Mampio", exact=True).click()
     page.get_by_role("link", name="Vorrat").click()
     expect(page.locator('#articles option[value="Räuchertofu"]')).to_have_count(1)
     expect(page.locator('#articles option[value="Naturtofu"]')).to_have_count(0)
@@ -99,7 +99,7 @@ def test_articles_return_to_the_page_they_were_opened_from(authenticated_page):
     page.get_by_role("link", name="Vorrat").click()
     expect(page.get_by_role("heading", name="Vorrat")).to_be_visible()
 
-    page.get_by_role("link", name="Mampio").click()
+    page.get_by_role("link", name="Mampio", exact=True).click()
     open_account_menu(page)
     page.get_by_role("link", name="Edit articles", exact=True).click()
     page.locator("main").get_by_role("link", name="Shopping lists").click()
@@ -174,6 +174,32 @@ def test_adding_the_same_item_again_shows_both_quantities(authenticated_page):
     page.get_by_role("textbox", name="Quantity").fill("1 l")
     page.get_by_role("button", name="Add").click()
     expect(items).to_contain_text("2 l, 500 ml")
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+def test_moving_to_quantity_right_after_adding_keeps_the_typed_quantity(authenticated_page, user, live_server):
+    """The add form refocuses Item after its swap; that must not pull focus away from a field chosen first."""
+    from mampio.models import ShoppingList
+
+    shopping_list = ShoppingList.objects.create(user=user, title="Getränke")
+    page = authenticated_page
+    page.goto(f"{live_server.url}/lists/{shopping_list.pk}/")
+    # A user who moves to Quantity before the next frame, as a slow machine lets them do.
+    page.evaluate("""() => document.addEventListener("htmx:oobAfterSwap", (event) => {
+        if (event.detail.target.id === "item-form") {
+            document.querySelector('#item-form input[name="quantity"]').focus();
+        }
+    })""")
+
+    page.get_by_role("combobox", name="Item").fill("Milch")
+    page.get_by_role("button", name="Add").click()
+    expect(page.locator(".shopping-item", has_text="Milch")).to_be_visible()
+    page.evaluate("() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))")
+    page.keyboard.type("500 ml")
+
+    expect(page.get_by_role("textbox", name="Quantity")).to_have_value("500 ml")
+    expect(page.get_by_role("combobox", name="Item")).to_have_value("")
 
 
 @pytest.mark.e2e
@@ -403,11 +429,17 @@ def test_user_can_reorder_items_with_drag_and_drop(authenticated_page, user):
 
 @pytest.mark.e2e
 @pytest.mark.django_db(transaction=True)
-def test_interface_uses_the_test_settings_language(authenticated_page):
+def test_interface_follows_the_browser_language(authenticated_page):
     page = authenticated_page
-    page.set_extra_http_headers({"Accept-Language": "de"})
+    page.set_extra_http_headers({"Accept-Language": "de-DE,de;q=0.9"})
+    page.reload()
+    expect(page.get_by_role("heading", name="Einkaufslisten")).to_be_visible()
+    expect(page.locator("html")).to_have_attribute("lang", "de")
+
+    page.set_extra_http_headers({"Accept-Language": "en-US,en;q=0.9"})
     page.reload()
     expect(page.get_by_role("heading", name="Shopping lists")).to_be_visible()
+    expect(page.locator("html")).to_have_attribute("lang", "en")
 
 
 @pytest.mark.e2e

@@ -279,6 +279,12 @@ class RecipeFavoriteSerializer(StrictSerializer):
     is_favorite = StrictBooleanField()
 
 
+class RecipeImageSerializer(StrictSerializer):
+    """Multipart body of PUT /recipes/{id}/image/: the image file in the field `image`."""
+
+    image = serializers.FileField()
+
+
 class AddShoppingItemSerializer(StrictSerializer):
     """Body of POST /shopping-lists/{id}/add_item/."""
 
@@ -367,6 +373,7 @@ class RecipeSerializer(StrictUpdateSerializer):
     calories = WholeNumberField(required=False, allow_null=True, min_value=0, max_value=COUNT_LIMIT)
     protein = WholeNumberField(required=False, allow_null=True, min_value=0, max_value=COUNT_LIMIT)
     carbohydrates = WholeNumberField(required=False, allow_null=True, min_value=0, max_value=COUNT_LIMIT)
+    fiber = WholeNumberField(required=False, allow_null=True, min_value=0, max_value=COUNT_LIMIT)
     fat = WholeNumberField(required=False, allow_null=True, min_value=0, max_value=COUNT_LIMIT)
     preparation_minutes = WholeNumberField(required=False, allow_null=True, min_value=0, max_value=COUNT_LIMIT)
     servings = WholeNumberField(required=False, allow_null=True, min_value=1, max_value=SERVINGS_LIMIT)
@@ -374,6 +381,11 @@ class RecipeSerializer(StrictUpdateSerializer):
     ingredients = RecipeIngredientSerializer(many=True, required=False)
     steps = RecipeStepSerializer(many=True, required=False)
     picture_url = serializers.URLField(read_only=True, allow_blank=True)
+    image_download_error = serializers.CharField(
+        read_only=True,
+        required=False,
+        help_text="Only present when `image_url` was set but the image could not be downloaded.",
+    )
 
     class Meta:
         model = Recipe
@@ -384,9 +396,11 @@ class RecipeSerializer(StrictUpdateSerializer):
             "description",
             "image_url",
             "picture_url",
+            "image_download_error",
             "calories",
             "protein",
             "carbohydrates",
+            "fiber",
             "fat",
             "preparation_minutes",
             "servings",

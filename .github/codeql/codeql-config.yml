@@ -1,0 +1,4 @@
+# Vendored third-party libraries are copied from npm (package.json) by `npm run vendor:build`; Dependabot watches
+# them through package-lock.json, so CodeQL skips their minified code.
+paths-ignore:
+  - src/mampio/static/mampio/vendor/**

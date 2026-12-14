@@ -112,8 +112,8 @@ def test_mcp_create_tool_does_not_accept_a_user_argument():
     assert set(tool.parameters["properties"]) == {"title", "date", "items", "icon"}
 
 
-@pytest.mark.django_db
-def test_mcp_creates_a_recipe_for_the_token_owner(user, other_user):
+@pytest.mark.django_db(transaction=True)
+def test_mcp_creates_a_recipe_for_the_token_owner(user, other_user, image_server):
     token = Token.objects.create(user=user)
 
     result = create_recipe(
@@ -132,7 +132,10 @@ def test_mcp_creates_a_recipe_for_the_token_owner(user, other_user):
 
     recipe = Recipe.objects.get(pk=result["id"])
     assert recipe.user == user
-    assert result["picture_url"] == "https://example.com/pancakes.jpg"
+    image_server.assert_called_once_with("https://example.com/pancakes.jpg")
+    assert result["picture_url"] == recipe.image.url
+    assert recipe.image.url.startswith("/media/recipes/downloaded/")
+    assert "image_download_error" not in result
     assert result["calories"] == 450
     assert result["protein"] == 12
     assert result["carbohydrates"] == 55
@@ -153,6 +156,7 @@ def test_mcp_recipe_tool_does_not_accept_a_user_argument():
         "calories",
         "protein",
         "carbohydrates",
+        "fiber",
         "fat",
         "preparation_minutes",
         "servings",

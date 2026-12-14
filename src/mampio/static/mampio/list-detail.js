@@ -140,7 +140,12 @@ document.addEventListener("keydown", (event) => {
 });
 document.addEventListener("htmx:oobAfterSwap", (event) => {
   if (event.detail.target.id === "item-form") {
-    requestAnimationFrame(() => document.querySelector('#item-form input[name="name"]')?.focus());
+    // Leave focus alone when the user already moved into the new form before this frame.
+    requestAnimationFrame(() => {
+      const form = document.getElementById("item-form");
+      if (form?.contains(document.activeElement)) return;
+      form?.querySelector('input[name="name"]')?.focus();
+    });
   }
 });
 

@@ -13,6 +13,8 @@ from django.core.validators import URLValidator
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
+from accounts.models import User
+
 from .departments import department_choices
 from .validation import DESCRIPTION_LIMIT, SERVINGS_LIMIT, STEP_LIMIT
 from .api.serializers import RecipeSerializer, ShoppingListSerializer
@@ -185,9 +187,12 @@ class BaseArticleEditorFormSet(BaseModelFormSet):
                 draft_names[key] = form
 
 
-ArticleEditorFormSet = modelformset_factory(
-    Article, form=ArticleEditorForm, formset=BaseArticleEditorFormSet,
-    extra=0, can_delete=True,
+ArticleEditorFormSet = cast(
+    "type[BaseArticleEditorFormSet]",
+    modelformset_factory(
+        Article, form=ArticleEditorForm, formset=BaseArticleEditorFormSet,
+        extra=0, can_delete=True,
+    ),
 )
 
 
@@ -262,9 +267,12 @@ class BaseDepartmentEditorFormSet(BaseModelFormSet):
                 draft_names[key] = form
 
 
-DepartmentEditorFormSet = modelformset_factory(
-    Department, form=DepartmentEditorForm, formset=BaseDepartmentEditorFormSet,
-    extra=0, can_delete=True,
+DepartmentEditorFormSet = cast(
+    "type[BaseDepartmentEditorFormSet]",
+    modelformset_factory(
+        Department, form=DepartmentEditorForm, formset=BaseDepartmentEditorFormSet,
+        extra=0, can_delete=True,
+    ),
 )
 
 
@@ -276,6 +284,7 @@ _RECIPE_KEYS = {
     "calories",
     "protein",
     "carbohydrates",
+    "fiber",
     "fat",
     "preparation_minutes",
     "servings",
@@ -394,6 +403,7 @@ class RecipeForm(forms.ModelForm):
             "calories",
             "protein",
             "carbohydrates",
+            "fiber",
             "fat",
             "preparation_minutes",
             "image",
@@ -404,6 +414,7 @@ class RecipeForm(forms.ModelForm):
             "calories": _("Calories (kcal)"),
             "protein": _("Protein (g)"),
             "carbohydrates": _("Carbohydrates (g)"),
+            "fiber": _("Fiber (g)"),
             "fat": _("Fat (g)"),
             "preparation_minutes": _("Preparation time (min)"),
             "servings": _("Servings"),
@@ -413,6 +424,7 @@ class RecipeForm(forms.ModelForm):
             "calories": forms.NumberInput(attrs={"min": 0}),
             "protein": forms.NumberInput(attrs={"min": 0}),
             "carbohydrates": forms.NumberInput(attrs={"min": 0}),
+            "fiber": forms.NumberInput(attrs={"min": 0}),
             "fat": forms.NumberInput(attrs={"min": 0}),
             "preparation_minutes": forms.NumberInput(attrs={"min": 0}),
             "servings": forms.NumberInput(attrs={"min": 1, "max": SERVINGS_LIMIT}),
@@ -651,3 +663,30 @@ ShoppingItemEditorFormSet = cast(
         },
     ),
 )
+
+
+class DeleteAccountForm(forms.Form):
+    """Confirm deleting the account with the current password, or the email address for users without one."""
+
+    confirmation = forms.CharField(strip=False)
+
+    def __init__(self, *args: Any, user: User, **kwargs: Any):
+        super().__init__(*args, **kwargs)
+        self.user = user
+        field = self.fields["confirmation"]
+        if user.has_usable_password():
+            field.label = _("Current password")
+            field.widget = forms.PasswordInput(attrs={"autocomplete": "current-password"})
+        else:
+            field.label = _("Your email address")
+            field.widget = forms.EmailInput(attrs={"autocomplete": "off"})
+
+    def clean_confirmation(self) -> str:
+        """Accept only the user's current password, or their email address when they have no password."""
+        value = self.cleaned_data["confirmation"]
+        if self.user.has_usable_password():
+            if not self.user.check_password(value):
+                raise forms.ValidationError(_("The password is not correct."))
+        elif value.strip().casefold() != self.user.email.casefold():
+            raise forms.ValidationError(_("The email address does not match your account."))
+        return value

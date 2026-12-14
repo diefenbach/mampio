@@ -6,6 +6,8 @@ mampio.mcp_server`.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import os
 import json
 from datetime import date as Date
@@ -60,6 +62,9 @@ from mampio.services import (
     update_owned_article,
     update_owned_department,
     set_owned_recipe_favorite,
+    set_owned_recipe_image,
+    clear_owned_recipe_image,
+    check_image_size,
     delete_owned_shopping_item,
     delete_completed_items_from_owned_list,
     get_owned_recipe,
@@ -127,6 +132,7 @@ mcp = StrictMCPServer(
         "If department_not_found or department_ambiguous is returned, ask the user which department they mean, then retry with the selected candidate code. "
         "Never choose an approximate match or create a department automatically. "
         "Omitting a department keeps the article default; an empty string explicitly clears it. "
+        "To give a recipe a picture from a file or a generated image without a public URL, call set_recipe_image with the image as base64 (JPEG, PNG, WebP or GIF, at most 5 MB); clear_recipe_image removes the picture. "
         "Use ISO dates. When copying a planned week, provide exactly one existing list_id or "
         "a title for a new list. Copying the week again adds the ingredients again."
     ),
@@ -175,6 +181,7 @@ class RecipeUpdateInput(InputModel):
     calories: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None
     protein: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None
     carbohydrates: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None
+    fiber: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None
     fat: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None
     preparation_minutes: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None
     servings: Annotated[int, Field(ge=1, le=SERVINGS_LIMIT), BeforeValidator(clean_count)] | None = None
@@ -381,13 +388,14 @@ def create_recipe(
     calories: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None,
     protein: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None,
     carbohydrates: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None,
+    fiber: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None,
     fat: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None,
     preparation_minutes: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None,
     servings: Annotated[int, Field(ge=1, le=SERVINGS_LIMIT), BeforeValidator(clean_count)] | None = None,
     ingredients: list[IngredientInput] | None = None,
     steps: list[StepInput] | None = None,
 ) -> dict:
-    """Create a recipe for the authenticated user. image_url, calories, protein, carbohydrates, fat, preparation_minutes and servings (the number of servings the quantities are for) are optional."""
+    """Create a recipe for the authenticated user. image_url, calories, protein, carbohydrates, fiber, fat, preparation_minutes and servings (the number of servings the quantities are for) are optional. An image_url is downloaded once and stored; if that fails, the recipe is still created and the response carries image_download_error."""
     user = user_from_authorization(_authorization(ctx))
     try:
         recipe = save_recipe(
@@ -398,6 +406,7 @@ def create_recipe(
             calories=calories,
             protein=protein,
             carbohydrates=carbohydrates,
+            fiber=fiber,
             fat=fat,
             preparation_minutes=preparation_minutes,
             servings=servings,
@@ -423,7 +432,7 @@ def update_recipe(
     recipe_id: Annotated[int, Field(ge=1)] | None = None,
     recipe_title: Annotated[str, Field(max_length=NAME_LIMIT)] = "",
 ) -> dict:
-    """Edit an owned recipe by id or unique title. Omitted changes are preserved. Null clears numeric values; empty strings clear description/image_url. Supplied ingredients/steps replace the entire collection; [] clears it."""
+    """Edit an owned recipe by id or unique title. Omitted changes are preserved. Null clears numeric values; empty strings clear description/image_url. A new image_url is downloaded and stored (image_download_error says why it failed). Supplied ingredients/steps replace the entire collection; [] clears it."""
     return _recipe_payload(_run_update(ctx, changes, RecipeUpdateInput, update_owned_recipe,
                                       recipe_id=recipe_id, recipe_title=recipe_title))
 
@@ -476,6 +485,30 @@ def set_recipe_favorite(
     except ValueError as error:
         raise _tool_error(error) from None
     return _recipe_payload(recipe)
+
+
+def _decoded_image(image_base64: str) -> bytes:
+    """Decode a base64 image; refuse oversize text before decoding and invalid base64 with a clear error."""
+    check_image_size(len(image_base64) * 3 // 4 - image_base64[-2:].count("="))  # the decoded size
+    try:
+        return base64.b64decode(image_base64, validate=True)
+    except (binascii.Error, ValueError):
+        raise ServiceError(_("image_base64 is not valid base64."), field="image_base64") from None
+
+
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=False))
+def set_recipe_image(recipe_id: RecordID, image_base64: Annotated[str, Field(min_length=1)], ctx: Context) -> dict:
+    """Set an owned recipe's picture from image data, e.g. a generated image without a public URL. image_base64 is the plain base64 of a JPEG, PNG, WebP or GIF file (no data: prefix, no line breaks), at most 5 MB decoded. The image is re-encoded as WebP of at most 1600 px and replaces the current picture; image_url is kept. Returns the updated recipe."""
+    def operation(user):
+        return _recipe_payload(set_owned_recipe_image(user, recipe_id=recipe_id, data=_decoded_image(image_base64)))
+
+    return _run_operation(ctx, operation)
+
+
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=True, open_world_hint=False))
+def clear_recipe_image(recipe_id: RecordID, ctx: Context) -> dict:
+    """Remove an owned recipe's picture (uploaded or downloaded). image_url is kept, so it is not downloaded again until it changes. Returns the updated recipe."""
+    return _recipe_payload(_run_operation(ctx, clear_owned_recipe_image, recipe_id=recipe_id))
 
 
 @mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=True, open_world_hint=False))
