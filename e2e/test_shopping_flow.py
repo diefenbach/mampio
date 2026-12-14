@@ -403,11 +403,17 @@ def test_user_can_reorder_items_with_drag_and_drop(authenticated_page, user):
 
 @pytest.mark.e2e
 @pytest.mark.django_db(transaction=True)
-def test_interface_uses_the_test_settings_language(authenticated_page):
+def test_interface_follows_the_browser_language(authenticated_page):
     page = authenticated_page
-    page.set_extra_http_headers({"Accept-Language": "de"})
+    page.set_extra_http_headers({"Accept-Language": "de-DE,de;q=0.9"})
+    page.reload()
+    expect(page.get_by_role("heading", name="Einkaufslisten")).to_be_visible()
+    expect(page.locator("html")).to_have_attribute("lang", "de")
+
+    page.set_extra_http_headers({"Accept-Language": "en-US,en;q=0.9"})
     page.reload()
     expect(page.get_by_role("heading", name="Shopping lists")).to_be_visible()
+    expect(page.locator("html")).to_have_attribute("lang", "en")
 
 
 @pytest.mark.e2e

@@ -2,7 +2,7 @@
 <div class="card-footer list-card-date">
   <span>
     <i class="bi bi-calendar3" aria-hidden="true"></i>
-    {{ list.date|date:"j. F Y" }}
+    {{ list.date|date:"DATE_FORMAT" }}
   </span>
   <span>{% blocktranslate count counter=list.items.count %}{{ counter }} item{% plural %}{{ counter }} items{% endblocktranslate %}</span>
 </div>

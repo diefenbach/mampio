@@ -2,7 +2,8 @@
 
 import pytest
 from django.urls import reverse
-from django.utils import translation
+
+from mampio.tests.language import browser_language
 
 ENGLISH_FOOTER = (
     'href="https://mampio.com/"',
@@ -27,7 +28,7 @@ def footer(content: str) -> str:
     [("en", ENGLISH_FOOTER, GERMAN_FOOTER), ("de", GERMAN_FOOTER, ENGLISH_FOOTER)],
 )
 def test_login_page_links_to_the_website_and_its_legal_notice(client, language, expected, other):
-    with translation.override(language):
+    with browser_language(client, language):
         content = client.get(reverse("account_login")).content.decode()
 
     links = footer(content)
@@ -44,7 +45,7 @@ def test_signed_in_pages_link_to_the_website_and_its_legal_notice(
     client.force_login(user)
 
     for url in (reverse("mampio:home"), reverse("mampio:detail", args=[shopping_list.pk])):
-        with translation.override(language):
+        with browser_language(client, language):
             content = client.get(url).content.decode()
         links = footer(content)
         for snippet in expected:
@@ -64,7 +65,7 @@ def test_signed_in_header_links_to_the_blog_in_the_active_language(
 ):
     client.force_login(user)
 
-    with translation.override(language):
+    with browser_language(client, language):
         content = client.get(reverse("mampio:home")).content.decode()
 
     header = content.split('<nav class="navbar', 1)[1].split("</nav>", 1)[0]

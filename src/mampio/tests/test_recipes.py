@@ -6,11 +6,12 @@ import json
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
-from django.utils import timezone, translation
+from django.utils import timezone
 from PIL import Image
 from rest_framework.authtoken.models import Token
 from mampio.models import Recipe, ShoppingList
 from mampio.services import add_recipe_ingredients_to_list, create_recipe, reorder_recipes
+from mampio.tests.language import browser_language
 
 
 EMPTY_EDITOR_LINES = {"ingredients-TOTAL_FORMS": "0", "ingredients-INITIAL_FORMS": "0", "steps-TOTAL_FORMS": "0", "steps-INITIAL_FORMS": "0"}
@@ -112,7 +113,7 @@ def test_recipe_stores_calories_protein_and_preparation_time(client, user):
     assert "recipe-card-facts" not in detail
     assert "0 ingredients" not in overview
 
-    with translation.override("de"):
+    with browser_language(client, "de"):
         german = client.get(reverse("mampio:recipe-detail", args=[recipe.pk])).content.decode()
         form = client.get(reverse("mampio:recipe-update", args=[recipe.pk])).content.decode()
     assert "12 g Proteine" in german
@@ -527,7 +528,7 @@ def test_recipe_pdf_download_respects_active_ui_language(client, user):
     recipe = create_recipe(user, title="Pancakes", ingredients=[{"name": "Flour"}])
     client.force_login(user)
 
-    with translation.override("de"):
+    with browser_language(client, "de"):
         detail = client.get(reverse("mampio:recipe-detail", args=[recipe.pk])).content.decode()
         response = client.get(reverse("mampio:recipe-pdf", args=[recipe.pk]))
 

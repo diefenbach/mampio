@@ -2,8 +2,8 @@
 
 import pytest
 from django.urls import reverse
-from django.utils import translation
 
+from mampio.tests.language import browser_language
 from mampio.models import ShoppingItem
 
 
@@ -29,7 +29,7 @@ def test_item_validation_response_keeps_values_and_marks_422(client, user, shopp
 @pytest.mark.parametrize("language", ["en", "de"])
 def test_browser_save_error_message_is_translated(client, user, shopping_list, language):
     client.force_login(user)
-    with translation.override(language):
+    with browser_language(client, language):
         content = client.get(reverse("mampio:detail", args=[shopping_list.pk])).content.decode()
     message = "Your changes could not be saved." if language == "en" else "Deine Änderungen konnten nicht gespeichert werden."
     assert message in content
