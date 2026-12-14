@@ -17,7 +17,7 @@ COUNT_LIMIT = 2147483647
 SERVINGS_LIMIT = 100
 DEFAULT_LIST_LIMIT = 50
 MAX_LIST_LIMIT = 200
-NUTRITION_FIELDS = ("calories", "protein", "carbohydrates", "fat", "preparation_minutes")
+NUTRITION_FIELDS = ("calories", "protein", "carbohydrates", "fiber", "fat", "preparation_minutes")
 RECIPE_FIELDS = ("title", "description", "image_url", "servings", *NUTRITION_FIELDS)
 
 

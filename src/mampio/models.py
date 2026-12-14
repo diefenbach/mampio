@@ -240,6 +240,7 @@ class Recipe(models.Model):
     calories = models.PositiveIntegerField(_("calories"), null=True, blank=True)
     protein = models.PositiveIntegerField(_("protein"), null=True, blank=True)
     carbohydrates = models.PositiveIntegerField(_("carbohydrates"), null=True, blank=True)
+    fiber = models.PositiveIntegerField(_("fiber"), null=True, blank=True)
     fat = models.PositiveIntegerField(_("fat"), null=True, blank=True)
     preparation_minutes = models.PositiveIntegerField(_("preparation time"), null=True, blank=True)
     servings = models.PositiveSmallIntegerField(
