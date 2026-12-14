@@ -30,6 +30,7 @@ from .recipe_pdf import build_recipe_pdf
 from .views import save_form_fields
 from .services import (
     copy_recipe_to_list,
+    delete_file_on_commit,
     recipe_servings,
     scaled_ingredients,
     ServiceError,
@@ -165,7 +166,7 @@ class RecipeUpdateView(UserRecipeMixin, View):
         Invalid input re-renders the editor with 422; HTMX requests get the target page directly.
         """
         recipe = get_object_or_404(self.get_queryset(), pk=pk)
-        previous_url = recipe.image_url
+        previous_url, previous_image = recipe.image_url, recipe.image
         form = RecipeForm(request.POST, request.FILES, instance=recipe)
         ingredients = RecipeIngredientEditorFormSet(request.POST, instance=recipe, prefix="ingredients")
         steps = RecipeStepEditorFormSet(request.POST, instance=recipe, prefix="steps")
@@ -175,6 +176,8 @@ class RecipeUpdateView(UserRecipeMixin, View):
                 save_form_fields(form)
                 ingredients.save_ordered()
                 steps.save_ordered()
+                if previous_image.name != recipe.image.name:
+                    delete_file_on_commit(previous_image)
                 sync_recipe_image(recipe, previous_url=previous_url, uploaded=bool(request.FILES.get("image")))
             messages.success(request, _("Recipe updated."))
             if recipe.image_download_error:

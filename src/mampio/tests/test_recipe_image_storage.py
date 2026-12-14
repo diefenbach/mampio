@@ -1,8 +1,8 @@
 """Recipe image URLs are downloaded once and stored, through every entry point; failures are
-reported without losing the recipe.
+reported without losing the recipe; image files leave storage with their recipe.
 
 The network fetch is faked by the `fetch_image` / `image_server` fixtures (conftest). These tests
-use real transactions, because downloads run when the transaction commits.
+use real transactions, because downloads and file deletions run when the transaction commits.
 """
 
 import io
@@ -10,9 +10,10 @@ import json
 import logging
 
 import pytest
+from django.contrib.auth import get_user_model
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import connection
+from django.db import connection, transaction
 from django.urls import reverse
 from django.utils import translation
 from django.utils.translation import gettext_lazy as _
@@ -292,3 +293,79 @@ def test_a_download_is_dropped_when_the_recipe_changed_meanwhile(user, fetch_ima
         assert recipe is not None and recipe.image.name == "recipes/uploaded-meanwhile.png"
     else:
         assert recipe is None
+
+
+# Image files leave storage with their recipe
+
+
+@pytest.mark.parametrize("entry", ["web", "api", "mcp"])
+def test_deleting_a_recipe_deletes_its_image_file(client, api, mcp, user, image_server, entry):
+    recipe = create_recipe(user, title="Soup", image_url="https://example.com/soup.jpg")
+    stored = recipe.image.name
+    assert default_storage.exists(stored)
+
+    if entry == "web":
+        client.force_login(user)
+        client.post(reverse("mampio:recipe-delete", args=[recipe.pk]))
+    elif entry == "api":
+        api("delete", reverse("recipe-detail", args=[recipe.pk]))
+    else:
+        server.delete_recipe(ctx=mcp, recipe_id=recipe.pk)
+
+    assert not Recipe.objects.filter(pk=recipe.pk).exists()
+    assert not default_storage.exists(stored)
+
+
+def test_deleting_a_user_deletes_their_recipe_images(user, image_server):
+    stored = create_recipe(user, title="Soup", image_url="https://example.com/soup.jpg").image.name
+
+    get_user_model().objects.filter(pk=user.pk).delete()
+
+    assert not default_storage.exists(stored)
+
+
+def test_a_rolled_back_delete_keeps_the_image_file(user, image_server):
+    recipe = create_recipe(user, title="Soup", image_url="https://example.com/soup.jpg")
+    pk, stored = recipe.pk, recipe.image.name
+
+    with pytest.raises(RuntimeError), transaction.atomic():
+        recipe.delete()
+        raise RuntimeError
+
+    assert Recipe.objects.filter(pk=pk).exists()
+    assert default_storage.exists(stored)
+
+
+@pytest.mark.parametrize("change", ["replace", "clear"])
+def test_replacing_or_clearing_an_uploaded_image_deletes_the_old_file(client, user, change):
+    recipe = create_recipe(user, title="Soup")
+    client.force_login(user)
+    url = reverse("mampio:recipe-update", args=[recipe.pk])
+    client.post(url, editor_data(recipe, image=upload("old.png")))
+    recipe.refresh_from_db()
+    old = recipe.image.name
+
+    extra = {"image": upload("new.png")} if change == "replace" else {"image-clear": "on"}
+    client.post(url, editor_data(recipe, **extra))
+
+    recipe.refresh_from_db()
+    assert not default_storage.exists(old)
+    assert bool(recipe.image) is (change == "replace")
+    if recipe.image:
+        assert default_storage.exists(recipe.image.name)
+
+
+def test_an_editor_save_that_fails_validation_keeps_the_old_file(client, user):
+    recipe = create_recipe(user, title="Soup")
+    client.force_login(user)
+    url = reverse("mampio:recipe-update", args=[recipe.pk])
+    client.post(url, editor_data(recipe, image=upload("old.png")))
+    recipe.refresh_from_db()
+    old = recipe.image.name
+
+    response = client.post(url, editor_data(recipe, title="", **{"image-clear": "on"}))
+
+    assert response.status_code == 422
+    recipe.refresh_from_db()
+    assert recipe.image.name == old
+    assert default_storage.exists(old)
