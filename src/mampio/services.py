@@ -1306,7 +1306,7 @@ def add_meal_plan_week_to_list(
             user=user, date__in=dates, recipe__isnull=False
         ).select_related("recipe")
     }
-    planned = [entries[day].recipe for day in dates if day in entries and entries[day].recipe]
+    planned = [recipe for day in dates if day in entries and (recipe := entries[day].recipe) is not None]
     if not planned:
         raise ServiceError(_("This week has no planned recipes yet."))
 
