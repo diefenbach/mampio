@@ -156,6 +156,7 @@ def test_mcp_recipe_tool_does_not_accept_a_user_argument():
         "calories",
         "protein",
         "carbohydrates",
+        "fiber",
         "fat",
         "preparation_minutes",
         "servings",

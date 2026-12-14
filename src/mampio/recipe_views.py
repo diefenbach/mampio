@@ -81,7 +81,11 @@ class RecipeListView(LoginRequiredMixin, View):
 
 
 class RecipeFavoriteView(UserRecipeMixin, View):
-    """Set the favorite state of an owned recipe and return to its originating page."""
+    """Set the favorite state of an owned recipe.
+
+    An HTMX request gets the re-rendered favourite button; a plain form post is redirected back to its
+    originating page.
+    """
 
     def post(self, request, pk):
         """Mark or unmark the recipe as favourite (is_favorite 0 or 1) and return to the detail page
@@ -92,6 +96,13 @@ class RecipeFavoriteView(UserRecipeMixin, View):
         if value not in {"0", "1"}:
             return HttpResponseBadRequest(_("Invalid request."))
         set_owned_recipe_favorite(request.user, recipe_id=recipe.pk, is_favorite=value == "1")
+        if request.headers.get("HX-Request") == "true":
+            recipe.refresh_from_db(fields=["is_favorite"])
+            return render(request, "mampio/components/favorite_button.html", {
+                "recipe": recipe,
+                "favorite_return_to": request.POST.get("return_to", ""),
+                "search_query": request.POST.get("q", "").strip(),
+            })
         if request.POST.get("return_to") == "detail":
             return redirect("mampio:recipe-detail", pk=recipe.pk)
         parameters = {}
