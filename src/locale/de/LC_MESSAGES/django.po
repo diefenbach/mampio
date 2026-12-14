@@ -1474,6 +1474,63 @@ msgstr "Aufräumen"
 msgid "Editor actions"
 msgstr "Bearbeitungsaktionen"
 
+msgid "Delete account"
+msgstr "Konto löschen"
+
+msgid "Current password"
+msgstr "Aktuelles Passwort"
+
+msgid "Your email address"
+msgstr "Deine E-Mail-Adresse"
+
+msgid "The password is not correct."
+msgstr "Das Passwort ist nicht korrekt."
+
+msgid "The email address does not match your account."
+msgstr "Die E-Mail-Adresse passt nicht zu deinem Konto."
+
+msgid "Your account has been deleted."
+msgstr "Dein Konto wurde gelöscht."
+
+msgid "Deleting your account removes the following for good:"
+msgstr "Wenn du dein Konto löschst, wird Folgendes endgültig entfernt:"
+
+msgid "all shopping lists and their items"
+msgstr "alle Einkaufslisten und ihre Einträge"
+
+msgid "your articles and departments"
+msgstr "deine Artikel und Abteilungen"
+
+msgid "all recipes, including uploaded images"
+msgstr "alle Rezepte, einschließlich hochgeladener Bilder"
+
+msgid "your meal plan"
+msgstr "dein Wochenplan"
+
+msgid "API tokens and MCP access (for example, Claude)"
+msgstr "API-Tokens und MCP-Zugang (zum Beispiel Claude)"
+
+msgid "the account itself"
+msgstr "das Konto selbst"
+
+msgid "This cannot be undone."
+msgstr "Das lässt sich nicht rückgängig machen."
+
+#, python-format
+msgid ""
+"If you want to keep your lists and recipes, <a href=\"%(export_url)s\">export "
+"them as JSON</a> first."
+msgstr ""
+"Wenn du deine Listen und Rezepte behalten willst, <a href=\"%(export_url)s\">"
+"exportiere sie vorher als JSON</a>."
+
+msgid "Your account has no password. Type your email address to confirm."
+msgstr ""
+"Dein Konto hat kein Passwort. Gib zur Bestätigung deine E-Mail-Adresse ein."
+
+msgid "Delete my account"
+msgstr "Mein Konto löschen"
+
 msgid "The image server could not be found."
 msgstr "Der Bildserver wurde nicht gefunden."
 
