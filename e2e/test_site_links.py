@@ -1,4 +1,4 @@
-"""Browser tests of the links to the website (the blog and the footer)."""
+"""Browser tests of the links to the website (the blog and the footer) and of the form error alert."""
 
 import pytest
 from playwright.sync_api import expect
@@ -42,3 +42,19 @@ def test_footer_is_not_hidden_behind_the_action_bar(authenticated_page, user, li
     bar_box = page.locator("#recipe-actions").bounding_box()
     assert link_box is not None and bar_box is not None
     assert link_box["y"] + link_box["height"] <= bar_box["y"]
+
+
+def test_form_error_alert_has_even_padding(page, live_server, user):
+    page.goto(f"{live_server.url}/accounts/login/")
+    page.get_by_label("Email").fill(user.email)
+    page.get_by_label("Password").fill("wrong-password")
+    page.get_by_role("button", name="Sign in").click()
+
+    alert = page.get_by_role("alert").filter(has=page.locator(".errorlist"))
+    expect(alert).to_be_visible()
+    alert_box = alert.bounding_box()
+    errors_box = alert.locator(".errorlist").bounding_box()
+    assert alert_box is not None and errors_box is not None
+    top_gap = errors_box["y"] - alert_box["y"]
+    bottom_gap = alert_box["y"] + alert_box["height"] - (errors_box["y"] + errors_box["height"])
+    assert abs(top_gap - bottom_gap) <= 1

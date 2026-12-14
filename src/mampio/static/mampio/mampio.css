@@ -407,6 +407,7 @@ textarea:not(.form-control) {
 #steps { counter-reset: step; }
 #steps .step-number::before { counter-increment: step; content: counter(step) "."; margin-inline-end: .35rem; }
 .errorlist { color: #b02a37; list-style: none; padding: 0; font-size: .875rem; }
+.alert > :last-child { margin-bottom: 0; }
 .alert[data-autohide] {
   overflow: hidden;
   max-height: 8rem;
