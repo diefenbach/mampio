@@ -387,7 +387,7 @@ def create_recipe(
     ingredients: list[IngredientInput] | None = None,
     steps: list[StepInput] | None = None,
 ) -> dict:
-    """Create a recipe for the authenticated user. image_url, calories, protein, carbohydrates, fat, preparation_minutes and servings (the number of servings the quantities are for) are optional."""
+    """Create a recipe for the authenticated user. image_url, calories, protein, carbohydrates, fat, preparation_minutes and servings (the number of servings the quantities are for) are optional. An image_url is downloaded once and stored; if that fails, the recipe is still created and the response carries image_download_error."""
     user = user_from_authorization(_authorization(ctx))
     try:
         recipe = save_recipe(
@@ -423,7 +423,7 @@ def update_recipe(
     recipe_id: Annotated[int, Field(ge=1)] | None = None,
     recipe_title: Annotated[str, Field(max_length=NAME_LIMIT)] = "",
 ) -> dict:
-    """Edit an owned recipe by id or unique title. Omitted changes are preserved. Null clears numeric values; empty strings clear description/image_url. Supplied ingredients/steps replace the entire collection; [] clears it."""
+    """Edit an owned recipe by id or unique title. Omitted changes are preserved. Null clears numeric values; empty strings clear description/image_url. A new image_url is downloaded and stored (image_download_error says why it failed). Supplied ingredients/steps replace the entire collection; [] clears it."""
     return _recipe_payload(_run_update(ctx, changes, RecipeUpdateInput, update_owned_recipe,
                                       recipe_id=recipe_id, recipe_title=recipe_title))
 

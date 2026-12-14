@@ -269,12 +269,16 @@ class Recipe(models.Model):
             _place_new_record_first(self)
             return super().save(*args, **kwargs)
 
+    # Not a database field: the reason the last image download failed during this request, for
+    # the API and MCP response (set by services.download_recipe_image).
+    image_download_error = ""
+
     @property
     def picture_url(self) -> str:
-        """Uploaded image when one is set, otherwise the image URL."""
+        """URL of the stored image (uploaded or downloaded), or "" for the placeholder."""
         if self.image:
             return self.image.url
-        return self.image_url
+        return ""
 
 
 class MealPlanEntry(models.Model):
