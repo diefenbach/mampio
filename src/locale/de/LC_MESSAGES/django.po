@@ -1473,3 +1473,9 @@ msgstr "Aufräumen"
 
 msgid "Editor actions"
 msgstr "Bearbeitungsaktionen"
+
+msgid "Blog"
+msgstr "Blog"
+
+msgid "Legal notice & privacy"
+msgstr "Impressum & Datenschutz"
