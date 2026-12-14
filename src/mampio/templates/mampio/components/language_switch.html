@@ -1,0 +1,18 @@
+{% load i18n %}
+{% comment %}
+Chooses the interface language with Django's set_language view, which stores it in a cookie that wins over the
+browser language. Each language is named in its own language. Include with button_class for the buttons' style.
+{% endcomment %}
+{% get_current_language as current_language %}
+{% get_available_languages as available_languages %}
+{% get_language_info_list for available_languages as languages %}
+<form class="language-switch" method="post" action="{% url 'set_language' %}" aria-label="{% translate 'Language' %}">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  {% for language in languages %}
+    <button class="{{ button_class }}" type="submit" name="language" value="{{ language.code }}" lang="{{ language.code }}"{% if language.code == current_language %} aria-current="true"{% endif %}>
+      <i class="bi bi-check2{% if language.code != current_language %} invisible{% endif %}" aria-hidden="true"></i>
+      <span>{{ language.name_local }}</span>
+    </button>
+  {% endfor %}
+</form>
