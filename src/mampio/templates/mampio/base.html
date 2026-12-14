@@ -109,6 +109,12 @@
     {% endif %}
     {% block main %}{% block content %}{% endblock %}{% endblock %}
   </main>
+  <footer class="app-footer">
+    <div class="container d-flex flex-wrap justify-content-center gap-3">
+      <a href="{% if LANGUAGE_CODE == 'de' %}https://mampio.com/de/{% else %}https://mampio.com/{% endif %}">mampio.com</a>
+      <a href="{% if LANGUAGE_CODE == 'de' %}https://mampio.com/de/impressum.html{% else %}https://mampio.com/imprint.html{% endif %}">{% translate "Legal notice & privacy" %}</a>
+    </div>
+  </footer>
   <script src="{% static 'mampio/vendor/bootstrap/js/bootstrap.bundle.min.js' %}"></script>
   <script type="module" src="{% static 'mampio/mampio.js' %}"></script>
   {% block scripts %}{% endblock %}

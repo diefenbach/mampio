@@ -1,7 +1,9 @@
-"""Browser tests of the link to the website blog."""
+"""Browser tests of the links to the website (the blog and the footer)."""
 
 import pytest
 from playwright.sync_api import expect
+
+from mampio.services import create_recipe
 
 pytestmark = [pytest.mark.e2e, pytest.mark.django_db(transaction=True)]
 
@@ -24,3 +26,19 @@ def test_blog_is_in_the_account_menu_on_a_phone(authenticated_page, user):
     blog = page.locator(".dropdown-menu").get_by_role("link", name="Blog", exact=True)
     expect(blog).to_be_visible()
     expect(blog).to_have_attribute("href", "https://mampio.com/blog/")
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_footer_is_not_hidden_behind_the_action_bar(authenticated_page, user, live_server, width):
+    recipe = create_recipe(user, title="Soup")
+    page = authenticated_page
+    page.set_viewport_size({"width": width, "height": 844})
+    page.goto(f"{live_server.url}/recipes/{recipe.pk}/")
+    page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+
+    link = page.locator("footer").get_by_role("link", name="Legal notice & privacy")
+    expect(link).to_be_in_viewport()
+    link_box = link.bounding_box()
+    bar_box = page.locator("#recipe-actions").bounding_box()
+    assert link_box is not None and bar_box is not None
+    assert link_box["y"] + link_box["height"] <= bar_box["y"]
