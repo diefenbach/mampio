@@ -26,4 +26,4 @@ development
 
 ## Source
 
-The code lives at [github.com/diefenbach/mampio](https://github.com/diefenbach/mampio). English is the source language. German is the default interface language.
+The code lives at [github.com/diefenbach/mampio](https://github.com/diefenbach/mampio). English is the source language. The interface is English when the browser prefers English and German otherwise.

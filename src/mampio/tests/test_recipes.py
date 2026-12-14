@@ -6,11 +6,12 @@ import json
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
-from django.utils import timezone, translation
+from django.utils import timezone
 from PIL import Image
 from rest_framework.authtoken.models import Token
 from mampio.models import Recipe, ShoppingList
 from mampio.services import add_recipe_ingredients_to_list, create_recipe, reorder_recipes
+from mampio.tests.language import browser_language
 
 
 EMPTY_EDITOR_LINES = {"ingredients-TOTAL_FORMS": "0", "ingredients-INITIAL_FORMS": "0", "steps-TOTAL_FORMS": "0", "steps-INITIAL_FORMS": "0"}
@@ -22,21 +23,26 @@ def png_upload():
 
 
 @pytest.mark.django_db
-def test_recipe_belongs_to_its_user_and_keeps_line_order(user, other_user):
-    recipe = create_recipe(
-        user,
-        title="  Pancakes  ",
-        description="Sunday breakfast",
-        image_url="https://example.com/pancakes.jpg",
-        ingredients=[{"name": "Flour", "quantity": "200 g"}, {"name": "Eggs", "quantity": "2"}],
-        steps=[{"text": "Mix"}, {"text": "Fry"}],
-    )
+def test_recipe_belongs_to_its_user_and_keeps_line_order(
+    user, other_user, image_server, django_capture_on_commit_callbacks
+):
+    with django_capture_on_commit_callbacks(execute=True):
+        recipe = create_recipe(
+            user,
+            title="  Pancakes  ",
+            description="Sunday breakfast",
+            image_url="https://example.com/pancakes.jpg",
+            ingredients=[{"name": "Flour", "quantity": "200 g"}, {"name": "Eggs", "quantity": "2"}],
+            steps=[{"text": "Mix"}, {"text": "Fry"}],
+        )
 
     assert recipe.user == user
     assert recipe.title == "Pancakes"
     assert list(recipe.ingredients.values_list("name", "quantity")) == [("Flour", "200 g"), ("Eggs", "2")]
     assert list(recipe.steps.values_list("text", flat=True)) == ["Mix", "Fry"]
-    assert recipe.picture_url == "https://example.com/pancakes.jpg"
+    image_server.assert_called_once_with("https://example.com/pancakes.jpg")
+    assert recipe.picture_url.startswith("/media/recipes/downloaded/")
+    assert recipe.image_url == "https://example.com/pancakes.jpg"
     assert recipe.calories is None
     assert recipe.protein is None
     assert recipe.carbohydrates is None
@@ -112,7 +118,7 @@ def test_recipe_stores_calories_protein_and_preparation_time(client, user):
     assert "recipe-card-facts" not in detail
     assert "0 ingredients" not in overview
 
-    with translation.override("de"):
+    with browser_language(client, "de"):
         german = client.get(reverse("mampio:recipe-detail", args=[recipe.pk])).content.decode()
         form = client.get(reverse("mampio:recipe-update", args=[recipe.pk])).content.decode()
     assert "12 g Proteine" in german
@@ -203,9 +209,12 @@ def test_a_new_recipe_is_placed_first_and_the_overview_can_be_reordered(client, 
 
 
 @pytest.mark.django_db
-def test_recipe_without_a_picture_uses_the_placeholder_and_the_card_opens_from_the_image(client, user):
+def test_recipe_without_a_picture_uses_the_placeholder_and_the_card_opens_from_the_image(
+    client, user, image_server, django_capture_on_commit_callbacks
+):
     plain = create_recipe(user, title="Pancakes")
-    pictured = create_recipe(user, title="Soup", image_url="https://example.com/soup.jpg")
+    with django_capture_on_commit_callbacks(execute=True):
+        pictured = create_recipe(user, title="Soup", image_url="https://example.com/soup.jpg")
     client.force_login(user)
 
     overview = client.get(reverse("mampio:recipes")).content.decode()
@@ -213,7 +222,10 @@ def test_recipe_without_a_picture_uses_the_placeholder_and_the_card_opens_from_t
     pictured_card = overview.split(f'data-list-id="{pictured.pk}"', 1)[1].split("data-list-id=", 1)[0]
     assert 'class="card h-100 shadow-sm list-card position-relative"' in plain_card
     assert 'src="/static/mampio/recipe-placeholder.svg"' in plain_card
-    assert 'src="https://example.com/soup.jpg"' in pictured_card
+    pictured.refresh_from_db()
+    assert f'src="{pictured.image.url}"' in pictured_card
+    assert pictured.image.url.startswith("/media/recipes/downloaded/")
+    assert "https://example.com/soup.jpg" not in overview
     assert "recipe-placeholder.svg" not in pictured_card
 
     detail = client.get(reverse("mampio:recipe-detail", args=[plain.pk])).content.decode()
@@ -340,8 +352,8 @@ def test_recipe_json_import_accepts_an_image_url(client, user):
     assert recipe.steps.get().text == "Fry"
 
 
-@pytest.mark.django_db
-def test_api_recipes_stay_with_the_token_owner(client, user, other_user):
+@pytest.mark.django_db(transaction=True)
+def test_api_recipes_stay_with_the_token_owner(client, user, other_user, image_server):
     token = Token.objects.create(user=user)
     headers = {"HTTP_AUTHORIZATION": f"Bearer {token.key}"}
     created = client.post(
@@ -362,7 +374,9 @@ def test_api_recipes_stay_with_the_token_owner(client, user, other_user):
     )
     assert created.status_code == 201
     body = created.json()
-    assert body["picture_url"] == "https://example.com/pancakes.jpg"
+    image_server.assert_called_once_with("https://example.com/pancakes.jpg")
+    assert body["picture_url"].startswith("http://testserver/media/recipes/downloaded/")
+    assert "image_download_error" not in body
     assert body["calories"] == 450
     assert body["protein"] == 12
     assert body["carbohydrates"] == 55
@@ -527,7 +541,7 @@ def test_recipe_pdf_download_respects_active_ui_language(client, user):
     recipe = create_recipe(user, title="Pancakes", ingredients=[{"name": "Flour"}])
     client.force_login(user)
 
-    with translation.override("de"):
+    with browser_language(client, "de"):
         detail = client.get(reverse("mampio:recipe-detail", args=[recipe.pk])).content.decode()
         response = client.get(reverse("mampio:recipe-pdf", args=[recipe.pk]))
 

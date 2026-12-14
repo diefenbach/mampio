@@ -1,5 +1,5 @@
 {% extends "mampio/base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% block title %}{% if object %}{% translate "Edit recipe" %}{% else %}{% translate "New recipe" %}{% endif %} · Mampio{% endblock %}
 {% block content %}
 <div class="row justify-content-center">
@@ -9,14 +9,14 @@
       <div class="card-body">
         {% csrf_token %}
         <div class="row">
-        {% for field in form %}
+        {% for field in form %}{% if field.name != "image" and field.name != "image_url" %}
           <div class="mb-3 {% if field.field.widget.input_type == 'number' %}col-6 col-md-4{% else %}col-12{% endif %}">
             <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
             {{ field }}
-            {% if field.name == "image_url" %}<div class="form-text">{% translate "Used when no image file is uploaded." %}</div>{% endif %}
             {{ field.errors }}
           </div>
-        {% endfor %}
+        {% endif %}{% endfor %}
+        {% include "mampio/components/recipe_image_field.html" %}
         </div>
       </div>
       <div class="card-footer bg-white d-flex gap-2">
@@ -32,4 +32,7 @@
     </form>
   </div>
 </div>
+{% endblock %}
+{% block scripts %}
+<script type="module" src="{% static 'mampio/image-drop.js' %}"></script>
 {% endblock %}

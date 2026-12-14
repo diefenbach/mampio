@@ -4,10 +4,10 @@ from datetime import date
 
 import pytest
 from django.urls import reverse
-from django.utils import translation
 
 from mampio.models import MealPlanEntry
 from mampio.services import create_recipe, set_meal_plan_recipe
+from mampio.tests.language import browser_language
 
 
 @pytest.mark.django_db
@@ -76,7 +76,7 @@ def test_recipe_planning_requires_login_and_post(client, user):
 def test_recipe_planning_modal_uses_a_native_datepicker_and_german_labels(client, user):
     recipe = create_recipe(user, title="Soup")
     client.force_login(user)
-    with translation.override("de"):
+    with browser_language(client, "de"):
         response = client.get(reverse("mampio:recipe-detail", args=[recipe.pk]))
     content = response.content.decode()
     assert 'type="date"' in content

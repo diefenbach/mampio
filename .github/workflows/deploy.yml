@@ -12,6 +12,9 @@ name: Deploy
 #   DEPLOY_SSH_KEY     private key; its public key is in the server's ~/.ssh/authorized_keys, restricted with
 #                      command="/home/iqpp/iqpp_prod/scripts/deploy.sh --only mampio" (it can deploy only mampio)
 #   DEPLOY_KNOWN_HOSTS the server's host key line (ssh-keyscan -p 22 46.101.162.117)
+#   TS_OAUTH_CLIENT_ID, TS_OAUTH_SECRET  Tailscale OAuth client; the job joins the tailnet and connects to
+#                      100.106.163.123 (Tailscale IP of iqpp), port 65237. SSH is closed from outside since 08.12.2026.
+#                      HostKeyAlias keeps the known_hosts line of the public address valid (same host key).
 
 on:
   workflow_call:
@@ -41,6 +44,15 @@ jobs:
       name: production
       url: https://app.mampio.com/
     steps:
+      - name: Join the tailnet
+        # Temporary (ephemeral) node with tag:ci; the tailnet policy lets tag:ci reach only sshd (port 65237) on the
+        # servers. Secrets TS_OAUTH_CLIENT_ID / TS_OAUTH_SECRET: OAuth client "GitHub Deploy" (Auth Keys: Write).
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
       - name: Run deploy script on the server
         env:
           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
@@ -51,5 +63,5 @@ jobs:
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          ssh -i ~/.ssh/deploy -p 22 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes \
-            iqpp@46.101.162.117 deploy mampio "$TAG"
+          ssh -i ~/.ssh/deploy -p 65237 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectionAttempts=3 \
+            -o HostKeyAlias='46.101.162.117' iqpp@100.106.163.123 deploy mampio "$TAG"

@@ -1,0 +1,60 @@
+"""Browser tests of the links to the website (the blog and the footer) and of the form error alert."""
+
+import pytest
+from playwright.sync_api import expect
+
+from mampio.services import create_recipe
+
+pytestmark = [pytest.mark.e2e, pytest.mark.django_db(transaction=True)]
+
+
+def test_blog_is_a_navigation_button_on_wide_screens(authenticated_page):
+    page = authenticated_page
+    page.set_viewport_size({"width": 1280, "height": 844})
+
+    blog = page.locator(".navbar").get_by_role("link", name="Blog", exact=True)
+    expect(blog).to_be_visible()
+    expect(blog).to_have_attribute("href", "https://mampio.com/blog/")
+
+
+def test_blog_is_in_the_account_menu_on_a_phone(authenticated_page, user):
+    page = authenticated_page
+    page.set_viewport_size({"width": 360, "height": 844})
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+    page.get_by_role("button", name=user.email, exact=True).click()
+    blog = page.locator(".dropdown-menu").get_by_role("link", name="Blog", exact=True)
+    expect(blog).to_be_visible()
+    expect(blog).to_have_attribute("href", "https://mampio.com/blog/")
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_footer_is_not_hidden_behind_the_action_bar(authenticated_page, user, live_server, width):
+    recipe = create_recipe(user, title="Soup")
+    page = authenticated_page
+    page.set_viewport_size({"width": width, "height": 844})
+    page.goto(f"{live_server.url}/recipes/{recipe.pk}/")
+    page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+
+    link = page.locator("footer").get_by_role("link", name="Legal notice & privacy")
+    expect(link).to_be_in_viewport()
+    link_box = link.bounding_box()
+    bar_box = page.locator("#recipe-actions").bounding_box()
+    assert link_box is not None and bar_box is not None
+    assert link_box["y"] + link_box["height"] <= bar_box["y"]
+
+
+def test_form_error_alert_has_even_padding(page, live_server, user):
+    page.goto(f"{live_server.url}/accounts/login/")
+    page.get_by_label("Email").fill(user.email)
+    page.get_by_label("Password").fill("wrong-password")
+    page.get_by_role("button", name="Sign in").click()
+
+    alert = page.get_by_role("alert").filter(has=page.locator(".errorlist"))
+    expect(alert).to_be_visible()
+    alert_box = alert.bounding_box()
+    errors_box = alert.locator(".errorlist").bounding_box()
+    assert alert_box is not None and errors_box is not None
+    top_gap = errors_box["y"] - alert_box["y"]
+    bottom_gap = alert_box["y"] + alert_box["height"] - (errors_box["y"] + errors_box["height"])
+    assert abs(top_gap - bottom_gap) <= 1
