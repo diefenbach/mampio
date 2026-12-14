@@ -373,6 +373,7 @@ class RecipeSerializer(StrictUpdateSerializer):
     calories = WholeNumberField(required=False, allow_null=True, min_value=0, max_value=COUNT_LIMIT)
     protein = WholeNumberField(required=False, allow_null=True, min_value=0, max_value=COUNT_LIMIT)
     carbohydrates = WholeNumberField(required=False, allow_null=True, min_value=0, max_value=COUNT_LIMIT)
+    fiber = WholeNumberField(required=False, allow_null=True, min_value=0, max_value=COUNT_LIMIT)
     fat = WholeNumberField(required=False, allow_null=True, min_value=0, max_value=COUNT_LIMIT)
     preparation_minutes = WholeNumberField(required=False, allow_null=True, min_value=0, max_value=COUNT_LIMIT)
     servings = WholeNumberField(required=False, allow_null=True, min_value=1, max_value=SERVINGS_LIMIT)
@@ -399,6 +400,7 @@ class RecipeSerializer(StrictUpdateSerializer):
             "calories",
             "protein",
             "carbohydrates",
+            "fiber",
             "fat",
             "preparation_minutes",
             "servings",

@@ -31,13 +31,13 @@ The checked-state convenience tool and general item update use the same service 
 | `list_shopping_lists` | Read the token owner's lists and items. |
 | `list_recipes` | Read the token owner's recipes, ingredients, and steps. |
 | `list_shopping_items` | Read entries across all owned shopping lists, including their list IDs. |
-| `get_recipe` | Read one owned `recipe_id`, including ingredients, steps and metadata. |
+| `get_recipe` | Read one owned `recipe_id`, including ingredients, steps, nutrition (`calories`, `protein`, `carbohydrates`, `fiber`, `fat`) and metadata. |
 | `get_shopping_list` | Read one existing owned `list_id`, including items. Never creates a list. |
 | `get_shopping_item` | Read one owned list entry by `item_id`. |
 | `get_article` | Read one owned saved article by `article_id`. |
 | `get_department` | Read one owned department by `department_id`. |
 | `create_shopping_list` | Create a list. Confirm `title`, an ISO `date`, and `items` first. |
-| `create_recipe` | Create a recipe. Confirm `title`, `ingredients`, and `steps` first. `image_url`, `calories`, `protein`, `carbohydrates`, `fat`, `preparation_minutes`, and `servings` are optional. |
+| `create_recipe` | Create a recipe. Confirm `title`, `ingredients`, and `steps` first. `image_url`, `calories`, `protein`, `carbohydrates`, `fiber`, `fat`, `preparation_minutes`, and `servings` are optional. |
 | `update_recipe` | Edit an owned recipe by `recipe_id` or unique `recipe_title`. Pass only fields to change in `changes`; omitted fields are preserved. |
 | `update_shopping_item` | Edit an owned `item_id` using `changes` (`name`, `quantity`, `department`, `checked`). Quantity replaces the previous amount. |
 | `delete_shopping_item` | Delete an owned shopping entry by `item_id`, retaining its list and saved article. Missing or foreign IDs return an error. |
@@ -72,7 +72,7 @@ Use `list_recipes` to find the recipe, then call `update_recipe` with its `recip
 
 For example, `{"recipe_id": 11, "changes": {"fat": 65, "carbohydrates": 50}}` updates only those two nutrition fields. These are illustrative values, not calculated nutrition facts.
 
-`changes` accepts `title`, `description`, `image_url`, `calories`, `protein`, `carbohydrates`, `fat`, `preparation_minutes`, `servings`, `ingredients`, and `steps`. Omitted fields remain unchanged. Explicit `null` clears a numeric field; zero is stored as zero. Empty strings clear the description or image URL. A title must remain non-empty. Supplied ingredient and step arrays replace the entire corresponding collection; `[]` removes all entries. An empty `changes` object preserves the recipe. Invalid changes leave the entire recipe unchanged. Repeating the same update is idempotent.
+`changes` accepts `title`, `description`, `image_url`, `calories`, `protein`, `carbohydrates`, `fiber`, `fat`, `preparation_minutes`, `servings`, `ingredients`, and `steps`. Omitted fields remain unchanged. Explicit `null` clears a numeric field; zero is stored as zero. Empty strings clear the description or image URL. A title must remain non-empty. Supplied ingredient and step arrays replace the entire corresponding collection; `[]` removes all entries. An empty `changes` object preserves the recipe. Invalid changes leave the entire recipe unchanged. Repeating the same update is idempotent.
 
 ## Reading, deleting, sorting and importing
 

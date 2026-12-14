@@ -20,6 +20,9 @@ conventions (`~/Development/agents/AGENTS.md`); where they disagree, this file w
 - Git and pull requests (agents, for application work):
   - Before every commit that touches Python code, run `uv run ruff check src e2e` and `uv run pyright` (same as CI) and fix any findings first.
   - Push with `git push -u origin HEAD:your-branch` so the remote branch name matches the feature branch.
+  - Updating a PR branch before a merge: if merging `origin/main` into it goes through without conflicts and nothing
+    else changes, skip the local `bin/test` run and let CI on the new head decide. Run the local checks only after
+    resolving conflicts or changing code.
   - Open the PR with `gh pr create --base main --head your-branch`.
 - Keep Django model, service, API, permission, and view tests under `src/mampio/tests/`. Put browser journeys in `e2e/`, using Playwright through pytest-playwright. Browser tests run with `uv run pytest`; install Chromium once with `uv run playwright install chromium`.
 - For HTMX state-changing requests outside a form, send Django's CSRF token explicitly. Cover the browser interaction with an E2E test when it is user-visible.
