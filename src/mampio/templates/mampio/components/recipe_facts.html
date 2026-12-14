@@ -1,5 +1,5 @@
 {% load i18n %}
-{% if recipe.calories is not None or recipe.protein is not None or recipe.carbohydrates is not None or recipe.fat is not None or recipe.preparation_minutes is not None %}
+{% if recipe.calories is not None or recipe.protein is not None or recipe.carbohydrates is not None or recipe.fiber is not None or recipe.fat is not None or recipe.preparation_minutes is not None %}
 <div class="{{ facts_class }}">
   <p class="recipe-facts d-flex flex-wrap gap-3 mb-0{% if not compact %} w-100{% endif %}">
     {% if recipe.calories is not None %}
@@ -18,6 +18,12 @@
       <span>
         <i class="bi bi-circle-half" aria-hidden="true"></i>
         {% blocktranslate with carbohydrates=recipe.carbohydrates %}{{ carbohydrates }} g carbohydrates{% endblocktranslate %}
+      </span>
+    {% endif %}
+    {% if not compact and recipe.fiber is not None %}
+      <span>
+        <i class="bi bi-flower1" aria-hidden="true"></i>
+        {% blocktranslate with fiber=recipe.fiber %}{{ fiber }} g fiber{% endblocktranslate %}
       </span>
     {% endif %}
     {% if not compact and recipe.fat is not None %}
