@@ -55,6 +55,7 @@ The body is either an object with a `recipes` array or the array itself. Every r
       "calories": 450,
       "protein": 12,
       "carbohydrates": 55,
+      "fiber": 4,
       "fat": 18,
       "preparation_minutes": 25,
       "servings": 2,
@@ -79,6 +80,7 @@ The body is either an object with a `recipes` array or the array itself. Every r
 | `calories` | no | Whole number of kilocalories. Omit it or send `null` when unknown. |
 | `protein` | no | Whole number of grams of protein. Omit it or send `null` when unknown. |
 | `carbohydrates` | no | Whole number of grams of carbohydrates. Omit it or send `null` when unknown. |
+| `fiber` | no | Whole number of grams of fiber. Omit it or send `null` when unknown; exports from before fiber existed import without it. |
 | `fat` | no | Whole number of grams of fat. Omit it or send `null` when unknown. |
 | `preparation_minutes` | no | Whole number of minutes. Omit it or send `null` when unknown. |
 | `servings` | no | Number of servings the quantities are for, 1 to 100. The recipe page and adding to a list can scale the quantities from it. Omit it or send `null` when unknown. |

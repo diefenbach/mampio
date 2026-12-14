@@ -181,6 +181,7 @@ class RecipeUpdateInput(InputModel):
     calories: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None
     protein: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None
     carbohydrates: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None
+    fiber: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None
     fat: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None
     preparation_minutes: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None
     servings: Annotated[int, Field(ge=1, le=SERVINGS_LIMIT), BeforeValidator(clean_count)] | None = None
@@ -387,13 +388,14 @@ def create_recipe(
     calories: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None,
     protein: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None,
     carbohydrates: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None,
+    fiber: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None,
     fat: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None,
     preparation_minutes: Annotated[int, Field(ge=0, le=COUNT_LIMIT), BeforeValidator(clean_count)] | None = None,
     servings: Annotated[int, Field(ge=1, le=SERVINGS_LIMIT), BeforeValidator(clean_count)] | None = None,
     ingredients: list[IngredientInput] | None = None,
     steps: list[StepInput] | None = None,
 ) -> dict:
-    """Create a recipe for the authenticated user. image_url, calories, protein, carbohydrates, fat, preparation_minutes and servings (the number of servings the quantities are for) are optional. An image_url is downloaded once and stored; if that fails, the recipe is still created and the response carries image_download_error."""
+    """Create a recipe for the authenticated user. image_url, calories, protein, carbohydrates, fiber, fat, preparation_minutes and servings (the number of servings the quantities are for) are optional. An image_url is downloaded once and stored; if that fails, the recipe is still created and the response carries image_download_error."""
     user = user_from_authorization(_authorization(ctx))
     try:
         recipe = save_recipe(
@@ -404,6 +406,7 @@ def create_recipe(
             calories=calories,
             protein=protein,
             carbohydrates=carbohydrates,
+            fiber=fiber,
             fat=fat,
             preparation_minutes=preparation_minutes,
             servings=servings,
