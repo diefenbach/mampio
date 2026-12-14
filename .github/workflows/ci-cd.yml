@@ -29,9 +29,8 @@ jobs:
               - 'pyproject.toml'
               - 'uv.lock'
 
-  test:
-    # Linters and the unit tests (src). The browser tests run in parallel in the jobs "e2e shard"; the job "coverage"
-    # combines the coverage data of both.
+  lint:
+    # Ruff, pyright and the Sphinx docs build, in parallel with the tests.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -43,6 +42,18 @@ jobs:
       - run: uv run ruff check src e2e
       - run: uv run pyright
       - run: uv run sphinx-build -W -b html docs docs/_build/html
+
+  test:
+    # The unit tests (src). The browser tests run in parallel in the jobs "e2e shard"; the job "coverage" combines
+    # the coverage data of all of them.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.15"
+          enable-cache: true
+      - run: uv sync --frozen --all-groups
       - run: uv run python -m pytest --cov --cov-report= src
       - uses: actions/upload-artifact@v7
         with:
@@ -52,16 +63,16 @@ jobs:
           retention-days: 1
 
   e2e-shard:
-    # The browser tests (Playwright), split into two parallel shards (E2E_SHARD, see e2e/conftest.py). The live
+    # The browser tests (Playwright), split into three parallel shards (E2E_SHARD, see e2e/conftest.py). The live
     # server runs in the test process, so they count for the coverage too.
     name: e2e shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     env:
-      E2E_SHARD: ${{ matrix.shard }}/2
+      E2E_SHARD: ${{ matrix.shard }}/3
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
@@ -103,7 +114,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           pattern: coverage-*
-      - run: uv run coverage combine coverage-unit/.coverage coverage-e2e-1/.coverage coverage-e2e-2/.coverage
+      - run: uv run coverage combine coverage-unit/.coverage coverage-e2e-*/.coverage
       - run: uv run coverage report --skip-covered
       - name: Coverage
         id: coverage
@@ -247,7 +258,7 @@ jobs:
     # to ghcr.io/diefenbach/mampio:<tag> for the deploy. It builds again from the GHA cache that "build" just
     # filled, so every layer is a cache hit and the pushed image has the layers that were probed.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.deploy == 'true'
-    needs: [changes, build, test, e2e, postgres, javascript]
+    needs: [changes, build, lint, test, e2e, postgres, javascript]
     runs-on: ubuntu-latest
     permissions:
       contents: read
