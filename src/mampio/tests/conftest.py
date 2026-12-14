@@ -1,6 +1,7 @@
 """Shared fixtures: verified users, a shopping list, a cleared rate-limit cache, and a faked
 network fetch for recipe image URLs."""
 
+import asyncio
 import io
 
 import pytest
@@ -13,6 +14,21 @@ from django.utils.translation import gettext_lazy as _
 
 from mampio.image_download import ImageDownloadError
 from mampio.models import ShoppingList
+
+
+@pytest.fixture(autouse=True)
+def no_running_event_loop():
+    """Hide an event loop that a browser test left running in this thread.
+
+    pytest-playwright's sync API starts its session-scoped Playwright on an event loop that stays
+    marked as running in the main thread until the session ends. When xdist gives a browser test
+    and these tests to the same worker, `async_to_sync` (MCP tools) then refuses to run. The loop
+    is put back after the test, so the following browser tests keep working.
+    """
+    loop = asyncio.events._get_running_loop()
+    asyncio.events._set_running_loop(None)
+    yield
+    asyncio.events._set_running_loop(loop)
 
 
 @pytest.fixture(autouse=True)
