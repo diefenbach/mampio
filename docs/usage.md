@@ -63,7 +63,7 @@ Confirm with your current password. An account without a password (signed up wit
 - Django 6.1 templates and class-based views. HTMX updates items in place. SortableJS is used only for reordering.
 - Bootstrap 5.3, with touch targets large enough for a phone.
 - Supported browsers: current versions of Chrome, Edge, Firefox, and Safari (macOS and iOS). New code uses only web features that are [Baseline Widely available](https://web.dev/baseline).
-- English source strings. The interface follows the browser language: English when the browser prefers English, German otherwise.
+- English source strings. The interface follows the browser language: English when the browser prefers English, German otherwise. English dates are day-first ("14 Dec 2026", "1 November 2026"); German dates use the German format ("14.12.2026", "1. November 2026").
 - Django accounts, login, logout, and the Django admin.
 - Links to the website in the active language: signed in, the navigation has a **Blog** button to the mampio.com blog (on phones it is in the account menu); every page, including sign-in, ends with a footer linking to mampio.com and its **Legal notice & privacy** page.
 - JSON import at `/import/` and `/recipes/import/`. JSON export at `/export/`. See {doc}`json`.
