@@ -1,0 +1,170 @@
+"""Deleting the signed-in user's own account through the web UI."""
+
+import datetime
+
+import pytest
+from allauth.account.models import EmailAddress
+from allauth.socialaccount.models import SocialAccount
+from django.contrib.auth import get_user_model
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
+from django.urls import reverse
+from rest_framework.authtoken.models import Token
+
+from mampio.models import (
+    Article,
+    Department,
+    MealPlanEntry,
+    Recipe,
+    RecipeIngredient,
+    RecipeStep,
+    ShoppingItem,
+    ShoppingList,
+)
+from mampio.services import (
+    DOWNLOADED_IMAGE_DIR,
+    create_item,
+    create_recipe,
+    create_shopping_list,
+    remember_article,
+)
+
+URL = reverse("mampio:account-delete")
+
+
+def fill_account(user) -> Recipe:
+    """Give the user one of everything an account owns, with an uploaded recipe image."""
+    shopping_list = create_shopping_list(user, title="Weekly")
+    create_item(shopping_list, name="Milk", quantity="1 l")
+    remember_article(user, "Bread")
+    recipe = create_recipe(
+        user, title="Soup", ingredients=[{"name": "Carrot", "quantity": "2"}], steps=["Cook"]
+    )
+    recipe.image.save("soup.png", ContentFile(b"png"), save=True)
+    MealPlanEntry.objects.create(user=user, recipe=recipe, date=datetime.date(2026, 12, 14))
+    Token.objects.create(user=user)
+    return recipe
+
+
+def owned_rows(user_id: int) -> dict[str, int]:
+    """Count every row that belongs to the user, directly or through a parent."""
+    return {
+        "users": get_user_model().objects.filter(pk=user_id).count(),
+        "lists": ShoppingList.objects.filter(user_id=user_id).count(),
+        "items": ShoppingItem.objects.filter(shopping_list__user_id=user_id).count(),
+        "articles": Article.objects.filter(user_id=user_id).count(),
+        "departments": Department.objects.filter(user_id=user_id).count(),
+        "recipes": Recipe.objects.filter(user_id=user_id).count(),
+        "ingredients": RecipeIngredient.objects.filter(recipe__user_id=user_id).count(),
+        "steps": RecipeStep.objects.filter(recipe__user_id=user_id).count(),
+        "meal_plan": MealPlanEntry.objects.filter(user_id=user_id).count(),
+        "tokens": Token.objects.filter(user_id=user_id).count(),
+        "email_addresses": EmailAddress.objects.filter(user_id=user_id).count(),
+        "social_accounts": SocialAccount.objects.filter(user_id=user_id).count(),
+    }
+
+
+def test_right_password_deletes_the_account_its_rows_and_image_files(
+    client, user, other_user, django_capture_on_commit_callbacks
+):
+    image_name = fill_account(user).image.name
+    other_image_name = fill_account(other_user).image.name
+    SocialAccount.objects.create(user=user, provider="google", uid="google-uid-1")
+    other_rows = owned_rows(other_user.pk)
+    client.force_login(user)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = client.post(URL, {"confirmation": "test-password"}, follow=True)
+
+    assert response.redirect_chain == [(reverse("account_login"), 302)]
+    assert "Your account has been deleted." in response.content.decode()
+    assert set(owned_rows(user.pk).values()) == {0}
+    assert not default_storage.exists(image_name)
+    assert owned_rows(other_user.pk) == other_rows
+    assert default_storage.exists(other_image_name)
+    assert "_auth_user_id" not in client.session
+
+
+@pytest.mark.parametrize("confirmation", ["wrong-password", "", "kai@example.com"])
+def test_wrong_password_deletes_nothing(client, user, django_capture_on_commit_callbacks, confirmation):
+    image_name = fill_account(user).image.name
+    rows = owned_rows(user.pk)
+    client.force_login(user)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = client.post(URL, {"confirmation": confirmation})
+
+    assert response.status_code == 200
+    assert response.context["form"].errors["confirmation"]
+    assert owned_rows(user.pk) == rows
+    assert default_storage.exists(image_name)
+
+
+def test_account_without_password_confirms_with_its_email_address(
+    client, user, django_capture_on_commit_callbacks
+):
+    user.set_unusable_password()
+    user.save()
+    SocialAccount.objects.create(user=user, provider="google", uid="google-uid-1")
+    fill_account(user)
+    client.force_login(user)
+
+    page = client.get(URL)
+    assert page.context["form"].fields["confirmation"].label == "Your email address"
+    with django_capture_on_commit_callbacks(execute=True):
+        response = client.post(URL, {"confirmation": " Kai@Example.com "})
+
+    assert response.url == reverse("account_login")
+    assert set(owned_rows(user.pk).values()) == {0}
+
+
+@pytest.mark.parametrize("confirmation", ["other@example.com", "", "test-password"])
+def test_account_without_password_rejects_another_email_address(client, user, confirmation):
+    user.set_unusable_password()
+    user.save()
+    fill_account(user)
+    rows = owned_rows(user.pk)
+    client.force_login(user)
+
+    response = client.post(URL, {"confirmation": confirmation})
+
+    assert response.context["form"].errors["confirmation"]
+    assert owned_rows(user.pk) == rows
+
+
+def test_deletion_requires_a_login(client, user):
+    response = client.post(URL, {"confirmation": "test-password"})
+
+    assert response.url.startswith(reverse("account_login"))
+    assert owned_rows(user.pk)["users"] == 1
+
+
+def test_get_shows_the_confirmation_without_deleting(client, user):
+    client.force_login(user)
+
+    response = client.get(URL)
+
+    content = response.content.decode()
+    assert reverse("mampio:export-json") in content
+    assert 'type="password"' in content
+    assert owned_rows(user.pk)["users"] == 1
+
+
+def test_deleting_the_account_deletes_each_image_file_once(
+    client, user, django_capture_on_commit_callbacks, mocker
+):
+    """The Recipe post_delete signal removes the files on the cascade; a second deletion path would repeat it."""
+    uploaded = fill_account(user).image.name
+    downloaded_recipe = create_recipe(user, title="Salad")
+    downloaded_recipe.image.name = default_storage.save(f"{DOWNLOADED_IMAGE_DIR}salad.webp", ContentFile(b"webp"))
+    downloaded_recipe.save(update_fields=["image"])
+    delete = mocker.spy(type(default_storage._wrapped), "delete")
+    client.force_login(user)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        client.post(URL, {"confirmation": "test-password"})
+
+    deleted = sorted(call.args[1] for call in delete.call_args_list)
+    assert deleted == sorted([uploaded, downloaded_recipe.image.name])
+    assert not default_storage.exists(uploaded)
+    assert not default_storage.exists(downloaded_recipe.image.name)

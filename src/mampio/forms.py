@@ -13,6 +13,8 @@ from django.core.validators import URLValidator
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
+from accounts.models import User
+
 from .departments import department_choices
 from .validation import DESCRIPTION_LIMIT, SERVINGS_LIMIT, STEP_LIMIT
 from .api.serializers import RecipeSerializer, ShoppingListSerializer
@@ -651,3 +653,30 @@ ShoppingItemEditorFormSet = cast(
         },
     ),
 )
+
+
+class DeleteAccountForm(forms.Form):
+    """Confirm deleting the account with the current password, or the email address for users without one."""
+
+    confirmation = forms.CharField(strip=False)
+
+    def __init__(self, *args: Any, user: User, **kwargs: Any):
+        super().__init__(*args, **kwargs)
+        self.user = user
+        field = self.fields["confirmation"]
+        if user.has_usable_password():
+            field.label = _("Current password")
+            field.widget = forms.PasswordInput(attrs={"autocomplete": "current-password"})
+        else:
+            field.label = _("Your email address")
+            field.widget = forms.EmailInput(attrs={"autocomplete": "off"})
+
+    def clean_confirmation(self) -> str:
+        """Accept only the user's current password, or their email address when they have no password."""
+        value = self.cleaned_data["confirmation"]
+        if self.user.has_usable_password():
+            if not self.user.check_password(value):
+                raise forms.ValidationError(_("The password is not correct."))
+        elif value.strip().casefold() != self.user.email.casefold():
+            raise forms.ValidationError(_("The email address does not match your account."))
+        return value

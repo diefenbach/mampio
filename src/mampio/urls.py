@@ -1,7 +1,7 @@
 """Web UI URLs: lists, articles, departments, recipes, the meal planner, and import/export."""
 
 from django.urls import path
-from . import planner_views, recipe_views, views
+from . import account_views, planner_views, recipe_views, views
 
 app_name = "mampio"
 urlpatterns = [
@@ -22,6 +22,7 @@ urlpatterns = [
     path("recipes/", recipe_views.RecipeListView.as_view(), name="recipes"),
     path("recipes/reorder/", recipe_views.RecipeReorderView.as_view(), name="recipe-reorder"),
     path("recipes/new/", recipe_views.RecipeCreateView.as_view(), name="recipe-create"),
+    path("account/delete/", account_views.AccountDeleteView.as_view(), name="account-delete"),
     path("import/", views.ImportView.as_view(), name="import-json"),
     path("export/", views.ExportView.as_view(), name="export-json"),
     path("recipes/<int:pk>/", recipe_views.RecipeDetailView.as_view(), name="recipe-detail"),
