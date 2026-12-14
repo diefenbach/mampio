@@ -178,6 +178,32 @@ def test_adding_the_same_item_again_shows_both_quantities(authenticated_page):
 
 @pytest.mark.e2e
 @pytest.mark.django_db(transaction=True)
+def test_moving_to_quantity_right_after_adding_keeps_the_typed_quantity(authenticated_page, user, live_server):
+    """The add form refocuses Item after its swap; that must not pull focus away from a field chosen first."""
+    from mampio.models import ShoppingList
+
+    shopping_list = ShoppingList.objects.create(user=user, title="Getränke")
+    page = authenticated_page
+    page.goto(f"{live_server.url}/lists/{shopping_list.pk}/")
+    # A user who moves to Quantity before the next frame, as a slow machine lets them do.
+    page.evaluate("""() => document.addEventListener("htmx:oobAfterSwap", (event) => {
+        if (event.detail.target.id === "item-form") {
+            document.querySelector('#item-form input[name="quantity"]').focus();
+        }
+    })""")
+
+    page.get_by_role("combobox", name="Item").fill("Milch")
+    page.get_by_role("button", name="Add").click()
+    expect(page.locator(".shopping-item", has_text="Milch")).to_be_visible()
+    page.evaluate("() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))")
+    page.keyboard.type("500 ml")
+
+    expect(page.get_by_role("textbox", name="Quantity")).to_have_value("500 ml")
+    expect(page.get_by_role("combobox", name="Item")).to_have_value("")
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
 def test_user_cannot_see_another_users_list(authenticated_page, other_user):
     from mampio.models import ShoppingList
 
