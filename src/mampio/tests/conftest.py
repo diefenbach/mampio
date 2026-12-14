@@ -51,7 +51,14 @@ def pytest_runtest_call(item: pytest.Item) -> Generator[None, object, object]:
 
 @pytest.hookimpl(wrapper=True)
 def pytest_runtest_teardown(item: pytest.Item, nextitem: pytest.Item | None) -> Generator[None, object, object]:
-    """Run fixture teardown, including the rollback, without the browser tests' loop."""
+    """Run fixture teardown, including the rollback, without the browser tests' loop.
+
+    After the last test the session's fixtures are torn down in this phase too, Playwright among
+    them, which needs its loop: a session finalizer added now runs first among them and puts it back.
+    """
+    loop = asyncio.events._get_running_loop()
+    if nextitem is None and loop is not None:
+        item.session.addfinalizer(lambda: asyncio.events._set_running_loop(loop))
     return (yield from _without_running_event_loop())
 
 
