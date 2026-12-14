@@ -1,5 +1,6 @@
 {% load i18n %}
-<form method="post" action="{% url 'mampio:recipe-favorite' recipe.pk %}" class="d-inline-flex">
+{% comment %}With HTMX the form swaps only itself: the view answers with this component, so the page neither reloads nor scrolls. With "favorites only" it posts normally, so an unfavourited card leaves the filtered list.{% endcomment %}
+<form method="post" action="{% url 'mampio:recipe-favorite' recipe.pk %}" class="d-inline-flex"{% if not favorites_only %} hx-post="{% url 'mampio:recipe-favorite' recipe.pk %}" hx-target="this" hx-swap="outerHTML"{% endif %}>
   {% csrf_token %}
   <input type="hidden" name="is_favorite" value="{% if recipe.is_favorite %}0{% else %}1{% endif %}">
   <input type="hidden" name="return_to" value="{{ favorite_return_to }}">
