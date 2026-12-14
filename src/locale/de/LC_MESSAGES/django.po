@@ -1564,6 +1564,12 @@ msgstr "Die URL zeigt nicht auf ein unterstütztes Bild."
 msgid "The image could not be downloaded: %(reason)s"
 msgstr "Das Bild konnte nicht heruntergeladen werden: %(reason)s"
 
+msgid "The file is not a supported image (JPEG, PNG, WebP or GIF)."
+msgstr "Die Datei ist kein unterstütztes Bild (JPEG, PNG, WebP oder GIF)."
+
+msgid "image_base64 is not valid base64."
+msgstr "image_base64 ist kein gültiges Base64."
+
 msgid "The image of %(count)d recipe could not be downloaded."
 msgid_plural "The images of %(count)d recipes could not be downloaded."
 msgstr[0] "Das Bild von %(count)d Rezept konnte nicht heruntergeladen werden."

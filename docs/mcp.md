@@ -55,6 +55,8 @@ The checked-state convenience tool and general item update use the same service 
 | `list_articles` | Read the token owner's saved article IDs, names and default department codes. |
 | `update_article` | Edit an owned `article_id` using `changes` (`name`, `department`). Existing shopping-list entries are preserved. |
 | `update_department` | Rename an owned `department_id` using `changes: {"name": "..."}`. Its stable code and references are preserved. |
+| `set_recipe_image` | Set the picture of an owned `recipe_id` from `image_base64`: the plain base64 of a JPEG, PNG, WebP or GIF file (no `data:` prefix, no line breaks), at most 5 MB decoded. Use it for files and generated images without a public URL. Re-encoded as WebP of at most 1600 px; replaces the current picture and keeps `image_url`. Invalid base64, too large data and non-images return an error. |
+| `clear_recipe_image` | Remove the picture of an owned `recipe_id` (uploaded or downloaded). `image_url` is kept. |
 | `set_recipe_favorite` | Set `is_favorite` to `true` or `false` for an owned `recipe_id` or unique `recipe_title`. |
 | `set_item_checked` | Set checked state by owned `item_id` (preferred), or an unambiguous `name` and optional `list_id`. Duplicate names are rejected. `checked` defaults to `true`. |
 | `add_item_to_list` | Add an item. Pass `list_id` or `list_title`. Omit the list to use today's list, or create one titled Today. |
