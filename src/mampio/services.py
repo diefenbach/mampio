@@ -1547,3 +1547,206 @@ def delete_account(user: User) -> None:
     """
     with transaction.atomic():
         user.delete()
+
+
+_INGREDIENT_NOTE = re.compile(r"\([^)]*\)|,.*$")
+_WORD = re.compile(r"[^\W\d_]+")
+_PLURAL_ENDINGS = ("en", "er", "n", "e", "s")
+# Words in an ingredient name that say how or how much, not what: never matched on their own.
+_FILLER_WORDS = {
+    "frisch", "gehackt", "klein", "groß", "gross", "rot", "grün", "gelb", "weiß", "fein", "grob", "gemahl",
+    "getrocknet", "etwa", "optional", "prise", "stück", "und", "oder", "zum", "nach", "belieb", "geschmack",
+    "für", "mit", "tl", "el", "ml", "g", "kg", "dos", "pack", "packung", "bund", "zeh", "tass", "pulv", "past",
+}
+# A capitalised word before another noun in a name, ending like an adjective: "Rote Zwiebel", "Schwarze Bohnen".
+_NAME_ADJECTIVE = re.compile(r"[A-ZÄÖÜ][a-zäöüß]+(?:e|er|es|en|em)")
+# Generic last parts of compounds: "Soße" alone is not "Sojasoße", "Saft" not "Zitronensaft".
+_GENERIC_TAILS = {"soß", "soße", "sauc", "sauce", "saft", "pulv", "pulver", "past", "paste", "mark"}
+# What may follow the ingredient inside one compound and still mean the same ingredient: "Knoblauchzehe",
+# "Tofuwürfel", "Lorbeerblatt". Anything else makes another ingredient: "Tomatenmark", "Paprikapulver".
+_PART_WORDS = {
+    "zeh", "zehe", "zehen", "flock", "flocken", "würfel", "würfeln", "streifen", "blatt", "blätt", "blätter", "röschen", "scheib",
+    "scheiben",
+}
+
+
+def _word_stem(word: str) -> str:
+    """Lowercase a word and cut one simple German plural or inflection ending (Tomaten → tomat, Eier → ei)."""
+    word = word.lower()
+    for ending in _PLURAL_ENDINGS:
+        if word.endswith(ending) and len(word) - len(ending) >= 2:
+            return word[: -len(ending)]
+    return word
+
+
+def _ingredient_keys(name: str) -> frozenset[str]:
+    """Return the stems that identify an ingredient: its nouns, without notes, adjectives, and fillers."""
+    tokens = _INGREDIENT_NOTE.sub(" ", name).split()
+    tokens = [
+        token for position, token in enumerate(tokens)
+        if not (
+            _NAME_ADJECTIVE.fullmatch(token)
+            and position + 1 < len(tokens)
+            and tokens[position + 1][:1].isupper()
+        )
+    ]
+    words = [word for token in tokens for word in _WORD.findall(token)]
+    nouns = [word for word in words if word[0].isupper()] or words
+    return frozenset(
+        key
+        for noun in nouns
+        if not {_word_stem(noun), noun.lower()} & _FILLER_WORDS
+        for key in (_word_stem(noun), noun.lower())
+    )
+
+
+def _word_forms(word: str) -> set[str]:
+    """Return the forms a step word is compared in: as written (lowercased) and as its stem."""
+    return {_word_stem(word), word.lower()}
+
+
+def _key_matches_word(key: str, word: str) -> bool:
+    """Match a key on one step word in a compound that means the same ingredient.
+
+    Kirschtomaten matches tomat, Reis matches Basmatireis, Knoblauch matches Knoblauchzehen and the other way round.
+    A compound with another meaning does not: Tomaten is not Tomatenmark, Soße is not Sojasoße.
+    """
+    for form in _word_forms(word):
+        if (
+            (len(key) >= 4 and form.endswith(key))
+            or (len(form) >= 4 and form not in _GENERIC_TAILS and key.endswith(form))
+            or (form.startswith(key) and form[len(key):] in _PART_WORDS)
+            or (key.startswith(form) and key[len(form):] in _PART_WORDS)
+        ):
+            return True
+    return False
+
+
+# Seasonings that nearly every step uses; they would crowd the chips.
+_SEASONING_KEYS = {"salz", "pfeff", "pfeffer"}
+_STEP_NUMBER = r"(?:\d+(?:[.,]\d+)?(?:/\d+)?(?:\s*[½¼¾⅓⅔])?|[½¼¾⅓⅔])"
+_STEP_AMOUNT = rf"(?:{_STEP_NUMBER}(?:\s*[-–]\s*{_STEP_NUMBER})?|(?i:eine[nr]?|ein))"
+_STEP_UNIT = (
+    r"(?:EL|TL|g|kg|ml|l|cl|Prisen?|Zehen?|Stück|Dosen?|Bund|Handvoll|Msp\.?|Scheiben?|Becher|Tassen?|cm"
+    r"|Stangen?)"
+)
+# A quantity right before the ingredient word: "1 Knoblauchzehe", "2 EL gehacktes Olivenöl", "¼–½ TL Chili",
+# "einer halben Limette", "die Hälfte der Zwiebeln", "den restlichen Oregano". At most one lowercase adjective sits
+# between quantity and word.
+_QUANTITY_BEFORE = re.compile(
+    r"(?<!\w)(?:(?P<half>(?i:eine[nr]?|ein)\s+halbe[nrs]?|(?:die\s+|der\s+)?Hälfte(?:\s+(?:der|des|vom|von\s+den))?)"
+    rf"|(?P<amount>{_STEP_AMOUNT})(?:\s+(?P<unit>{_STEP_UNIT})\b)?"
+    r"|(?:den\s+|die\s+|das\s+)?(?P<rest>Rest(?:\s+(?:der|des|vom|von\s+den))?|restliche[nrs]?))"
+    r"(?:\s+[a-zäöüß]+)?\s+$"
+)
+# A quantity with a unit in brackets right after the word: "Olivenöl (2 EL)". Not after a comma: in "Tomaten,
+# 150 ml Brühe" the quantity belongs to the next word.
+_QUANTITY_AFTER = re.compile(rf"^\s*\(\s*(?P<amount>{_STEP_AMOUNT})\s+(?P<unit>{_STEP_UNIT})\b")
+_SPOKEN_AMOUNTS = {"ein": "1", "eine": "1", "einen": "1", "einer": "1"}
+_NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
+
+
+def _step_quantity(text: str, start: int, end: int) -> str | None:
+    """Return the quantity the step gives for the word at text[start:end], or None when it gives none."""
+    before = _QUANTITY_BEFORE.search(text[max(0, start - 40):start])
+    match = before or _QUANTITY_AFTER.match(text[end:end + 20])
+    if not match:
+        return None
+    groups = match.groupdict()
+    if groups.get("half"):
+        return "½"
+    if groups.get("rest"):
+        return _("remaining")
+    amount = _SPOKEN_AMOUNTS.get(groups["amount"].lower(), groups["amount"].strip())
+    return f"{amount} {groups['unit']}" if groups.get("unit") else amount
+
+
+def _quantity_fits(step_quantity: str, quantity: str) -> bool:
+    """Tell whether a step's quantity ("300 ml") is the stored quantity or lies in its range ("300–400 ml")."""
+    step_numbers = _NUMBER.findall(step_quantity)
+    numbers = _NUMBER.findall(_INGREDIENT_NOTE.sub(" ", quantity))
+    if not step_numbers or not numbers or _WORD.findall(step_quantity)[:1] != _WORD.findall(quantity)[:1]:
+        return False
+    value, low, high = (float(n.replace(",", ".")) for n in (step_numbers[0], numbers[0], numbers[:2][-1]))
+    return low <= value <= high
+
+
+def _qualifiers(name: str, keys: frozenset[str]) -> set[str]:
+    """Return the stems of the words in a name beyond its keys, long enough to tell it apart ("edelsüß", "heiß")."""
+    return {_word_stem(word) for word in _WORD.findall(name) if len(word) >= 4 and not _word_forms(word) & keys}
+
+
+def _pick_same_named(
+    group: list[int],
+    neighbours: set[str],
+    quantity: str | None,
+    qualifiers: dict[int, set[str]],
+    ingredient_quantities: Sequence[str],
+    fallback: int,
+) -> int:
+    """Pick which of several same-named ingredients one mention means: by a word next to it, then by quantity."""
+    for index in group:
+        if any(neighbour.startswith(q) for q in qualifiers[index] for neighbour in neighbours):
+            return index
+    for index in group:
+        if quantity and index < len(ingredient_quantities) and _quantity_fits(quantity, ingredient_quantities[index]):
+            return index
+    return fallback
+
+
+class StepIngredient(TypedDict):
+    """One ingredient a step mentions: its index in the recipe and the quantity the step text gives, if any."""
+
+    index: int
+    quantity: str | None
+
+
+def match_step_ingredients(
+    ingredient_names: Sequence[str], step_texts: Sequence[str], ingredient_quantities: Sequence[str] = ()
+) -> list[list[StepIngredient]]:
+    """For each step text, return the ingredients whose name the step mentions, with the step's own quantity.
+
+    A guess from the text alone (there is no stored link): names are reduced to their nouns, notes such as
+    "(abgetropft)" or ", fest" and adjectives such as "Rote" are dropped, and simple plural and compound differences
+    are tolerated, but a compound with another meaning is another ingredient (Tomaten, Tomatenmark). A word that
+    names an ingredient exactly goes only to that ingredient. Seasonings such as salt and pepper are left out. The
+    quantity is the one written right before the word ("1 Knoblauchzehe", "2 EL Olivenöl", "die Hälfte der
+    Zwiebeln") or right after it with a unit; None when the step gives none.
+
+    Ingredients with the same name ("Gemüsebrühe (zum Einweichen)", "Gemüsebrühe (für die Soße)") share each mention:
+    it goes to the one whose other words stand next to it ("heißer Gemüsebrühe"), else whose quantity
+    (`ingredient_quantities`, in the same order as the names) fits the step's, else the one used last, else the first.
+    """
+    keys = [_ingredient_keys(name) for name in ingredient_names]
+    usable = [index for index, key_set in enumerate(keys) if key_set and not key_set & _SEASONING_KEYS]
+    same_named: dict[frozenset[str], list[int]] = {}
+    for index in usable:
+        same_named.setdefault(keys[index], []).append(index)
+    qualifiers = {
+        index: _qualifiers(ingredient_names[index], keys[index]) for group in same_named.values() if len(group) > 1
+        for index in group
+    }
+    last_used: dict[frozenset[str], int] = {}
+    matches: list[list[StepIngredient]] = []
+    for text in step_texts:
+        words = list(_WORD.finditer(text))
+        hits: dict[int, list[str | None]] = {}
+        for position, word in enumerate(words):
+            forms = _word_forms(word.group())
+            exact = [key_set for key_set in same_named if forms & key_set]
+            named = exact or [
+                key_set for key_set in same_named if any(_key_matches_word(key, word.group()) for key in key_set)
+            ]
+            quantity = _step_quantity(text, word.start(), word.end()) if named else None
+            neighbours = {_word_stem(w.group()) for w in words[max(0, position - 1):position + 2] if w is not word}
+            for key_set in named:
+                group = same_named[key_set]
+                index = group[0] if len(group) == 1 else _pick_same_named(
+                    group, neighbours, quantity, qualifiers, ingredient_quantities, last_used.get(key_set, group[0])
+                )
+                last_used[key_set] = index
+                hits.setdefault(index, []).append(quantity)
+        matches.append([
+            {"index": index, "quantity": next((q for q in hits[index] if q), None)} for index in sorted(hits)
+        ])
+    return matches
