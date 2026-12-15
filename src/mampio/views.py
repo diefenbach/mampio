@@ -42,6 +42,7 @@ from .services import (
     import_recipes,
     import_shopping_lists,
     meal_plan_slots_for_week,
+    planned_meals,
     week_start_for,
     remember_article,
     reorder_shopping_lists,
@@ -72,7 +73,7 @@ class HomeView(LoginRequiredMixin, TemplateView):
         user = signed_in_user(self.request)
         today = timezone.localdate()
         week_start = week_start_for(today)
-        slots = meal_plan_slots_for_week(user, week_start)
+        slots = meal_plan_slots_for_week(user, week_start, planned_meals(user))
         context["today"] = today
         context["week_start"] = week_start
         context["next_week_start"] = week_start + timedelta(days=7)

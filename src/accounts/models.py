@@ -58,6 +58,10 @@ class User(AbstractUser):
     # Sign-in is by email; removing AbstractUser's username field is not something the stubs can describe.
     username = None  # pyright: ignore[reportAssignmentType]
     email = models.EmailField(_("email address"), unique=True)
+    # The meals (MealPlanEntry.Meal values) the planner, the home page and the week's shopping list use; read
+    # through services.planned_meals. A database default, so that the previous image, running again after a
+    # failed deploy, can still create users.
+    planned_meals = models.JSONField(_("planned meals"), db_default=["breakfast", "lunch", "dinner"])
 
     USERNAME_FIELD = "email"
     EMAIL_FIELD = "email"

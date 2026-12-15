@@ -5,9 +5,9 @@
   <h1 id="home-today-title" class="home-today-title mb-3">{% translate "Today" %}<span class="home-today-date">, {{ today|date:"l" }} {{ today|date:"MONTH_DAY_FORMAT" }}</span></h1>
   <div class="row g-3">
     <div class="col-12 col-lg-8">
-      <div class="row g-3 home-meals">
+      <div class="row g-3 row-cols-1 row-cols-md-{{ today_meals|length }} home-meals">
         {% for slot in today_meals %}
-          <div class="col-12 col-md-4">
+          <div class="col">
             {% if slot.entry %}
               <article class="card h-100 list-card home-meal-card position-relative">
                 <img class="card-img-top home-meal-picture" src="{% if slot.entry.recipe.picture_url %}{{ slot.entry.recipe.picture_url }}{% else %}{% static 'mampio/recipe-placeholder.svg' %}{% endif %}" alt="">

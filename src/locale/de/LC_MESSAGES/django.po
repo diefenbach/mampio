@@ -1077,8 +1077,8 @@ msgid_plural "Deleted %(count)s completed items."
 msgstr[0] "Ein erledigter Artikel wurde gelöscht."
 msgstr[1] "%(count)s erledigte Artikel wurden gelöscht."
 
-#~ msgid "Account"
-#~ msgstr "Konto"
+msgid "Account"
+msgstr "Konto"
 
 #~ msgid "Shopping-list JSON"
 #~ msgstr "Einkaufslisten-JSON"
@@ -1701,3 +1701,33 @@ msgstr "%(planned)s von %(total)s Mahlzeiten geplant"
 
 msgid "Days of the week"
 msgstr "Wochentage"
+
+msgid "Settings"
+msgstr "Einstellungen"
+
+msgid "Meals"
+msgstr "Mahlzeiten"
+
+msgid "Shopping"
+msgstr "Einkaufen"
+
+msgid "Data"
+msgstr "Daten"
+
+msgid "Saved"
+msgstr "Gespeichert"
+
+msgid "Choose at least one meal."
+msgstr "Wähle mindestens eine Mahlzeit."
+
+msgid "planned meals"
+msgstr "geplante Mahlzeiten"
+
+msgid "Which meals do you want to plan? The planner and the home page show only these."
+msgstr "Welche Mahlzeiten möchtest du planen? Der Essensplan und die Startseite zeigen nur diese."
+
+msgid "Articles you add often and the departments that sort your lists."
+msgstr "Artikel, die du oft einträgst, und die Abteilungen, nach denen deine Listen sortiert werden."
+
+msgid "Save shopping lists and recipes as JSON, or bring them back in."
+msgstr "Einkaufslisten und Rezepte als JSON sichern oder wieder einspielen."
