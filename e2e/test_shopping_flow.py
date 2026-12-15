@@ -16,8 +16,9 @@ def open_shopping_lists(page):
     expect(page).to_have_url(re.compile(r"/lists/$"))
 
 
-def open_account_menu(page):
+def open_settings(page):
     page.get_by_role("button", name="e2e-user@example.com", exact=True).click()
+    page.get_by_role("link", name="Settings", exact=True).click()
 
 
 @pytest.mark.e2e
@@ -40,7 +41,7 @@ def test_saved_articles_are_suggested_and_can_be_renamed(authenticated_page):
     page.get_by_role("button", name="Add").click()
     expect(page.locator(".shopping-item", has_text="Naturtofu")).to_be_visible()
 
-    open_account_menu(page)
+    open_settings(page)
     page.get_by_role("link", name="Edit articles", exact=True).click()
     expect(page.get_by_role("heading", name="Articles")).to_be_visible()
     name = page.get_by_label("Article", exact=True)
@@ -94,13 +95,13 @@ def test_articles_return_to_the_page_they_were_opened_from(authenticated_page):
     page.locator("input[name=date]").fill("2026-11-01")
     page.get_by_role("button", name="Save").click()
     page.wait_for_load_state("domcontentloaded")
-    open_account_menu(page)
+    open_settings(page)
     page.get_by_role("link", name="Edit articles", exact=True).click()
     page.get_by_role("link", name="Vorrat").click()
     expect(page.get_by_role("heading", name="Vorrat")).to_be_visible()
 
     page.get_by_role("link", name="Mampio", exact=True).click()
-    open_account_menu(page)
+    open_settings(page)
     page.get_by_role("link", name="Edit articles", exact=True).click()
     page.locator("main").get_by_role("link", name="Shopping lists").click()
     expect(page.get_by_role("heading", name="Shopping lists")).to_be_visible()
@@ -111,7 +112,7 @@ def test_articles_return_to_the_page_they_were_opened_from(authenticated_page):
 def test_article_editor_save_stays_at_the_bottom_on_a_phone(authenticated_page):
     page = authenticated_page
     page.set_viewport_size({"width": 390, "height": 844})
-    open_account_menu(page)
+    open_settings(page)
     page.get_by_role("link", name="Edit articles", exact=True).click()
     page.get_by_role("button", name="Add article", exact=True).click()
     page.get_by_label("Article", exact=True).fill("Apfel")
@@ -446,7 +447,7 @@ def test_interface_follows_the_browser_language(authenticated_page):
 @pytest.mark.django_db(transaction=True)
 def test_user_can_import_a_json_shopping_list(authenticated_page):
     page = authenticated_page
-    open_account_menu(page)
+    open_settings(page)
 
     page.get_by_role("link", name="Import JSON").click()
     expect(page.get_by_role("heading", name="Import JSON")).to_be_visible()
@@ -488,7 +489,7 @@ def test_user_can_export_selected_lists_and_recipes(authenticated_page, user):
         steps=[{"text": "Mix the batter."}],
     )
     page = authenticated_page
-    open_account_menu(page)
+    open_settings(page)
     page.get_by_role("link", name="Export JSON").click()
     expect(page.get_by_role("heading", name="Export JSON")).to_be_visible()
     page.get_by_label("Weekend shop").check()

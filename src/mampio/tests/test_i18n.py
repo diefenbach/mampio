@@ -79,14 +79,14 @@ def test_article_management_uses_the_active_language(client, user):
     english = client.get(reverse("mampio:articles")).content.decode()
     assert "<h1" in english and "Articles" in english
     assert "These articles are offered in the dropdown when you add an item to a shopping list." in english
-    assert ">Edit articles</span>" in client.get(reverse("mampio:list")).content.decode()
+    assert " Edit articles</a>" in client.get(reverse("mampio:settings")).content.decode()
 
     with browser_language(client, "de"):
         german = client.get(reverse("mampio:articles")).content.decode()
-        overview = client.get(reverse("mampio:list")).content.decode()
+        settings_page = client.get(reverse("mampio:settings")).content.decode()
     assert "Artikel" in german
     assert "Diese Artikel werden im Dropdown angeboten, wenn du einer Einkaufsliste einen Eintrag hinzufügst." in german
-    assert ">Artikel bearbeiten</span>" in overview
+    assert " Artikel bearbeiten</a>" in settings_page
 
 
 @pytest.mark.django_db
@@ -148,14 +148,14 @@ def test_export_page_uses_the_active_language(client, user):
     english = client.get(reverse("mampio:export-json")).content.decode()
     assert "Export JSON" in english
     assert "Choose the shopping lists and recipes to download as JSON." in english
-    assert ">Export JSON</span>" in client.get(reverse("mampio:list")).content.decode()
+    assert " Export JSON</a>" in client.get(reverse("mampio:settings")).content.decode()
 
     with browser_language(client, "de"):
         german = client.get(reverse("mampio:export-json")).content.decode()
-        overview = client.get(reverse("mampio:list")).content.decode()
+        settings_page = client.get(reverse("mampio:settings")).content.decode()
     assert "JSON exportieren" in german
     assert "Wähle die Einkaufslisten und Rezepte, die du als JSON herunterladen willst." in german
-    assert ">JSON exportieren</span>" in overview
+    assert " JSON exportieren</a>" in settings_page
 
 
 @pytest.mark.django_db

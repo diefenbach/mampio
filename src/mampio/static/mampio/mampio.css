@@ -778,3 +778,18 @@ body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-in
 @media (max-width: 575.98px) { .home-week-thumbs img { width: 1.1rem; height: 1.1rem; border-width: 1px; } }
 .home-week-empty { padding: .9rem 1rem; border-radius: .6rem; background: var(--ek-blush); }
 .home-recipe-picture { height: 7rem; }
+
+/* Settings page: cards for meals, language, shopping, data and account. */
+.settings-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 1rem; align-items: start; }
+.settings-card { border: 1px solid var(--ek-line); border-radius: 1rem; background: #fffdfb; box-shadow: 0 .35rem 1.1rem rgba(90, 62, 40, .05); }
+.settings-card-title { font-size: 1.25rem; margin-bottom: .5rem; }
+.settings-card-title .bi { color: var(--ek-sage); margin-right: .25rem; }
+.settings-meals { display: flex; flex-wrap: wrap; gap: .5rem; }
+.settings-meal {
+  display: inline-flex; align-items: center; gap: .45rem; padding: .4rem .85rem; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--ek-line); background: #fffdfb; font-weight: 600; color: var(--ek-ink);
+}
+.settings-meal:has(input:checked) { background: var(--meal-tint); border-color: var(--meal-accent); color: var(--meal-accent); }
+.settings-meal input { accent-color: var(--meal-accent); }
+.settings-card .language-switch { display: flex; flex-wrap: wrap; gap: .5rem; }
+.settings-card .language-switch .bi-check2.invisible { display: none; }

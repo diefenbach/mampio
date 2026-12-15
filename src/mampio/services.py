@@ -9,7 +9,7 @@ import logging
 import re
 import unicodedata
 from difflib import SequenceMatcher
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from datetime import date, timedelta
 from decimal import Decimal
 from fractions import Fraction
@@ -1328,22 +1328,38 @@ def week_dates(week_start: date) -> list[date]:
     return [week_start + timedelta(days=offset) for offset in range(7)]
 
 
-def meal_plan_entries_for_week(user: User, week_start: date) -> list[MealPlanEntry]:
-    """Return the week's planned entries with a recipe, by date and then breakfast, lunch, dinner."""
+def planned_meals(user: User) -> list[str]:
+    """Return the meals the user chose to plan, in the order breakfast, lunch, dinner."""
+    return [meal for meal in MealPlanEntry.Meal.values if meal in user.planned_meals]
+
+
+def set_planned_meals(user: User, meals: Collection[str]) -> None:
+    """Store which meals the user plans; entries of other meals stay stored, only hidden.
+
+    Raises ServiceError when no meal or an unknown one is given.
+    """
+    if not meals or any(meal not in MealPlanEntry.Meal.values for meal in meals):
+        raise ServiceError(_("Choose at least one meal."))
+    user.planned_meals = [meal for meal in MealPlanEntry.Meal.values if meal in meals]
+    user.save(update_fields=["planned_meals"])
+
+
+def meal_plan_entries_for_week(user: User, week_start: date, meals: Collection[str]) -> list[MealPlanEntry]:
+    """Return the week's planned entries of the given meals that have a recipe, by date and meal of the day."""
     entries = MealPlanEntry.objects.filter(
-        user=user, date__in=week_dates(week_start), recipe__isnull=False
+        user=user, date__in=week_dates(week_start), meal__in=meals, recipe__isnull=False
     ).select_related("recipe")
     return sorted(entries, key=lambda entry: (entry.date, MealPlanEntry.Meal.values.index(entry.meal)))
 
 
 def meal_plan_slots_for_week(
-    user: User, week_start: date
+    user: User, week_start: date, meals: Sequence[str]
 ) -> dict[date, dict[str, MealPlanEntry | None]]:
-    """Map each day of the week to its three meals (breakfast, lunch, dinner) and their entries."""
+    """Map each day of the week to the given meals, in that order, and their entries."""
     slots: dict[date, dict[str, MealPlanEntry | None]] = {
-        day: dict.fromkeys(MealPlanEntry.Meal.values) for day in week_dates(week_start)
+        day: dict.fromkeys(meals) for day in week_dates(week_start)
     }
-    for entry in meal_plan_entries_for_week(user, week_start):
+    for entry in meal_plan_entries_for_week(user, week_start, meals):
         slots[entry.date][entry.meal] = entry
     return slots
 
@@ -1379,8 +1395,8 @@ def clear_meal_plan_day(user: User, day: date, meal: str = MealPlanEntry.Meal.DI
 
 
 def planned_recipe_count(user: User, week_start: date) -> int:
-    """Return how many meals in the week have a planned recipe."""
-    return len(meal_plan_entries_for_week(user, week_start))
+    """Return how many of the user's chosen meals in the week have a planned recipe."""
+    return len(meal_plan_entries_for_week(user, week_start, planned_meals(user)))
 
 
 @transaction.atomic
@@ -1391,9 +1407,11 @@ def add_meal_plan_week_to_list(
     shopping_list: ShoppingList | None,
     title: str = "",
 ) -> ShoppingList:
-    """Copy planned recipes for the week onto one shopping list, merging quantities."""
+    """Copy the week's planned recipes of the user's chosen meals onto one shopping list, merging quantities."""
     planned = [
-        entry.recipe for entry in meal_plan_entries_for_week(user, week_start) if entry.recipe is not None
+        entry.recipe
+        for entry in meal_plan_entries_for_week(user, week_start, planned_meals(user))
+        if entry.recipe is not None
     ]
     if not planned:
         raise ServiceError(_("This week has no planned recipes yet."))
@@ -1472,9 +1490,12 @@ def _complete_meal_plan_week(day: date) -> date:
 
 
 def meal_plan_week_data(user: User, week: date | None = None) -> MealPlanWeekData:
-    """Read all seven days of the selected local week for the current user, each with its three meals."""
+    """Read all seven days of the selected local week for the current user, each with all three meals.
+
+    The meals the user chose in the settings only shape the web pages; API and MCP clients see every meal.
+    """
     start = _complete_meal_plan_week(week if week is not None else timezone.localdate())
-    slots = meal_plan_slots_for_week(user, start)
+    slots = meal_plan_slots_for_week(user, start, MealPlanEntry.Meal.values)
     return {
         "week_start": start.isoformat(),
         "week_end": week_dates(start)[-1].isoformat(),

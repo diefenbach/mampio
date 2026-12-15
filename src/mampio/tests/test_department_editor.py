@@ -20,14 +20,14 @@ def editor_data(user, **overrides):
     return data | overrides
 
 
-def test_department_editor_requires_login_and_is_in_the_user_menu(client, user):
+def test_department_editor_requires_login_and_is_linked_from_the_settings(client, user):
     url = reverse("mampio:departments")
     assert client.get(url).status_code == 302
     client.force_login(user)
     response = client.get(url)
     assert response.status_code == 200
     assert 'department-editor-footer' in response.content.decode()
-    assert url in client.get(reverse("mampio:home")).content.decode()
+    assert f'href="{url}"' in client.get(reverse("mampio:settings")).content.decode()
 
 
 def test_department_changes_save_together_and_keep_stable_references(client, user, other_user, shopping_list):

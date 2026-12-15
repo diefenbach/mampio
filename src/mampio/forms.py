@@ -697,3 +697,13 @@ class DeleteAccountForm(forms.Form):
         elif value.strip().casefold() != self.user.email.casefold():
             raise forms.ValidationError(_("The email address does not match your account."))
         return value
+
+
+class PlannedMealsForm(forms.Form):
+    """Choose which meals of the day the planner and home page show; at least one is required."""
+
+    meals = forms.MultipleChoiceField(
+        choices=MealPlanEntry.Meal.choices,
+        widget=forms.CheckboxSelectMultiple,
+        error_messages={"required": _("Choose at least one meal.")},
+    )
