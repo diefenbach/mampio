@@ -5,6 +5,8 @@ Every view requires a login and only finds the signed-in user's recipes.
 """
 
 import json
+from collections import Counter
+from typing import TypedDict
 from urllib.parse import urlencode
 
 from django import forms
@@ -25,12 +27,13 @@ from .forms import (
     AddRecipeToListForm, AddRecipeToPlannerForm, RecipeForm,
     RecipeIngredientEditorFormSet, RecipeStepEditorFormSet,
 )
-from .models import Recipe
+from .models import Recipe, RecipeIngredient, RecipeStep
 from .recipe_pdf import build_recipe_pdf
 from .views import save_form_fields
 from .services import (
     copy_recipe_to_list,
     delete_file_on_commit,
+    match_step_ingredients,
     recipe_servings,
     scaled_ingredients,
     ServiceError,
@@ -259,6 +262,39 @@ class RecipePdfView(UserRecipeMixin, View):
         return response
 
 
+class StepChip(TypedDict):
+    """An ingredient shown with a step: index (to strike it everywhere), the ingredient, and what to show."""
+
+    index: int
+    ingredient: RecipeIngredient
+    quantity: str
+    partly: bool
+
+
+def _step_ingredients(ingredients: list[RecipeIngredient], steps: list[RecipeStep]) -> list[list[StepChip]]:
+    """Per step, the ingredients it mentions.
+
+    The quantity is the step's own when its text gives one; otherwise the full quantity, marked as partly used
+    when the ingredient appears in more than one step.
+    """
+    matches = match_step_ingredients(
+        [i.name for i in ingredients], [s.text for s in steps], [i.quantity for i in ingredients]
+    )
+    uses = Counter(match["index"] for step in matches for match in step)
+    return [
+        [
+            {
+                "index": match["index"],
+                "ingredient": ingredients[match["index"]],
+                "quantity": match["quantity"] or ingredients[match["index"]].quantity,
+                "partly": not match["quantity"] and uses[match["index"]] > 1,
+            }
+            for match in step
+        ]
+        for step in matches
+    ]
+
+
 class RecipeDetailView(UserRecipeMixin, View):
     """Show one recipe and the form that copies its ingredients to a list."""
 
@@ -297,10 +333,13 @@ class RecipeDetailView(UserRecipeMixin, View):
     ) -> dict[str, object]:
         """Return the page context; `step_rows` lets wide screens lay the steps out top to bottom in two columns."""
         servings = servings or recipe.servings
+        ingredients = list(recipe.ingredients.all())
+        steps = list(recipe.steps.all())
         return {
             "recipe": recipe,
             "servings": servings,
-            "step_rows": (len(recipe.steps.all()) + 1) // 2,
+            "step_lines": list(zip(steps, _step_ingredients(ingredients, steps))),
+            "step_rows": (len(steps) + 1) // 2,
             "ingredients": scaled_ingredients(recipe, servings),
             "add_to_planner_form": (
                 add_to_planner_form if add_to_planner_form is not None
@@ -325,11 +364,13 @@ class RecipeCookView(UserRecipeMixin, View):
             self.get_queryset().prefetch_related("ingredients", "steps"), pk=pk
         )
         steps = list(recipe.steps.all())
+        ingredients = list(recipe.ingredients.all())
         number = self._step_number(request, len(steps))
         context = {
             "recipe": recipe,
-            "ingredients": recipe.ingredients.all(),
+            "ingredients": ingredients,
             "steps": steps,
+            "step_cards": list(zip(steps, _step_ingredients(ingredients, steps))),
             "step_number": number,
             "step_count": len(steps),
             "previous_step": number - 1 if number > 1 else None,
