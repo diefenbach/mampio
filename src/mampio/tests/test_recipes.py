@@ -185,8 +185,7 @@ def test_a_new_recipe_is_placed_first_and_the_overview_can_be_reordered(client, 
     assert 'aria-label="Move"' in overview
     assert ">Move</span>" not in overview
     assert f'{reverse("mampio:recipe-update", args=[second.pk])}?return_to=overview' in overview
-    assert 'class="dropdown-item" href="/import/" aria-label="Import JSON"' in overview
-    assert 'class="dropdown-item" href="/export/" aria-label="Export JSON"' in overview
+    assert 'class="dropdown-item" href="/settings/"' in overview
     assert 'class="btn btn-outline-secondary" aria-label="Import JSON"' not in overview
     assert 'class="btn btn-outline-secondary" aria-label="Export JSON"' not in overview
     assert "bi-plus-lg" in overview

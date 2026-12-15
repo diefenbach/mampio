@@ -26,6 +26,7 @@ from .services import (
     add_meal_plan_week_to_list,
     clear_meal_plan_day,
     meal_plan_slots_for_week,
+    planned_meals,
     planned_recipe_count,
     recipe_search_documents,
     set_meal_plan_recipe,
@@ -74,7 +75,7 @@ def _planner_context(request: HttpRequest, *, add_to_list_form: AddRecipeToListF
     """Build the three meal rows of all seven days of the requested week, including on form errors."""
     user = signed_in_user(request)
     week_start = _week_start_from_request(request)
-    slots = meal_plan_slots_for_week(user, week_start)
+    slots = meal_plan_slots_for_week(user, week_start, planned_meals(user))
     recipes = list(user.recipes.order_by("title", "pk"))
     days = [
         {

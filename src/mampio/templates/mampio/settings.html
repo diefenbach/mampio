@@ -1,0 +1,75 @@
+{% extends "mampio/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Settings" %} · Mampio{% endblock %}
+{% block content %}
+<h1 class="home-today-title mb-4">{% translate "Settings" %}</h1>
+<div class="settings-grid">
+  {% partialdef meals_card inline %}
+  <section class="card settings-card" id="settings-meals" aria-labelledby="settings-meals-title">
+    <div class="card-body">
+      <h2 id="settings-meals-title" class="settings-card-title"><i class="bi bi-calendar-week" aria-hidden="true"></i> {% translate "Meals" %}</h2>
+      <p class="text-secondary small">{% translate "Which meals do you want to plan? The planner and the home page show only these." %}</p>
+      <form method="post" action="{% url 'mampio:settings' %}" hx-post="{% url 'mampio:settings' %}" hx-trigger="change" hx-target="#settings-meals" hx-swap="outerHTML">
+        {% csrf_token %}
+        <div class="settings-meals">
+          {% for choice in meals_form.meals %}
+            <label class="settings-meal planner-meal-{{ choice.data.value }}">
+              {{ choice.tag }}
+              <span>{{ choice.choice_label }}</span>
+            </label>
+          {% endfor %}
+        </div>
+        <noscript><button class="btn btn-primary btn-sm mt-3" type="submit">{% translate "Save" %}</button></noscript>
+      </form>
+      <div class="settings-status small mt-2" aria-live="polite">
+        {% for error in meals_errors %}<span class="text-danger"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> {{ error }}</span>{% endfor %}
+        {% if meals_saved %}<span class="text-success"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Saved" %}</span>{% endif %}
+      </div>
+    </div>
+  </section>
+  {% endpartialdef %}
+
+  <section class="card settings-card" aria-labelledby="settings-language-title">
+    <div class="card-body">
+      <h2 id="settings-language-title" class="settings-card-title"><i class="bi bi-translate" aria-hidden="true"></i> {% translate "Language" %}</h2>
+      {% include "mampio/components/language_switch.html" with button_class="btn btn-sm btn-outline-secondary" %}
+    </div>
+  </section>
+
+  <section class="card settings-card" aria-labelledby="settings-shopping-title">
+    <div class="card-body">
+      <h2 id="settings-shopping-title" class="settings-card-title"><i class="bi bi-cart" aria-hidden="true"></i> {% translate "Shopping" %}</h2>
+      <p class="text-secondary small">{% translate "Articles you add often and the departments that sort your lists." %}</p>
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'mampio:articles' %}{% if return_list %}?list={{ return_list.pk }}{% endif %}"><i class="bi bi-bookmark" aria-hidden="true"></i> {% translate "Edit articles" %}</a>
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'mampio:departments' %}{% if return_list %}?list={{ return_list.pk }}{% endif %}"><i class="bi bi-grid" aria-hidden="true"></i> {% translate "Edit departments" %}</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="card settings-card" aria-labelledby="settings-data-title">
+    <div class="card-body">
+      <h2 id="settings-data-title" class="settings-card-title"><i class="bi bi-filetype-json" aria-hidden="true"></i> {% translate "Data" %}</h2>
+      <p class="text-secondary small">{% translate "Save shopping lists and recipes as JSON, or bring them back in." %}</p>
+      <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'mampio:import-json' %}"><i class="bi bi-download" aria-hidden="true"></i> {% translate "Import JSON" %}</a>
+        <a class="btn btn-sm btn-outline-secondary" href="{% url 'mampio:export-json' %}"><i class="bi bi-upload" aria-hidden="true"></i> {% translate "Export JSON" %}</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="card settings-card" aria-labelledby="settings-account-title">
+    <div class="card-body">
+      <h2 id="settings-account-title" class="settings-card-title"><i class="bi bi-person" aria-hidden="true"></i> {% translate "Account" %}</h2>
+      <p class="text-secondary small mb-3">{{ user.get_username }}</p>
+      <div class="d-flex flex-wrap gap-2">
+        <form method="post" action="{% url 'account_logout' %}" data-logout>
+          {% csrf_token %}
+          <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> {% translate "Log out" %}</button>
+        </form>
+        <a class="btn btn-sm btn-outline-danger" href="{% url 'mampio:account-delete' %}"><i class="bi bi-person-x" aria-hidden="true"></i> {% translate "Delete account" %}</a>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
