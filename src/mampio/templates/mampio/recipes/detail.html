@@ -8,7 +8,9 @@
       {% if kind == "ingredient" %}
         <span class="item-name">{{ line.name }}</span>
         {% if line.quantity %}<small class="item-quantity text-secondary ms-2">{{ line.quantity }}</small>{% endif %}
-      {% else %}{{ line.text|linebreaksbr }}{% endif %}
+      {% else %}{{ line.text|linebreaksbr }}
+        {% if needed %}<small class="step-needed d-block text-secondary mt-1">{% for chip in needed %}{{ chip.ingredient.name }}{% if not forloop.last %} · {% endif %}{% endfor %}</small>{% endif %}
+      {% endif %}
     </div>
   </div>
 </div>
@@ -108,7 +110,7 @@
       <p id="empty-steps" class="text-secondary">{% translate "No steps yet." %}</p>
     {% endif %}
     <div id="steps">
-      {% for line in recipe.steps.all %}
+      {% for line, needed in step_lines %}
         {% with kind="step" %}{% partial read_line %}{% endwith %}
       {% endfor %}
     </div>

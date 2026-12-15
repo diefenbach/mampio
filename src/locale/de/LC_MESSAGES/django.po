@@ -1627,6 +1627,15 @@ msgstr "Blog"
 msgid "Legal notice & privacy"
 msgstr "Impressum & Datenschutz"
 
+msgid "You need"
+msgstr "Du brauchst"
+
+msgid "partly"
+msgstr "teilweise"
+
+msgid "remaining"
+msgstr "Rest"
+
 msgid "Lunch"
 msgstr "Mittagessen"
 

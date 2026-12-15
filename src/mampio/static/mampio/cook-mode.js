@@ -106,10 +106,12 @@ if (track) {
 document.addEventListener("click", (event) => {
   const ingredient = event.target.closest("[data-cook-ingredient]");
   if (!ingredient) return;
-  ingredient.setAttribute(
-    "aria-pressed",
-    String(ingredient.getAttribute("aria-pressed") !== "true"),
-  );
+  // The same ingredient sits in the list at the top and in the steps that need it: strike all of them.
+  const pressed = String(ingredient.getAttribute("aria-pressed") !== "true");
+  const index = ingredient.dataset.cookIngredient;
+  for (const same of document.querySelectorAll(`[data-cook-ingredient="${index}"]`)) {
+    same.setAttribute("aria-pressed", pressed);
+  }
 });
 
 // Escape leaves the cooking mode, like the close button.

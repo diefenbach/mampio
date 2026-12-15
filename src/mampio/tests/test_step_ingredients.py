@@ -1,9 +1,14 @@
 """Ingredients per cooking step: which ingredients a step's text mentions, with the quantity the step gives, as the
 cooking mode shows them under each step card and the recipe page under each step."""
 
-import pytest
+import re
 
-from mampio.services import match_step_ingredients
+import pytest
+from django.urls import reverse
+
+from mampio.services import create_recipe, match_step_ingredients
+
+from .language import browser_language
 
 
 def chips(names, step):
@@ -14,6 +19,9 @@ def chips(names, step):
 
 def mentioned(names, step):
     return [name for name, _quantity in chips(names, step)]
+
+
+# The matcher on its own.
 
 
 def test_each_step_gets_the_ingredients_its_text_names_with_the_steps_quantity():
@@ -161,4 +169,110 @@ def test_same_named_ingredients_are_told_apart_by_quantity_and_qualifier():
 def test_same_named_ingredients_without_any_hint_show_the_first_one():
     assert match_step_ingredients(["Gemüsebrühe", "Gemüsebrühe"], ["Gemüsebrühe angießen."]) == [
         [{"index": 0, "quantity": None}],
+    ]
+
+
+# The pages.
+
+
+@pytest.fixture
+def recipe(user):
+    return create_recipe(
+        user,
+        title="Gyros-Pfanne",
+        ingredients=[
+            {"name": "Seitan", "quantity": "400 g"},
+            {"name": "Oregano, getrocknet", "quantity": "2 TL"},
+            {"name": "Paprika, rot", "quantity": "1"},
+            {"name": "Paprikapulver, edelsüß", "quantity": "1 TL"},
+            {"name": "Salz", "quantity": "nach Geschmack"},
+        ],
+        steps=[
+            "400 g Seitan in Streifen schneiden, mit 1 TL Oregano und 1 TL Paprikapulver mischen.",
+            "1 Paprika in Streifen schneiden.",
+            "Seitan und Paprika anbraten. Mit dem restlichen Oregano und Salz abschmecken.",
+        ],
+    )
+
+
+def cook_cards(html):
+    """Return, per step card, the chips under 'You need' as (index, text) with whitespace collapsed."""
+    cards = re.findall(r'<article class="card cook-card".*?</article>', html, re.S)
+    return [
+        [
+            (index, re.sub(r"<[^>]+>|\s+", " ", body).split())
+            for index, body in re.findall(r'class="cook-needed-chip" data-cook-ingredient="(\d+)"[^>]*>(.*?)</button>', card, re.S)
+        ]
+        for card in cards
+    ]
+
+
+def test_cooking_mode_shows_what_each_step_needs_with_the_steps_own_quantity(client, user, recipe):
+    client.force_login(user)
+
+    html = client.get(reverse("mampio:recipe-cook", args=[recipe.pk])).content.decode()
+
+    assert html.count("You need") == 3
+    assert cook_cards(html) == [
+        [("0", ["400", "g", "Seitan"]), ("1", ["1", "TL", "Oregano,", "getrocknet"]), ("3", ["1", "TL", "Paprikapulver,", "edelsüß"])],
+        [("2", ["1", "Paprika,", "rot"])],
+        [("0", ["400", "g", "Seitan", "partly"]), ("1", ["remaining", "Oregano,", "getrocknet"]), ("2", ["1", "Paprika,", "rot", "partly"])],
+    ]
+
+
+def test_cooking_mode_in_german_translates_the_labels_and_the_rest(client, user, recipe):
+    client.force_login(user)
+
+    with browser_language(client, "de"):
+        html = client.get(reverse("mampio:recipe-cook", args=[recipe.pk])).content.decode()
+
+    assert html.count("Du brauchst") == 3
+    last = cook_cards(html)[2]
+    assert last == [
+        ("0", ["400", "g", "Seitan", "teilweise"]),
+        ("1", ["Rest", "Oregano,", "getrocknet"]),
+        ("2", ["1", "Paprika,", "rot", "teilweise"]),
+    ]
+
+
+def test_cooking_mode_shows_only_the_same_named_ingredient_each_step_means(client, user):
+    recipe = create_recipe(
+        user,
+        title="Gulasch",
+        ingredients=[
+            {"name": "Gemüsebrühe (zum Einweichen)", "quantity": "500 ml"},
+            {"name": "Gemüsebrühe (für die Soße)", "quantity": "300 ml"},
+        ],
+        steps=["Sojaschnetzel in 500 ml Gemüsebrühe einweichen.", "Mit 300 ml Gemüsebrühe ablöschen."],
+    )
+    client.force_login(user)
+
+    html = client.get(reverse("mampio:recipe-cook", args=[recipe.pk])).content.decode()
+
+    assert cook_cards(html) == [
+        [("0", ["500", "ml", "Gemüsebrühe", "(zum", "Einweichen)"])],
+        [("1", ["300", "ml", "Gemüsebrühe", "(für", "die", "Soße)"])],
+    ]
+
+
+def test_a_step_that_names_no_ingredient_has_no_you_need_block(client, user):
+    recipe = create_recipe(user, title="Tee", ingredients=[{"name": "Tee", "quantity": "1"}], steps=["Wasser kochen."])
+    client.force_login(user)
+
+    html = client.get(reverse("mampio:recipe-cook", args=[recipe.pk])).content.decode()
+
+    assert "You need" not in html
+    assert "cook-needed-chip" not in html
+
+
+def test_recipe_page_lists_the_ingredient_names_under_each_step(client, user, recipe):
+    client.force_login(user)
+
+    html = client.get(reverse("mampio:recipe-detail", args=[recipe.pk])).content.decode()
+
+    lines = [re.sub(r"\s+", " ", line).strip() for line in re.findall(r'<small class="step-needed[^"]*">(.*?)</small>', html, re.S)]
+    assert lines == [
+        "Seitan · Oregano, getrocknet · Paprikapulver, edelsüß",
+        "Paprika, rot",
+        "Seitan · Oregano, getrocknet · Paprika, rot",
     ]
