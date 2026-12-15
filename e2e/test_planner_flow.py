@@ -2,16 +2,18 @@
 closing an opened slot, the mobile layout, and building a shopping list.
 """
 
+import re
 from datetime import date
 
 import pytest
+from django.utils import timezone
 from playwright.sync_api import Locator, Page, expect
 
 from project.settings.base import SRC_DIR
 
 from mampio.image_download import ImageDownloadError
 from mampio.models import MealPlanEntry, ShoppingList
-from mampio.services import create_recipe
+from mampio.services import create_recipe, week_start_for
 
 
 def meal(page: Page, day: int, name: str) -> Locator:
@@ -138,6 +140,34 @@ def test_an_opened_slot_closes_on_escape_outside_click_and_when_another_opens(au
     expect(slot).not_to_have_attribute("open", "")
     expect(lunch.locator("details")).to_have_attribute("open", "")
     assert not MealPlanEntry.objects.exists()
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+def test_breakfast_planned_in_the_planner_shows_on_home_and_can_be_cleared(authenticated_page, user, live_server):
+    today = timezone.localdate()
+    create_recipe(user, title="Porridge")
+    page = authenticated_page
+    page.goto(f"{live_server.url}/planner/")
+    breakfast = page.locator(f"#meal-{today.isoformat()}-breakfast")
+    open_search(breakfast).fill("porr")
+    breakfast.get_by_role("option", name="Porridge", exact=True).click()
+    expect(breakfast.get_by_role("link", name="Porridge", exact=True)).to_be_visible()
+
+    page.goto(f"{live_server.url}/")
+    today_block = page.locator('section[aria-labelledby="home-today-title"]')
+    expect(today_block.locator("article", has_text="Breakfast").get_by_role("link", name="Porridge")).to_be_visible()
+    page.locator('section[aria-labelledby="home-week-title"] a[aria-current="date"]').click()
+    expect(page).to_have_url(
+        f"{live_server.url}/planner/?week={week_start_for(today).isoformat()}#day-{today.isoformat()}"
+    )
+    breakfast.get_by_role("button", name="Remove Breakfast from this day", exact=True).click()
+    expect(breakfast.get_by_text("Add breakfast", exact=True)).to_be_visible()
+    assert not MealPlanEntry.objects.filter(user=user).exists()
+
+    page.goto(f"{live_server.url}/")
+    expect(today_block.get_by_role("link", name="Porridge")).to_have_count(0)
+    expect(today_block.get_by_role("link", name=re.compile("Breakfast"))).to_be_visible()
 
 
 @pytest.mark.e2e

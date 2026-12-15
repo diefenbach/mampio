@@ -1328,18 +1328,6 @@ def week_dates(week_start: date) -> list[date]:
     return [week_start + timedelta(days=offset) for offset in range(7)]
 
 
-def meal_plan_for_week(user: User, week_start: date) -> dict[date, MealPlanEntry | None]:
-    """Map each day in the week to its dinner entry, if one exists."""
-    dates = week_dates(week_start)
-    entries = {
-        entry.date: entry
-        for entry in MealPlanEntry.objects.filter(
-            user=user, date__in=dates, meal=MealPlanEntry.Meal.DINNER
-        ).select_related("recipe")
-    }
-    return {day: entries.get(day) for day in dates}
-
-
 def meal_plan_entries_for_week(user: User, week_start: date) -> list[MealPlanEntry]:
     """Return the week's planned entries with a recipe, by date and then breakfast, lunch, dinner."""
     entries = MealPlanEntry.objects.filter(

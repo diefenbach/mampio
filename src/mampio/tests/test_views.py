@@ -26,10 +26,12 @@ def test_home_shows_the_three_newest_lists_and_recipes(client, user, other_user)
     from mampio.models import Recipe
 
     client.force_login(user)
-    oldest_list = ShoppingList.objects.create(user=user, title="Oldest list")
-    ShoppingList.objects.create(user=user, title="Second list")
-    ShoppingList.objects.create(user=user, title="Third list")
-    newest_list = ShoppingList.objects.create(user=user, title="Newest list")
+    # Dated before today: a list dated today is shown in the Today block instead.
+    earlier = date(2020, 1, 1)
+    oldest_list = ShoppingList.objects.create(user=user, title="Oldest list", date=earlier)
+    ShoppingList.objects.create(user=user, title="Second list", date=earlier)
+    ShoppingList.objects.create(user=user, title="Third list", date=earlier)
+    newest_list = ShoppingList.objects.create(user=user, title="Newest list", date=earlier)
     for position, name in enumerate(["Apples", "Bread", "Milk", "Cheese", "Honey"], start=1):
         ShoppingItem.objects.create(shopping_list=newest_list, name=name, quantity=f"{position}00 g", position=position)
     ShoppingList.objects.create(user=other_user, title="Foreign list")
@@ -71,7 +73,7 @@ def test_home_shows_the_three_newest_lists_and_recipes(client, user, other_user)
     assert 'class="btn btn-sm btn-outline-secondary" href="/lists/" aria-label="Shopping lists"' in content
     assert "See all lists" in content
     assert "See all recipes" in content
-    recipes_heading = '<h2 class="h3 mb-0">Recipes</h2>'
+    recipes_heading = '<h2 class="home-section-title mb-0">Recipes</h2>'
     assert content.index('href="/lists/new/"') < content.index(recipes_heading)
     assert content.index(recipes_heading) < content.index('href="/recipes/new/"')
     assert 'aria-label="New list"' in content

@@ -1701,18 +1701,3 @@ msgstr "%(planned)s von %(total)s Mahlzeiten geplant"
 
 msgid "Days of the week"
 msgstr "Wochentage"
-
-msgid "Planned meals this week"
-msgstr "Geplante Gerichte dieser Woche"
-
-msgid "No meals planned for this week yet."
-msgstr "Für diese Woche sind noch keine Gerichte geplant."
-
-msgid "View meal planner"
-msgstr "Zum Wochenplaner"
-
-msgid "Planned meals next week"
-msgstr "Geplante Gerichte nächster Woche"
-
-msgid "No meals planned for next week yet."
-msgstr "Für nächste Woche sind noch keine Gerichte geplant."

@@ -1,14 +1,13 @@
-"""Browser tests of the home page actions and next week's meals."""
+"""Browser tests of the home page: its actions, today's meals, and the week strip."""
 
 import re
-from datetime import timedelta
 
 import pytest
 from django.utils import timezone
 from playwright.sync_api import expect
 
-from mampio.models import MealPlanEntry, Recipe
-from mampio.services import week_start_for
+from mampio.models import MealPlanEntry
+from mampio.services import create_recipe, week_start_for
 
 
 @pytest.mark.e2e
@@ -21,12 +20,11 @@ def test_home_actions_stay_grouped_at_right(authenticated_page, width):
     for heading, create, navigation in [
         ("Shopping lists", "New list", "See all lists"),
         ("Recipes", "New recipe", "See all recipes"),
-        ("Planned meals this week", None, "View meal planner"),
-        ("Planned meals next week", None, "View meal planner"),
+        ("This week", "Meal planner", "Next week"),
     ]:
         title = main.get_by_role("heading", name=heading, exact=True)
         nav = title.locator("xpath=ancestor::section").get_by_role("link", name=navigation, exact=True)
-        expect(nav).to_have_class(re.compile(r"btn btn-outline-secondary"))
+        expect(nav).to_have_class(re.compile(r"btn btn-sm btn-outline-secondary"))
         title_box, nav_box = title.bounding_box(), nav.bounding_box()
         section_box = title.locator("xpath=ancestor::section").bounding_box()
         assert abs(nav_box["x"] + nav_box["width"] - section_box["x"] - section_box["width"]) < 2
@@ -45,16 +43,34 @@ def test_home_actions_stay_grouped_at_right(authenticated_page, width):
 
 @pytest.mark.e2e
 @pytest.mark.django_db(transaction=True)
-def test_home_next_week_meal_and_planner_link(authenticated_page, user):
+def test_breakfast_planned_from_a_recipe_shows_today_and_links_to_the_planner(authenticated_page, user, live_server):
     page = authenticated_page
-    next_monday = week_start_for(timezone.localdate()) + timedelta(days=7)
-    recipe = Recipe.objects.create(user=user, title="Next week dinner")
-    MealPlanEntry.objects.create(user=user, date=next_monday, recipe=recipe)
-    page.reload()
-    section = page.locator("#home-next-week-meal-plan")
-    expect(section.get_by_role("link", name="Next week dinner", exact=True)).to_be_visible()
-    section.get_by_role("link", name="View meal planner", exact=True).click()
-    expect(page).to_have_url(re.compile(rf"/planner/\?week={next_monday.isoformat()}$"))
+    today = timezone.localdate()
+    monday = week_start_for(today)
+    recipe = create_recipe(user, title="Porridge")
+    page.goto(f"{live_server.url}/recipes/{recipe.pk}/")
+    page.get_by_role("button", name="Plan recipe", exact=True).click()
+    modal = page.get_by_role("dialog", name="Add to meal planner", exact=True)
+    modal.get_by_label("Date", exact=True).fill(today.isoformat())
+    modal.get_by_label("Meal", exact=True).select_option("breakfast")
+    modal.get_by_role("button", name="Add to planner", exact=True).click()
+    expect(page).to_have_url(f"{live_server.url}/planner/?week={monday.isoformat()}")
+
+    page.goto(f"{live_server.url}/")
+    today_block = page.locator('section[aria-labelledby="home-today-title"]')
+    breakfast = today_block.locator("article", has_text="Breakfast")
+    expect(breakfast.get_by_role("link", name="Porridge", exact=True)).to_be_visible()
+    assert MealPlanEntry.objects.get(user=user, date=today).meal == "breakfast"
+    week = page.locator('section[aria-labelledby="home-week-title"]')
+    today_tile = week.locator('a[aria-current="date"]')
+    expect(today_tile.get_by_role("img", name="Breakfast: Porridge", exact=True)).to_be_visible()
+    today_block.get_by_role("link", name=re.compile("Lunch")).click()
+    expect(page).to_have_url(f"{live_server.url}/planner/?week={monday.isoformat()}#meal-{today.isoformat()}-lunch")
+    page.go_back()
+    today_tile.click()
+    expect(page).to_have_url(
+        f"{live_server.url}/planner/?week={monday.isoformat()}#day-{today.isoformat()}"
+    )
 
 
 @pytest.mark.e2e
