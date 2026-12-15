@@ -1716,6 +1716,3 @@ msgstr "Geplante Gerichte nächster Woche"
 
 msgid "No meals planned for next week yet."
 msgstr "Für nächste Woche sind noch keine Gerichte geplant."
-
-msgid "An existing recipe on this date will be replaced."
-msgstr "Ein bereits für dieses Datum geplantes Rezept wird ersetzt."

@@ -518,7 +518,7 @@ class MealPlanDayForm(forms.Form):
 
 
 class AddRecipeToPlannerForm(forms.Form):
-    """Choose a required calendar date using the same native picker as list forms."""
+    """Choose a required calendar date, using the same native picker as list forms, and a meal (dinner by default)."""
 
     date = forms.DateField(
         label=_("Date"),
@@ -526,6 +526,12 @@ class AddRecipeToPlannerForm(forms.Form):
         widget=forms.DateInput(
             format="%Y-%m-%d", attrs={"type": "date", "class": "form-control"}
         ),
+    )
+    meal = forms.ChoiceField(
+        label=_("Meal"),
+        choices=MealPlanEntry.Meal.choices,
+        initial=MealPlanEntry.Meal.DINNER,
+        widget=forms.Select(attrs={"class": "form-select"}),
     )
 
 

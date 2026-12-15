@@ -339,10 +339,10 @@ class RecipeCookView(UserRecipeMixin, View):
 
 
 class RecipeAddToPlannerView(UserRecipeMixin, View):
-    """Plan an owned recipe for the chosen date and show that week."""
+    """Plan an owned recipe for the chosen date and meal and show that week."""
 
     def post(self, request, pk):
-        """Plan the recipe for the chosen day and go to that week of the planner; invalid input
+        """Plan the recipe for the chosen day and meal and go to that week of the planner; invalid input
         answers 422.
         """
         recipe = get_object_or_404(
@@ -357,7 +357,7 @@ class RecipeAddToPlannerView(UserRecipeMixin, View):
                 status=422,
             )
         day = form.cleaned_data["date"]
-        set_meal_plan_recipe(request.user, day, recipe)
+        set_meal_plan_recipe(request.user, day, recipe, form.cleaned_data["meal"])
         return redirect(f"{reverse('mampio:planner')}?week={week_start_for(day).isoformat()}")
 
 

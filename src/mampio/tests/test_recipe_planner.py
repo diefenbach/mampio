@@ -16,7 +16,7 @@ def test_recipe_can_be_planned_from_its_detail_page(client, user):
     client.force_login(user)
     response = client.post(
         reverse("mampio:recipe-add-to-planner", args=[recipe.pk]),
-        {"date": "2027-01-06"},
+        {"date": "2027-01-06", "meal": "dinner"},
         follow=True,
     )
     assert response.status_code == 200
@@ -51,13 +51,13 @@ def test_recipe_planning_is_private_and_replaces_only_the_users_day(client, user
     client.force_login(user)
 
     response = client.post(
-        reverse("mampio:recipe-add-to-planner", args=[replacement.pk]), {"date": str(day)}
+        reverse("mampio:recipe-add-to-planner", args=[replacement.pk]), {"date": str(day), "meal": "dinner"}
     )
     assert response.status_code == 302
     assert MealPlanEntry.objects.get(user=user, date=day).recipe == replacement
     assert MealPlanEntry.objects.get(user=other_user, date=day).recipe == private
     assert client.post(
-        reverse("mampio:recipe-add-to-planner", args=[private.pk]), {"date": "2027-01-07"}
+        reverse("mampio:recipe-add-to-planner", args=[private.pk]), {"date": "2027-01-07", "meal": "dinner"}
     ).status_code == 404
     assert MealPlanEntry.objects.count() == 2
 
@@ -102,3 +102,49 @@ def test_recipe_overview_has_owned_actions_and_only_one_modal_per_action(client,
     assert content.count('id="add-to-planner-modal"') == 1
     assert "Private recipe" not in content
     assert "Private shopping list" not in content
+
+
+@pytest.mark.django_db
+def test_recipe_is_planned_for_the_chosen_meal_and_keeps_the_others(client, user):
+    porridge = create_recipe(user, title="Porridge")
+    soup = create_recipe(user, title="Soup")
+    set_meal_plan_recipe(user, date(2027, 1, 6), soup)
+    client.force_login(user)
+
+    response = client.post(
+        reverse("mampio:recipe-add-to-planner", args=[porridge.pk]), {"date": "2027-01-06", "meal": "breakfast"}
+    )
+
+    assert response.status_code == 302
+    assert {entry.meal: entry.recipe for entry in MealPlanEntry.objects.filter(user=user)} == {
+        "breakfast": porridge,
+        "dinner": soup,
+    }
+
+
+@pytest.mark.django_db
+def test_recipe_planning_offers_the_meals_with_dinner_preselected(client, user):
+    recipe = create_recipe(user, title="Soup")
+    client.force_login(user)
+    with browser_language(client, "de"):
+        content = client.get(reverse("mampio:recipe-detail", args=[recipe.pk])).content.decode()
+
+    meal_select = content.split('name="meal"')[1].split("</select>")[0]
+    assert '<option value="breakfast">Frühstück</option>' in meal_select
+    assert '<option value="lunch">Mittagessen</option>' in meal_select
+    assert '<option value="dinner" selected>Abendessen</option>' in meal_select
+    assert "Mahlzeit" in content
+
+
+@pytest.mark.django_db
+def test_recipe_planning_rejects_an_unknown_meal(client, user):
+    recipe = create_recipe(user, title="Soup")
+    client.force_login(user)
+
+    response = client.post(
+        reverse("mampio:recipe-add-to-planner", args=[recipe.pk]), {"date": "2027-01-06", "meal": "brunch"}
+    )
+
+    assert response.status_code == 422
+    assert response.context["add_to_planner_form"].errors["meal"]
+    assert not MealPlanEntry.objects.exists()
