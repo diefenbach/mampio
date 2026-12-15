@@ -283,7 +283,14 @@ class Recipe(models.Model):
 
 
 class MealPlanEntry(models.Model):
-    """One recipe assigned to a calendar day for meal planning."""
+    """One recipe assigned to a meal of a calendar day for meal planning."""
+
+    class Meal(models.TextChoices):
+        """The meals of a day, in the order the planner shows them."""
+
+        BREAKFAST = "breakfast", _("Breakfast")
+        LUNCH = "lunch", _("Lunch")
+        DINNER = "dinner", _("Dinner")
 
     if TYPE_CHECKING:
         recipe_id: int | None
@@ -293,6 +300,7 @@ class MealPlanEntry(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="meal_plan_entries"
     )
     date = models.DateField(_("date"))
+    meal = models.CharField(_("meal"), max_length=20, choices=Meal.choices, default=Meal.DINNER)
     recipe = models.ForeignKey(
         Recipe,
         on_delete=models.CASCADE,
@@ -307,13 +315,13 @@ class MealPlanEntry(models.Model):
         verbose_name_plural = _("meal plan entries")
         constraints = [
             models.UniqueConstraint(
-                fields=("user", "date"), name="shopping_mealplanentry_unique_user_date"
+                fields=("user", "date", "meal"), name="mampio_mealplanentry_unique_user_date_meal"
             ),
         ]
 
     def __str__(self):
-        """Return the date and the planned recipe id."""
-        return f"{self.date}: {self.recipe_id}"
+        """Return the date, the meal and the planned recipe id."""
+        return f"{self.date} {self.meal}: {self.recipe_id}"
 
 
 class RecipeIngredient(models.Model):

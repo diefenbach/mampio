@@ -60,7 +60,8 @@ from .serializers import (
     DepartmentQuerySerializer,
     MealPlanAssignSerializer,
     MealPlanDateSerializer,
-    MealPlanDaySerializer,
+    MealPlanMealSerializer,
+    MealPlanSlotSerializer,
     MealPlanToListSerializer,
     MealPlanWeekQuerySerializer,
     MealPlanWeekSerializer,
@@ -431,7 +432,7 @@ class RecipeViewSet(ServiceErrorsMixin, viewsets.ModelViewSet):
 class MealPlanViewSet(ServiceErrorsMixin, viewsets.GenericViewSet):
     """Weekly planning scoped to the authenticated user and addressed by date."""
 
-    serializer_class = MealPlanDaySerializer
+    serializer_class = MealPlanSlotSerializer
     lookup_field = "date"
     lookup_value_regex = r"\d{4}-\d{2}-\d{2}"
 
@@ -446,10 +447,10 @@ class MealPlanViewSet(ServiceErrorsMixin, viewsets.GenericViewSet):
     @extend_schema(
         parameters=[OpenApiParameter("date", OpenApiTypes.DATE, OpenApiParameter.PATH)],
         request=MealPlanAssignSerializer,
-        responses=MealPlanDaySerializer,
+        responses=MealPlanSlotSerializer,
     )
     def update(self, request, date=None):
-        """Plan a recipe for the date in the URL, replacing that day's recipe."""
+        """Plan a recipe for a meal (default dinner) of the date in the URL, replacing that meal's recipe."""
         day = MealPlanDateSerializer(data={"date": date})
         day.is_valid(raise_exception=True)
         selection = MealPlanAssignSerializer(data=request.data)
@@ -458,14 +459,16 @@ class MealPlanViewSet(ServiceErrorsMixin, viewsets.GenericViewSet):
         return Response(data)
 
     @extend_schema(
-        parameters=[OpenApiParameter("date", OpenApiTypes.DATE, OpenApiParameter.PATH)],
+        parameters=[OpenApiParameter("date", OpenApiTypes.DATE, OpenApiParameter.PATH), MealPlanMealSerializer],
         responses={204: None},
     )
     def destroy(self, request, date=None):
-        """Remove the planned recipe for the date in the URL."""
+        """Remove the planned recipe for one meal (?meal=, default dinner) of the date in the URL."""
         day = MealPlanDateSerializer(data={"date": date})
         day.is_valid(raise_exception=True)
-        clear_meal_plan_day(request.user, day.validated_data["date"])
+        selection = MealPlanMealSerializer(data=request.query_params)
+        selection.is_valid(raise_exception=True)
+        clear_meal_plan_day(request.user, day.validated_data["date"], selection.validated_data["meal"])
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(request=MealPlanToListSerializer, responses=ShoppingListSerializer)

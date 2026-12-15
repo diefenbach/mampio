@@ -1,4 +1,4 @@
-"""Meal planner API: the week, assigning, replacing, and clearing days, privately."""
+"""Meal planner API: the week, assigning, replacing, and clearing meals of a day, privately."""
 
 from datetime import date
 
@@ -38,8 +38,13 @@ def test_week_has_seven_days_and_only_the_token_owners_recipes(api, user, other_
     assert data["week_start"] == "2026-12-28"
     assert data["week_end"] == "2027-01-03"
     assert len(data["days"]) == 7
-    assert data["days"][0] == {"date": "2026-12-28", "recipe": None}
-    assert data["days"][4] == {"date": "2027-01-01", "recipe": {"id": soup.pk, "title": "Soup"}}
+    empty_meals = {"breakfast": None, "lunch": None, "dinner": None}
+    assert data["days"][0] == {"date": "2026-12-28", "recipe": None, "meals": empty_meals}
+    assert data["days"][4] == {
+        "date": "2027-01-01",
+        "recipe": {"id": soup.pk, "title": "Soup"},
+        "meals": {**empty_meals, "dinner": {"id": soup.pk, "title": "Soup"}},
+    }
     assert sum(day["recipe"] is not None for day in data["days"]) == 1
     assert "Private" not in response.content.decode()
 
@@ -149,3 +154,58 @@ def test_schema_documents_planner_operations_and_token_authentication(client):
     assert "delete" in paths["/api/v1/meal-planner/{date}/"]
     assert "post" in paths["/api/v1/meal-planner/add-to-list/"]
     assert paths["/api/v1/meal-planner/"]["get"]["security"]
+
+
+def test_week_groups_each_day_by_meal_and_keeps_dinner_as_the_day_recipe(api, user):
+    porridge = create_recipe(user, title="Porridge")
+    salad = create_recipe(user, title="Salad")
+    set_meal_plan_recipe(user, date(2027, 1, 1), porridge, MealPlanEntry.Meal.BREAKFAST)
+    set_meal_plan_recipe(user, date(2027, 1, 1), salad, MealPlanEntry.Meal.LUNCH)
+
+    day = api.get(reverse("meal-plan-list"), {"week": "2027-01-01"}).json()["days"][4]
+
+    assert day == {
+        "date": "2027-01-01",
+        "recipe": None,
+        "meals": {
+            "breakfast": {"id": porridge.pk, "title": "Porridge"},
+            "lunch": {"id": salad.pk, "title": "Salad"},
+            "dinner": None,
+        },
+    }
+
+
+def test_a_meal_is_set_and_cleared_on_its_own_and_dinner_is_the_default(api, user):
+    porridge = create_recipe(user, title="Porridge")
+    soup = create_recipe(user, title="Soup")
+
+    response = api.put(day_url(), {"recipe_id": porridge.pk, "meal": "breakfast"}, format="json")
+    assert response.status_code == 200
+    assert response.json() == {
+        "date": "2027-01-01", "meal": "breakfast", "recipe": {"id": porridge.pk, "title": "Porridge"}
+    }
+    assert api.put(day_url(), {"recipe_id": soup.pk}, format="json").json()["meal"] == "dinner"
+    assert {entry.meal: entry.recipe for entry in MealPlanEntry.objects.filter(user=user)} == {
+        "breakfast": porridge, "dinner": soup
+    }
+
+    assert api.delete(day_url() + "?meal=breakfast").status_code == 204
+    assert list(MealPlanEntry.objects.filter(user=user).values_list("meal", flat=True)) == ["dinner"]
+    assert api.delete(day_url()).status_code == 204
+    assert not MealPlanEntry.objects.filter(user=user).exists()
+
+
+def test_an_unknown_meal_is_rejected(api, user):
+    soup = create_recipe(user, title="Soup")
+    set_meal_plan_recipe(user, date(2027, 1, 1), soup)
+
+    assert api.put(day_url(), {"recipe_id": soup.pk, "meal": "brunch"}, format="json").status_code == 400
+    assert api.delete(day_url() + "?meal=brunch").status_code == 400
+
+    assert list(MealPlanEntry.objects.filter(user=user).values_list("meal", flat=True)) == ["dinner"]
+
+
+def test_schema_documents_the_meal_parameter(client):
+    schema = client.get(reverse("api-schema"), HTTP_ACCEPT="application/vnd.oai.openapi+json").json()
+    delete = schema["paths"]["/api/v1/meal-planner/{date}/"]["delete"]
+    assert "meal" in {parameter["name"] for parameter in delete["parameters"]}
