@@ -22,7 +22,8 @@ def meal(page: Page, day: int, name: str) -> Locator:
 
 
 def open_search(row: Locator) -> Locator:
-    """Open an empty meal's "+ Add" and return its recipe search."""
+    """Open an empty meal's "+ Add", once planner.js has enhanced the page, and return its recipe search."""
+    expect(row.page.locator(".planner-summary-text")).to_have_text(re.compile(r"\d+ of 21 meals planned"))
     row.locator("summary").click()
     search = row.locator("input.recipe-search")
     expect(search).to_be_focused()
