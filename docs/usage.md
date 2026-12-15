@@ -36,6 +36,7 @@ When a recipe has servings, its page shows **Servings** with − and + next to t
 - The picture is a file uploaded in the app (drag it onto the image area or choose it; on a phone this offers the camera and photos), or an image URL from the app, the API, MCP, or JSON import. Mampio downloads an image URL once when the recipe is saved and stores it like an uploaded file; pages never load pictures from other servers. An uploaded file wins over a URL sent in the same save. When the download fails (the address is unreachable or not allowed, the file is larger than 5 MB, or it is not a JPEG, PNG, WebP or GIF image), the recipe is still saved without a picture and the app shows a warning.
 - An ingredient has a name and a quantity, in the same way a shopping-list item does.
 - A step is one block of text. Drag the handle to reorder ingredients or steps.
+- On a recipe’s page, wider screens show the ingredients in two columns (from 768 px) or three (from 1200 px), read top to bottom.
 - **Add to a shopping list** beside the back button opens a modal to choose an existing list or name a new one. **Add to list** copies the ingredients onto a shopping list that belongs to the same user. Choose an existing list, or enter a title to create one for today.
 
 ### Cooking mode
@@ -44,7 +45,7 @@ When a recipe has servings, its page shows **Servings** with − and + next to t
 
 With a keyboard: on a recipe’s page, **C** (German: **K**) opens the cooking mode. In the cooking mode, the left and right arrow keys move between steps, **D** (German: **F**) finishes on the last step, and **Esc** goes back to the recipe. Hovering a button shows its key.
 
-**Ingredients** above the cards opens the list with quantities. Tap an ingredient to strike it through once it is in the pot; nothing is saved, and a reload clears the marks. While the cooking mode is open, the screen stays on where the browser supports it. A recipe without steps shows its ingredients instead.
+**Ingredients** above the cards opens the list with quantities, in two or three columns on wider screens like on the recipe page. Tap an ingredient to strike it through once it is in the pot; nothing is saved, and a reload clears the marks. While the cooking mode is open, the screen stays on where the browser supports it. A recipe without steps shows its ingredients instead.
 
 ## Meal planner
 
