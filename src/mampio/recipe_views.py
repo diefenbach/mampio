@@ -287,11 +287,20 @@ class RecipeDetailView(UserRecipeMixin, View):
         except ServiceError:
             return recipe.servings
 
-    def _context(self, request, recipe, add_to_list_form=None, add_to_planner_form=None, servings=None):
+    def _context(
+        self,
+        request: HttpRequest,
+        recipe: Recipe,
+        add_to_list_form: AddRecipeToListForm | None = None,
+        add_to_planner_form: AddRecipeToPlannerForm | None = None,
+        servings: int | None = None,
+    ) -> dict[str, object]:
+        """Return the page context; `step_rows` lets wide screens lay the steps out top to bottom in two columns."""
         servings = servings or recipe.servings
         return {
             "recipe": recipe,
             "servings": servings,
+            "step_rows": (len(recipe.steps.all()) + 1) // 2,
             "ingredients": scaled_ingredients(recipe, servings),
             "add_to_planner_form": (
                 add_to_planner_form if add_to_planner_form is not None

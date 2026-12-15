@@ -780,3 +780,8 @@ body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-in
   #ingredients, .cook-ingredients ul { columns: 3; }
 }
 
+/* Steps in a 2-column grid on very large screens, top to bottom per column; boxes side by side share one height.
+   The detail view sets --step-rows to half the number of steps, rounded up. */
+@media (min-width: 1400px) {
+  #steps { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(var(--step-rows), auto); grid-auto-flow: column; column-gap: 1.5rem; align-items: stretch; }
+}

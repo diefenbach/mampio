@@ -31,13 +31,35 @@ def open_detail(page: Page, url: str, width: int) -> None:
 
 @pytest.mark.e2e
 @pytest.mark.django_db(transaction=True)
-@pytest.mark.parametrize(("width", "ingredient_columns"), [(390, 1), (1000, 2)])
-def test_ingredients_use_two_columns_from_tablet_width(authenticated_page, live_server, recipe, width, ingredient_columns):
+def test_very_wide_screens_show_the_steps_in_two_columns_top_to_bottom(authenticated_page, live_server, recipe):
+    page = authenticated_page
+    open_detail(page, f"{live_server.url}/recipes/{recipe.pk}/", 1600)
+    steps = page.locator("#steps .recipe-line")
+    expect(steps).to_have_count(5)
+    boxes = [step.bounding_box() for step in steps.all()]
+
+    # Five steps give three rows: 1-3 on the left, 4-5 on the right.
+    assert boxes[0]["x"] == boxes[1]["x"] == boxes[2]["x"] < boxes[3]["x"] == boxes[4]["x"]
+    assert boxes[0]["y"] < boxes[1]["y"] < boxes[2]["y"]
+    # Step 1 sits beside the long step 4 and takes its height.
+    assert boxes[3]["y"] == boxes[0]["y"]
+    assert boxes[3]["height"] > 100
+    assert boxes[0]["height"] == boxes[3]["height"]
+    assert boxes[1]["height"] == boxes[4]["height"]
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(("width", "ingredient_columns", "step_columns"), [(390, 1, 1), (1000, 2, 1)])
+def test_ingredients_use_two_columns_from_tablet_width(
+    authenticated_page, live_server, recipe, width, ingredient_columns, step_columns
+):
     page = authenticated_page
     open_detail(page, f"{live_server.url}/recipes/{recipe.pk}/", width)
     expect(page.locator("#ingredients .recipe-line")).to_have_count(6)
 
     assert len(left_edges(page.locator("#ingredients .recipe-line"))) == ingredient_columns
+    assert len(left_edges(page.locator("#steps .recipe-line"))) == step_columns
 
 
 @pytest.mark.e2e
