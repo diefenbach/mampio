@@ -4,7 +4,7 @@ Sign in with a Django account. Every list, recipe, and article belongs to that u
 
 ## Home page
 
-The home page starts with **Today**: today's breakfast, lunch, and dinner from the meal planner, and today's shopping list. A planned meal shows its recipe; an empty meal links to that day in the planner. The shopping list shows how many items are done and the next open items, with **Go shopping** to open it. When several lists are dated today, the newest one is shown. Without a list for today, **Create today's list** starts one.
+The home page starts with **Today**: today's meals from the meal planner (breakfast, lunch, and dinner, or the meals chosen in the [settings](#settings)), and today's shopping list. A planned meal shows its recipe; an empty meal links to that day in the planner. The shopping list shows how many items are done and the next open items, with **Go shopping** to open it. When several lists are dated today, the newest one is shown. Without a list for today, **Create today's list** starts one.
 
 **This week** below shows the days from Monday to Sunday, with a small picture for each planned meal; today is highlighted. A day opens that day in the planner. When nothing is planned this week, **Plan your week** opens the planner instead. Further down are the three newest shopping lists (without today's list, which is already shown above) and the three newest recipes.
 
@@ -25,7 +25,7 @@ A list has a title, a date, an icon, and ordered items. An item has a name, a qu
 
 Every item name is saved once per user as an article. The item field suggests those names while typing.
 
-Open **Edit articles** from the account menu to rename or delete an article. Deleting it removes the suggestion and leaves items already on a list unchanged.
+Open **Edit articles** on the [settings](#settings) page to rename or delete an article. Deleting it removes the suggestion and leaves items already on a list unchanged.
 
 ## Recipes
 
@@ -52,15 +52,25 @@ The recipe overview also offers cart and calendar buttons in the top-right corne
 
 On a recipe’s detail page, **Cook**, **Plan recipe**, **Add to a shopping list**, and **Download PDF** stay at the bottom of the screen while you scroll: a bar across the bottom on phones, a floating bar in the middle on wider screens. Phones leave out **Download PDF** to keep the bar on one line. **Plan recipe** opens a modal with the same native datepicker used for shopping lists. Select a date and a meal (**Dinner** unless you choose **Breakfast** or **Lunch**), then **Add to planner**. The selected week opens with the recipe planned for that meal. An existing recipe for that meal is replaced; the modal explains this before saving. The other meals of the day stay as they are. **Cancel** leaves the plan unchanged.
 
-Open **Meal planner** in the navigation to plan breakfast, lunch, and dinner for each day from Monday through Sunday. Each meal holds one recipe, and the top of the page counts the planned meals of the week. The arrows switch weeks; **Current week** returns to this week. Empty meals and days are allowed. Plans made before a day had three meals are shown as dinner.
+Open **Meal planner** in the navigation to plan breakfast, lunch, and dinner for each day from Monday through Sunday. Each meal holds one recipe, and the top of the page counts the planned meals of the week. The planner shows only the meals chosen in the [settings](#settings). The arrows switch weeks; **Current week** returns to this week. Empty meals and days are allowed. Plans made before a day had three meals are shown as dinner.
 
 Search recipe titles. All search terms must occur in the title; their order and capitalization do not matter. Descriptions, ingredients, and cooking steps are excluded. An empty meal shows **Add breakfast**, **Add lunch**, or **Add dinner**; it opens the recipe search, and Esc, a click elsewhere, or opening another meal closes it again. Choosing a suggestion saves it for that meal at once; you can also select a suggestion with the arrow keys and Enter. Without JavaScript, the meal is saved with its save button and the week reloads. A planned meal shows the linked recipe and a button to remove it, which brings back the recipe selection for that meal only.
 
-Under **Create shopping list from plan**, choose an existing shopping list or enter a new list title. All ingredients from every planned meal of the selected week are copied to that list using the usual quantity-merging rules. Planning a recipe twice adds its ingredients twice. Empty meals contribute nothing. An entirely empty week cannot create a list. Creating the list again adds the ingredients again.
+Under **Create shopping list from plan**, choose an existing shopping list or enter a new list title. All ingredients from every planned meal of the selected week are copied to that list using the usual quantity-merging rules. Meals switched off in the settings are left out. Planning a recipe twice adds its ingredients twice. Empty meals contribute nothing. An entirely empty week cannot create a list. Creating the list again adds the ingredients again.
+
+## Settings
+
+The user menu holds **Settings** and **Log out**. The settings page has one card per topic:
+
+- **Meals**: choose which of breakfast, lunch, and dinner you plan. The meal planner, its count of planned meals, the home page, and the shopping list created from a week use only these meals. Each change is saved at once (without JavaScript, with **Save**). At least one meal stays selected. Switching a meal off keeps its planned recipes; they come back when you switch it on again. The API and MCP keep reading and writing all three meals.
+- **Language**: choose **Deutsch** or **English**.
+- **Shopping**: **Edit articles** and **Edit departments**. Opened from a shopping list, both return to that list.
+- **Data**: **Import JSON** and **Export JSON**.
+- **Account**: your email address, **Log out**, and **Delete account**.
 
 ## Deleting your account
 
-Open the user menu and choose **Delete account**. The page lists what is removed for good: shopping lists and their items, articles, departments, recipes with uploaded images, the meal plan, API tokens and MCP access, and the account itself. It cannot be undone, so export your lists and recipes as JSON first if you want to keep them.
+Open **Settings** in the user menu and choose **Delete account**. The page lists what is removed for good: shopping lists and their items, articles, departments, recipes with uploaded images, the meal plan, API tokens and MCP access, and the account itself. It cannot be undone, so export your lists and recipes as JSON first if you want to keep them.
 
 Confirm with your current password. An account without a password (signed up with Google only) confirms with its email address instead. A wrong confirmation deletes nothing. After deleting, you are logged out and see the login page.
 
@@ -69,7 +79,7 @@ Confirm with your current password. An account without a password (signed up wit
 - Django 6.1 templates and class-based views. HTMX updates items in place. SortableJS is used only for reordering.
 - Bootstrap 5.3, with touch targets large enough for a phone.
 - Supported browsers: current versions of Chrome, Edge, Firefox, and Safari (macOS and iOS). New code uses only web features that are [Baseline Widely available](https://web.dev/baseline).
-- English source strings. The interface follows the browser language: English when the browser prefers English, German otherwise. A language chosen in the app wins over the browser language and is kept in a cookie: signed in, the account menu lists **Deutsch** and **English** and marks the current one; signed out (sign-in, sign-up, and password pages), the footer has the same choice. Choosing reloads the current page in that language. English dates are day-first ("14 Dec 2026", "1 November 2026"); German dates use the German format ("14.12.2026", "1. November 2026").
+- English source strings. The interface follows the browser language: English when the browser prefers English, German otherwise. A language chosen in the app wins over the browser language and is kept in a cookie: signed in, the **Language** card of the settings lists **Deutsch** and **English** and marks the current one; signed out (sign-in, sign-up, and password pages), the footer has the same choice. Choosing reloads the current page in that language. English dates are day-first ("14 Dec 2026", "1 November 2026"); German dates use the German format ("14.12.2026", "1. November 2026").
 - Django accounts, login, logout, and the Django admin.
 - Links to the website in the active language (the chosen one, if any): every page, signed in or not, ends with a footer linking to mampio.com, its **Legal notice & privacy** page, and the mampio.com **Blog**.
 - JSON import at `/import/` and `/recipes/import/`. JSON export at `/export/`. See {doc}`json`.

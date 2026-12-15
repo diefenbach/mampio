@@ -137,7 +137,7 @@ Planner tools share the web planner's services and the token owner's data. A `we
 
 For example, call `set_meal_plan_recipe` with `{"date": "2027-01-01", "recipe_id": 12, "meal": "lunch"}`, then `get_meal_plan_week` with `{"week": "2027-01-01"}`. Clear that lunch with `clear_meal_plan_day` and `{"date": "2027-01-01", "meal": "lunch"}`. Without `meal`, both tools act on dinner. No tool accepts a user id.
 
-Copy the week with `{"week": "2027-01-01", "title": "Weekly shop"}`, or use `list_id` instead of `title` for an existing owned list. A week with no planned recipes cannot create a list. Ingredients and compatible quantities merge; a repeated recipe counts once for each planned meal. **Calling the copy tool again adds the ingredients again.** The plan itself is preserved.
+Copy the week with `{"week": "2027-01-01", "title": "Weekly shop"}`, or use `list_id` instead of `title` for an existing owned list. Meals the user switched off in the settings of the web app are left out; reading a week still returns all three meals. A week with no planned recipes cannot create a list. Ingredients and compatible quantities merge; a repeated recipe counts once for each planned meal. **Calling the copy tool again adds the ingredients again.** The plan itself is preserved.
 
 Setting and clearing a date are idempotent. Their annotations indicate that they can overwrite or remove existing plans. Week reads are read-only; copying ingredients is not idempotent.
 
