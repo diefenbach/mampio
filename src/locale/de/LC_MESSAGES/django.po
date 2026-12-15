@@ -1719,9 +1719,3 @@ msgstr "Für nächste Woche sind noch keine Gerichte geplant."
 
 msgid "An existing recipe on this date will be replaced."
 msgstr "Ein bereits für dieses Datum geplantes Rezept wird ersetzt."
-
-msgid "Remove recipe from this day"
-msgstr "Rezept an diesem Tag entfernen"
-
-msgid "Ingredients from all planned recipes this week are merged onto one list."
-msgstr "Zutaten aller geplanten Rezepte dieser Woche werden auf einer Liste zusammengeführt."

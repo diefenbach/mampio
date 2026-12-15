@@ -61,13 +61,13 @@ def test_recipe_suggestions_limit_results_and_search_the_full_catalog(authentica
     Recipe.objects.bulk_create([Recipe(user=user, title=f"Recipe {index:03d}") for index in range(60)])
     page = authenticated_page
     page.goto(f"{live_server.url}/planner/")
-    day = page.locator(".planner-day").first
+    day = page.locator(".planner-day").first.locator(".planner-meal-dinner")
+    day.locator("summary").click()
     search = day.locator(".recipe-search")
-    search.focus()
+    expect(search).to_be_focused()
     expect(day.get_by_role("option")).to_have_count(20)
     search.fill("Recipe 059")
     expect(day.get_by_role("option")).to_have_count(1)
     search.press("ArrowDown")
     search.press("Enter")
-    day.get_by_role("button", name="Save plan", exact=True).click()
     expect(day.get_by_role("link", name="Recipe 059", exact=True)).to_be_visible()

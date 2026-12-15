@@ -1,5 +1,57 @@
 {% extends "mampio/base.html" %}
 {% load i18n static %}
+{% partialdef meal_row %}
+<li class="planner-meal planner-meal-{{ slot.meal }}{% if slot.entry and slot.entry.recipe %} is-planned{% endif %}" id="meal-{{ day.date|date:'Y-m-d' }}-{{ slot.meal }}">
+  {% if slot.entry and slot.entry.recipe %}
+    {% with recipe=slot.entry.recipe %}
+    <div class="planner-meal-card">
+      <img class="planner-meal-picture" src="{% if recipe.picture_url %}{{ recipe.picture_url }}{% else %}{% static 'mampio/recipe-placeholder.svg' %}{% endif %}" alt="" loading="lazy" data-placeholder="{% static 'mampio/recipe-placeholder.svg' %}">
+      <span class="planner-meal-body">
+        <span class="planner-meal-label"><i class="bi {% if slot.meal == 'breakfast' %}bi-sunrise{% elif slot.meal == 'lunch' %}bi-sun{% else %}bi-moon-stars{% endif %}" aria-hidden="true"></i>{{ slot.label }}</span>
+        <a class="planner-meal-title stretched-link" href="{% url 'mampio:recipe-detail' recipe.pk %}">{{ recipe.title }}</a>
+        {% if recipe.calories is not None or recipe.preparation_minutes is not None %}
+          <span class="planner-meal-facts">
+            {% if recipe.calories is not None %}<span><i class="bi bi-fire" aria-hidden="true"></i>{% blocktranslate with calories=recipe.calories %}{{ calories }} kcal{% endblocktranslate %}</span>{% endif %}
+            {% if recipe.preparation_minutes is not None %}<span><i class="bi bi-clock" aria-hidden="true"></i>{% blocktranslate with minutes=recipe.preparation_minutes %}{{ minutes }} min{% endblocktranslate %}</span>{% endif %}
+          </span>
+        {% endif %}
+      </span>
+    </div>
+    {% endwith %}
+    <form method="post" action="{% url 'mampio:planner-clear' day.date|date:'Y-m-d' %}" class="planner-meal-clear" hx-post="{% url 'mampio:planner-clear' day.date|date:'Y-m-d' %}" hx-target="closest .planner-meal" hx-swap="outerHTML">
+      {% csrf_token %}
+      <input type="hidden" name="week_start" value="{{ week_start|date:'Y-m-d' }}">
+      <input type="hidden" name="meal" value="{{ slot.meal }}">
+      <button type="submit" class="btn planner-meal-remove" aria-label="{% blocktranslate with meal=slot.label %}Remove {{ meal }} from this day{% endblocktranslate %}">
+        <i class="bi bi-x-lg" aria-hidden="true"></i>
+      </button>
+    </form>
+  {% else %}
+    <details class="planner-meal-add">
+      <summary class="planner-meal-empty">
+        <i class="bi {% if slot.meal == 'breakfast' %}bi-sunrise{% elif slot.meal == 'lunch' %}bi-sun{% else %}bi-moon-stars{% endif %}" aria-hidden="true"></i>
+        <span>{% if slot.meal == 'breakfast' %}{% translate "Add breakfast" %}{% elif slot.meal == 'lunch' %}{% translate "Add lunch" %}{% else %}{% translate "Add dinner" %}{% endif %}</span>
+        <i class="bi bi-plus-lg ms-auto planner-meal-plus" aria-hidden="true"></i>
+      </summary>
+      <form method="post" action="{% url 'mampio:planner-assign' %}" class="d-flex gap-2 align-items-stretch mt-1" hx-post="{% url 'mampio:planner-assign' %}" hx-target="closest .planner-meal" hx-swap="outerHTML">
+        {% csrf_token %}
+        <input type="hidden" name="week_start" value="{{ week_start|date:'Y-m-d' }}">
+        {{ slot.form.date }}{{ slot.form.meal }}
+        <div class="recipe-field flex-grow-1">
+          <label class="form-label visually-hidden recipe-select-label" for="{{ slot.form.recipe.id_for_label }}">{{ slot.form.recipe.label }}</label>
+          {{ slot.form.recipe }}
+          <label class="form-label visually-hidden" for="{{ slot.form.recipe.id_for_label }}-search">{{ slot.form.recipe.label }}</label>
+          <input type="text" id="{{ slot.form.recipe.id_for_label }}-search" class="form-control form-control-sm recipe-search" role="combobox" autocomplete="off" aria-autocomplete="list" aria-expanded="false" aria-controls="{{ slot.form.recipe.id_for_label }}-suggestions" placeholder="{% translate 'Search recipes' %}" data-selection-message="{% translate 'Choose a recipe from the suggestions.' %}" hidden>
+          <ul id="{{ slot.form.recipe.id_for_label }}-suggestions" class="recipe-suggestions" role="listbox" aria-label="{% translate 'Recipe suggestions' %}" data-placeholder-picture="{% static 'mampio/recipe-placeholder.svg' %}" hidden></ul>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm planner-meal-save" aria-label="{% translate 'Save plan' %}">
+          <i class="bi bi-check-lg" aria-hidden="true"></i>
+        </button>
+      </form>
+    </details>
+  {% endif %}
+</li>
+{% endpartialdef %}
 {% partialdef add_to_list_modal %}
 <div class="modal fade" id="planner-list-modal" tabindex="-1" aria-labelledby="planner-list-title" aria-hidden="true" data-open-on-error="{% if add_to_list_form.errors %}true{% else %}false{% endif %}">
   <div class="modal-dialog modal-dialog-centered">
@@ -12,7 +64,7 @@
       </div>
       <div class="modal-body">
         <p class="fw-bold">{{ week_start|date:"SHORT_DATE_FORMAT" }} – {{ week_end|date:"SHORT_DATE_FORMAT" }}</p>
-        <p class="text-secondary">{% translate "Ingredients from all planned recipes this week are merged onto one list." %}</p>
+        <p class="text-secondary">{% translate "Ingredients from all planned meals this week are merged onto one list." %}</p>
         {% for error in add_to_list_form.non_field_errors %}
           <div class="alert alert-danger">{{ error }}</div>
         {% endfor %}
@@ -34,79 +86,52 @@
 {% endpartialdef %}
 {% block title %}{% translate "Meal planner" %} · Mampio{% endblock %}
 {% block content %}
-<div class="d-flex gap-3 align-items-center justify-content-between mb-4">
-  <h1 class="h2 mb-0">{% translate "Meal planner" %}</h1>
-  <button type="button" class="btn btn-primary flex-shrink-0" data-bs-toggle="modal" data-bs-target="#planner-list-modal" aria-label="{% translate 'Create shopping list from plan' %}">
-  <i class="bi bi-cart-plus" aria-hidden="true"></i>
-  <span class="d-none d-md-inline">{% translate "Create shopping list from plan" %}</span>
-</button>
-</div>
-<div class="d-flex flex-wrap gap-2 align-items-center mb-4">
-    <a class="btn btn-outline-secondary btn-sm" href="{% url 'mampio:planner' %}">{% translate "Current week" %}</a>
-    {% if prev_week %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'mampio:planner' %}?week={{ prev_week|date:'Y-m-d' }}" aria-label="{% translate 'Previous week' %}">
+{% now "Y-m-d" as today_iso %}
+<header class="planner-head mb-4">
+  <div class="planner-head-title">
+    <h1 class="mb-1">{% translate "Meal planner" %}</h1>
+    <p class="planner-week-range mb-0">
+      <i class="bi bi-calendar-week" aria-hidden="true"></i>
+      {{ week_start|date:"MONTH_DAY_FORMAT" }} – {{ week_end|date:"MONTH_DAY_FORMAT" }} {{ week_end|date:"Y" }}
+    </p>
+  </div>
+  <nav class="planner-week-nav" aria-label="{% translate 'Weeks' %}">
+    {% if prev_week %}<a class="btn btn-outline-secondary" href="{% url 'mampio:planner' %}?week={{ prev_week|date:'Y-m-d' }}" aria-label="{% translate 'Previous week' %}" title="{% translate 'Previous week' %}">
       <i class="bi bi-chevron-left" aria-hidden="true"></i>
-      <span class="d-none d-md-inline">{% translate "Previous week" %}</span>
     </a>{% endif %}
-    <span class="text-secondary small">
-      {{ week_start|date:"SHORT_DATE_FORMAT" }} – {{ week_end|date:"SHORT_DATE_FORMAT" }}
-    </span>
-    {% if next_week %}<a class="btn btn-outline-secondary btn-sm" href="{% url 'mampio:planner' %}?week={{ next_week|date:'Y-m-d' }}" aria-label="{% translate 'Next week' %}">
-      <span class="d-none d-md-inline">{% translate "Next week" %}</span>
+    <a class="btn btn-outline-secondary" href="{% url 'mampio:planner' %}">{% translate "Current week" %}</a>
+    {% if next_week %}<a class="btn btn-outline-secondary" href="{% url 'mampio:planner' %}?week={{ next_week|date:'Y-m-d' }}" aria-label="{% translate 'Next week' %}" title="{% translate 'Next week' %}">
       <i class="bi bi-chevron-right" aria-hidden="true"></i>
     </a>{% endif %}
-</div>
-
-<section class="card shadow-sm mb-4">
-  <div class="list-group list-group-flush">
-    {% for day in days %}
-      <div class="list-group-item planner-day py-3">
-        <div class="d-flex flex-column flex-md-row gap-3 align-items-md-start">
-          <div class="flex-shrink-0" style="min-width: 8rem;">
-            <div class="fw-bold">{{ day.date|date:"l" }}</div>
-            <div class="text-secondary small">{{ day.date|date:"SHORT_DATE_FORMAT" }}</div>
-          </div>
-          {% if day.entry and day.entry.recipe %}
-            <div class="planner-recipe flex-grow-1">
-              <a class="planner-recipe-picture-link" href="{% url 'mampio:recipe-detail' day.entry.recipe.pk %}" aria-hidden="true" tabindex="-1">
-                <img class="planner-recipe-picture" src="{% if day.entry.recipe.picture_url %}{{ day.entry.recipe.picture_url }}{% else %}{% static 'mampio/recipe-placeholder.svg' %}{% endif %}" alt="" width="96" height="96">
-              </a>
-              <a class="planner-recipe-title" href="{% url 'mampio:recipe-detail' day.entry.recipe.pk %}">{{ day.entry.recipe.title }}</a>
-            </div>
-          {% endif %}
-          {% if not day.entry or not day.entry.recipe %}
-          <form method="post" action="{% url 'mampio:planner-assign' %}" class="d-flex flex-wrap gap-2 align-items-stretch flex-grow-1">
-            {% csrf_token %}
-            <input type="hidden" name="week_start" value="{{ week_start|date:'Y-m-d' }}">
-            {{ day.form.date }}
-            <div class="recipe-field flex-grow-1" style="min-width: 12rem;">
-              <label class="form-label visually-hidden recipe-select-label" for="{{ day.form.recipe.id_for_label }}">{{ day.form.recipe.label }}</label>
-              {{ day.form.recipe }}
-              <label class="form-label visually-hidden" for="{{ day.form.recipe.id_for_label }}-search">{{ day.form.recipe.label }}</label>
-              <input type="text" id="{{ day.form.recipe.id_for_label }}-search" class="form-control recipe-search" role="combobox" autocomplete="off" aria-autocomplete="list" aria-expanded="false" aria-controls="{{ day.form.recipe.id_for_label }}-suggestions" placeholder="{% translate 'Search recipes' %}" data-selection-message="{% translate 'Choose a recipe from the suggestions.' %}" hidden>
-              <ul id="{{ day.form.recipe.id_for_label }}-suggestions" class="recipe-suggestions" role="listbox" aria-label="{% translate 'Recipe suggestions' %}" data-placeholder-picture="{% static 'mampio/recipe-placeholder.svg' %}" hidden></ul>
-            </div>
-            <button type="submit" class="btn btn-primary btn-sm" aria-label="{% translate 'Save plan' %}">
-              <i class="bi bi-check-lg" aria-hidden="true"></i>
-              <span class="d-none d-md-inline">{% translate "Save" %}</span>
-            </button>
-          </form>
-          {% endif %}
-          {% if day.entry and day.entry.recipe %}
-            <form method="post" action="{% url 'mampio:planner-clear' day.date|date:'Y-m-d' %}">
-              {% csrf_token %}
-              <input type="hidden" name="week_start" value="{{ week_start|date:'Y-m-d' }}">
-              <button type="submit" class="btn btn-outline-danger btn-sm" aria-label="{% translate 'Remove recipe from this day' %}">
-                <i class="bi bi-trash" aria-hidden="true"></i>
-                <span class="d-none d-md-inline">{% translate "Remove" %}</span>
-              </button>
-            </form>
-          {% endif %}
-        </div>
-      </div>
-    {% endfor %}
+  </nav>
+  <button type="button" class="btn btn-primary planner-list-button" data-bs-toggle="modal" data-bs-target="#planner-list-modal">
+    <i class="bi bi-cart-plus" aria-hidden="true"></i>
+    {% translate "Create shopping list from plan" %}
+  </button>
+  <div class="planner-summary" data-planner-summary data-template="{% blocktranslate with planned='__planned__' total='__total__' %}{{ planned }} of {{ total }} meals planned{% endblocktranslate %}">
+    <div class="progress planner-progress" role="presentation"><div class="progress-bar"></div></div>
+    <span class="planner-summary-text" aria-live="polite"></span>
   </div>
-</section>
+</header>
 
+<section class="planner-days" aria-label="{% translate 'Days of the week' %}">
+  {% for day in days %}
+    {% with iso=day.date|date:'Y-m-d' %}
+    <article class="planner-day{% if iso == today_iso %} is-today{% endif %}" id="day-{{ iso }}"{% if iso == today_iso %} aria-current="date"{% endif %}>
+      <h2 class="planner-day-head">
+        <span class="planner-day-name">{{ day.date|date:"l" }}</span>
+        <span class="planner-day-date">{{ day.date|date:"MONTH_DAY_FORMAT" }}</span>
+        {% if iso == today_iso %}<span class="planner-day-today">{% translate "Today" %}</span>{% endif %}
+      </h2>
+      <ul class="list-unstyled mb-0 planner-meals">
+        {% for slot in day.meals %}
+          {% partial meal_row %}
+        {% endfor %}
+      </ul>
+    </article>
+    {% endwith %}
+  {% endfor %}
+</section>
 
 {% partial add_to_list_modal %}
 {% endblock %}

@@ -13,7 +13,7 @@ const recipeDataById = new Map(
   ),
 );
 
-document.querySelectorAll(".recipe-field").forEach((field) => {
+function enhanceRecipeField(field) {
   const select = field.querySelector("select");
   const input = field.querySelector(".recipe-search");
   const list = field.querySelector(".recipe-suggestions");
@@ -34,6 +34,9 @@ document.querySelectorAll(".recipe-field").forEach((field) => {
     input.setCustomValidity("");
     input.focus();
     close();
+    // In a meal row, choosing a recipe saves it at once (HTMX swaps the row).
+    const form = field.closest(".planner-meal-add form");
+    if (form) form.requestSubmit();
   }
 
   function show() {
@@ -127,7 +130,7 @@ document.querySelectorAll(".recipe-field").forEach((field) => {
   field.addEventListener("focusout", (event) => {
     if (!field.contains(event.relatedTarget)) close();
   });
-});
+}
 
 const listModal = document.getElementById("planner-list-modal");
 listModal.addEventListener("shown.bs.modal", () => {
@@ -136,3 +139,64 @@ listModal.addEventListener("shown.bs.modal", () => {
 if (listModal.dataset.openOnError === "true") {
   globalThis.bootstrap.Modal.getOrCreateInstance(listModal).show();
 }
+
+// Opening an empty meal's "+ Add" moves the focus straight into its recipe search and closes any other
+// open one; Escape closes it again and returns the focus to its "+ Add".
+function enhanceMealAdd(details) {
+  details.querySelector(".planner-meal-save").hidden = true;
+  details.addEventListener("toggle", () => {
+    if (!details.open) return;
+    document.querySelectorAll(".planner-meal-add[open]").forEach((other) => {
+      if (other !== details) other.open = false;
+    });
+    details.querySelector(".recipe-search")?.focus();
+  });
+  details.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.isComposing) return;
+    details.open = false;
+    details.querySelector("summary").focus();
+  });
+}
+
+// A click outside an open "+ Add" closes it, like cancelling.
+document.addEventListener("click", (event) => {
+  document.querySelectorAll(".planner-meal-add[open]").forEach((details) => {
+    if (!details.contains(event.target)) details.open = false;
+  });
+});
+
+// "9 of 21 meals planned" and its progress bar, counted from the rows so it follows every HTMX swap.
+const summary = document.querySelector("[data-planner-summary]");
+function updateSummary() {
+  if (!summary) return;
+  const total = document.querySelectorAll(".planner-meal").length;
+  const planned = document.querySelectorAll(".planner-meal.is-planned").length;
+  summary.querySelector(".planner-summary-text").textContent = summary.dataset.template
+    .replace("__planned__", planned)
+    .replace("__total__", total);
+  summary.querySelector(".progress-bar").style.width = `${total ? (planned / total) * 100 : 0}%`;
+  // Animate only later changes, not the first fill on page load.
+  requestAnimationFrame(() => summary.classList.add("is-live"));
+}
+
+// A recipe picture that fails to load (e.g. a dead external URL) falls back to the placeholder.
+function showPlaceholderOnError(picture) {
+  const fallback = () => {
+    picture.src = picture.dataset.placeholder;
+  };
+  if (picture.complete && picture.naturalWidth === 0 && picture.getAttribute("src")) fallback();
+  else picture.addEventListener("error", fallback, { once: true });
+}
+
+// Runs for the page and again for every meal row HTMX swaps in.
+globalThis.htmx.onLoad((root) => {
+  const scope = root.querySelectorAll ? root : document;
+  const select = (selector) => [
+    ...(scope.matches?.(selector) ? [scope] : []),
+    ...scope.querySelectorAll(selector),
+  ];
+  select(".recipe-field").forEach(enhanceRecipeField);
+  select(".planner-meal-add").forEach(enhanceMealAdd);
+  select(".planner-meal-picture").forEach(showPlaceholderOnError);
+  updateSummary();
+});

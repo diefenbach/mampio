@@ -18,7 +18,7 @@ from accounts.models import User
 from .departments import department_choices
 from .validation import DESCRIPTION_LIMIT, SERVINGS_LIMIT, STEP_LIMIT
 from .api.serializers import RecipeSerializer, ShoppingListSerializer
-from .models import Department, Article, Recipe, RecipeIngredient, RecipeStep, ShoppingItem, ShoppingList
+from .models import Department, Article, MealPlanEntry, Recipe, RecipeIngredient, RecipeStep, ShoppingItem, ShoppingList
 from .services import _normalized_name, save_article
 
 
@@ -499,6 +499,7 @@ class MealPlanDayForm(forms.Form):
     """Pick a recipe for one day in the meal plan."""
 
     date = forms.DateField(widget=forms.HiddenInput())
+    meal = forms.ChoiceField(choices=MealPlanEntry.Meal.choices, widget=forms.HiddenInput())
     recipe = forms.ModelChoiceField(
         label=_("Recipe"),
         queryset=Recipe.objects.none(),

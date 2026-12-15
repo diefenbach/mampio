@@ -1,4 +1,4 @@
-"""Meal planner web views: the week, assigning and clearing days, and building a list."""
+"""Meal planner web views: the week, assigning and clearing meals (with and without HTMX), and building a list."""
 
 import json
 import re
@@ -31,7 +31,8 @@ def test_planner_week_view_lists_seven_days(client, user):
     assert "Meal planner" in content
     assert "Create shopping list from plan" in content
     assert "No recipe planned" not in content
-    assert content.count('name="recipe"') == 7
+    # Breakfast, lunch and dinner for each of the seven days.
+    assert content.count('name="recipe"') == 21
 
 
 @pytest.mark.django_db
@@ -53,26 +54,31 @@ def test_user_can_assign_clear_and_build_list_from_plan(client, user):
     monday = week
     client.post(
         reverse("mampio:planner-assign"),
-        {"week_start": week.isoformat(), "date": monday.isoformat(), "recipe": soup.pk},
+        {"week_start": week.isoformat(), "date": monday.isoformat(), "meal": "dinner", "recipe": soup.pk},
     )
     client.post(
         reverse("mampio:planner-assign"),
-        {"week_start": week.isoformat(), "date": (week + timedelta(days=2)).isoformat(), "recipe": salad.pk},
+        {
+            "week_start": week.isoformat(),
+            "date": (week + timedelta(days=2)).isoformat(),
+            "meal": "lunch",
+            "recipe": salad.pk,
+        },
     )
 
     wednesday = week + timedelta(days=2)
-    assert MealPlanEntry.objects.filter(user=user, date=monday, recipe=soup).exists()
-    assert MealPlanEntry.objects.filter(user=user, date=wednesday, recipe=salad).exists()
+    assert MealPlanEntry.objects.filter(user=user, date=monday, meal="dinner", recipe=soup).exists()
+    assert MealPlanEntry.objects.filter(user=user, date=wednesday, meal="lunch", recipe=salad).exists()
 
     client.post(
         reverse("mampio:planner-clear", args=[monday.isoformat()]),
-        {"week_start": week.isoformat()},
+        {"week_start": week.isoformat(), "meal": "dinner"},
     )
     assert not MealPlanEntry.objects.filter(user=user, date=monday).exists()
 
     client.post(
         reverse("mampio:planner-assign"),
-        {"week_start": week.isoformat(), "date": monday.isoformat(), "recipe": soup.pk},
+        {"week_start": week.isoformat(), "date": monday.isoformat(), "meal": "breakfast", "recipe": soup.pk},
     )
     response = client.post(
         reverse("mampio:planner-add-to-list"),
@@ -93,12 +99,14 @@ def test_planner_entries_are_private(client, user, other_user):
     client.force_login(user)
     client.post(
         reverse("mampio:planner-assign"),
-        {"week_start": week.isoformat(), "date": week.isoformat(), "recipe": recipe.pk},
+        {"week_start": week.isoformat(), "date": week.isoformat(), "meal": "dinner", "recipe": recipe.pk},
     )
+    assert MealPlanEntry.objects.filter(user=user, recipe=recipe).exists()
 
     client.force_login(other_user)
     assert MealPlanEntry.objects.filter(user=other_user).count() == 0
-    assert client.get(reverse("mampio:planner")).status_code == 200
+    content = client.get(reverse("mampio:planner"), {"week": week.isoformat()}).content.decode()
+    assert "Soup" not in content
 
 
 @pytest.mark.django_db
@@ -129,51 +137,52 @@ def test_planner_fields_have_unique_ids_and_only_offer_owned_recipes(client, use
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("delete_recipe", [False, True])
-def test_planner_only_shows_recipe_selection_for_empty_days(client, user, delete_recipe):
+def test_planner_only_shows_recipe_selection_for_empty_meals(client, user, delete_recipe):
     week = date(2026, 11, 2)
     recipe = create_recipe(user, title="Soup")
-    set_meal_plan_recipe(user, week, recipe)
+    set_meal_plan_recipe(user, week, recipe, MealPlanEntry.Meal.LUNCH)
     client.force_login(user)
     url = reverse("mampio:planner")
-    selection_id = f'id="plan-{week.isoformat()}_recipe"'
-    search_id = f'id="plan-{week.isoformat()}_recipe-search"'
+    selection_id = f'id="plan-{week.isoformat()}-lunch_recipe"'
+    search_id = f'id="plan-{week.isoformat()}-lunch_recipe-search"'
 
     content = client.get(url, {"week": week.isoformat()}).content.decode()
 
     assert selection_id not in content
     assert search_id not in content
-    assert content.count('name="recipe"') == 6
-    assert f'href="{reverse("mampio:recipe-detail", args=[recipe.pk])}">Soup</a>' in content
+    assert f'id="plan-{week.isoformat()}-dinner_recipe"' in content
+    assert content.count('name="recipe"') == 20
+    assert f'href="{reverse("mampio:recipe-detail", args=[recipe.pk])}"' in content
 
     if delete_recipe:
         recipe.delete()
     else:
         client.post(
             reverse("mampio:planner-clear", args=[week.isoformat()]),
-            {"week_start": week.isoformat()},
+            {"week_start": week.isoformat(), "meal": "lunch"},
         )
     content = client.get(url, {"week": week.isoformat()}).content.decode()
 
     assert selection_id in content
     assert search_id in content
-    assert content.count('name="recipe"') == 7
+    assert content.count('name="recipe"') == 21
 
 
 @pytest.mark.django_db
-def test_assigning_another_recipe_replaces_the_day_and_rejects_foreign_ids(client, user, other_user):
+def test_assigning_another_recipe_replaces_the_meal_and_rejects_foreign_ids(client, user, other_user):
     day = date(2026, 11, 2)
     soup = create_recipe(user, title="Soup")
     salad = create_recipe(user, title="Salad")
     private = create_recipe(other_user, title="Private")
     client.force_login(user)
     url = reverse("mampio:planner-assign")
-    data = {"date": day.isoformat(), "week_start": day.isoformat()}
+    data = {"date": day.isoformat(), "week_start": day.isoformat(), "meal": "lunch"}
 
     for recipe in (soup, salad, private):
         client.post(url, {**data, "recipe": recipe.pk})
 
     assert MealPlanEntry.objects.filter(user=user, date=day).count() == 1
-    assert MealPlanEntry.objects.get(user=user, date=day).recipe == salad
+    assert MealPlanEntry.objects.get(user=user, date=day, meal="lunch").recipe == salad
     assert not MealPlanEntry.objects.filter(user=other_user).exists()
     with pytest.raises(ValueError, match="Recipe not found"):
         set_meal_plan_recipe(user, day, private)
@@ -188,7 +197,7 @@ def test_clearing_a_day_only_changes_the_current_users_plan(client, user, other_
     set_meal_plan_recipe(other_user, day, private)
     client.force_login(user)
 
-    client.post(reverse("mampio:planner-clear", args=[day.isoformat()]))
+    client.post(reverse("mampio:planner-clear", args=[day.isoformat()]), {"meal": "dinner"})
 
     assert not MealPlanEntry.objects.filter(user=user).exists()
     assert MealPlanEntry.objects.filter(user=other_user, date=day, recipe=private).exists()
@@ -356,7 +365,7 @@ def test_assigning_a_recipe_does_not_show_a_status_message(client, user):
     client.force_login(user)
     response = client.post(
         reverse("mampio:planner-assign"),
-        {"week_start": week.isoformat(), "date": week.isoformat(), "recipe": recipe.pk},
+        {"week_start": week.isoformat(), "date": week.isoformat(), "meal": "dinner", "recipe": recipe.pk},
         follow=True,
     )
     assert response.status_code == 200
@@ -372,7 +381,7 @@ def test_clearing_a_planned_recipe_does_not_show_a_status_message(client, user):
     client.force_login(user)
     response = client.post(
         reverse("mampio:planner-clear", args=[week.isoformat()]),
-        {"week_start": week.isoformat()},
+        {"week_start": week.isoformat(), "meal": "dinner"},
         follow=True,
     )
     assert response.status_code == 200
@@ -390,12 +399,12 @@ def test_planner_week_loads_the_recipe_catalog_once_for_all_day_forms(client, us
         recipes = [create_recipe(user, title=f"Recipe {index}") for index in range(count)]
         with CaptureQueriesContext(connection) as queries:
             content = client.get(reverse("mampio:planner"), {"week": week.isoformat()}).content.decode()
-        assert content.count(f'<option value="{recipes[-1].pk}">') == 7
+        assert content.count(f'<option value="{recipes[-1].pk}">') == 21
         return [query["sql"] for query in queries if 'FROM "shopping_recipe"' in query["sql"]]
 
     one, five = recipe_queries(1), recipe_queries(5)
     assert len(one) == len(five)
-    # One query for the seven day selects, one for the autocomplete data.
+    # One query for the 21 meal selects, one for the autocomplete data.
     assert len(five) == 2
 
 
@@ -406,7 +415,131 @@ def test_planner_rejects_assigning_another_users_recipe(client, user, other_user
     private = create_recipe(other_user, title="Private")
 
     response = client.post(reverse("mampio:planner-assign"), {"date": day.isoformat(), "recipe": private.pk,
+                                                               "meal": "dinner",
                                                                "week_start": week_start_for(day).isoformat()})
 
     assert response.status_code == 302
     assert not MealPlanEntry.objects.filter(user=user).exists()
+
+
+def _hx_post(client, url: str, data: dict):
+    return client.post(url, data, HTTP_HX_REQUEST="true")
+
+
+@pytest.mark.django_db
+def test_htmx_assign_saves_the_meal_and_returns_only_its_row(client, user):
+    day = date(2026, 11, 3)
+    soup = create_recipe(user, title="Soup")
+    client.force_login(user)
+
+    response = _hx_post(
+        client,
+        reverse("mampio:planner-assign"),
+        {"week_start": "2026-11-02", "date": day.isoformat(), "meal": "breakfast", "recipe": soup.pk},
+    )
+
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "<html" not in content
+    assert f'id="meal-{day.isoformat()}-breakfast"' in content
+    assert "Soup" in content
+    assert reverse("mampio:planner-clear", args=[day.isoformat()]) in content
+    assert 'name="meal" value="breakfast"' in content
+    assert 'name="recipe"' not in content
+    assert MealPlanEntry.objects.get(user=user, date=day).meal == "breakfast"
+
+
+@pytest.mark.django_db
+def test_htmx_clear_removes_only_that_meal_and_returns_an_empty_row(client, user):
+    day = date(2026, 11, 3)
+    soup = create_recipe(user, title="Soup")
+    set_meal_plan_recipe(user, day, soup, MealPlanEntry.Meal.LUNCH)
+    set_meal_plan_recipe(user, day, soup, MealPlanEntry.Meal.DINNER)
+    client.force_login(user)
+
+    response = _hx_post(
+        client, reverse("mampio:planner-clear", args=[day.isoformat()]), {"week_start": "2026-11-02", "meal": "lunch"}
+    )
+
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert "<html" not in content
+    assert f'id="meal-{day.isoformat()}-lunch"' in content
+    assert reverse("mampio:recipe-detail", args=[soup.pk]) not in content
+    assert f'id="plan-{day.isoformat()}-lunch_recipe"' in content
+    assert list(MealPlanEntry.objects.filter(user=user).values_list("meal", flat=True)) == ["dinner"]
+
+
+@pytest.mark.django_db
+def test_without_htmx_assign_and_clear_go_back_to_the_week(client, user):
+    day = date(2026, 11, 3)
+    soup = create_recipe(user, title="Soup")
+    client.force_login(user)
+    week_url = f"{reverse('mampio:planner')}?week=2026-11-02"
+
+    assigned = client.post(
+        reverse("mampio:planner-assign"),
+        {"week_start": "2026-11-02", "date": day.isoformat(), "meal": "lunch", "recipe": soup.pk},
+    )
+    assert assigned.status_code == 302
+    assert assigned["Location"] == week_url
+    assert MealPlanEntry.objects.filter(user=user, date=day, meal="lunch").exists()
+
+    cleared = client.post(
+        reverse("mampio:planner-clear", args=[day.isoformat()]), {"week_start": "2026-11-02", "meal": "lunch"}
+    )
+    assert cleared.status_code == 302
+    assert cleared["Location"] == week_url
+    assert not MealPlanEntry.objects.exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("htmx", [False, True])
+def test_assigning_an_unknown_meal_changes_nothing(client, user, htmx):
+    soup = create_recipe(user, title="Soup")
+    client.force_login(user)
+    headers = {"HTTP_HX_REQUEST": "true"} if htmx else {}
+
+    response = client.post(
+        reverse("mampio:planner-assign"),
+        {"week_start": "2026-11-02", "date": "2026-11-03", "meal": "brunch", "recipe": soup.pk},
+        follow=True,
+        **headers,
+    )
+
+    assert "Could not save the plan. Check the recipe selection." in response.content.decode()
+    assert not MealPlanEntry.objects.exists()
+
+
+@pytest.mark.django_db
+def test_htmx_assigning_another_users_recipe_keeps_the_meal_empty(client, user, other_user):
+    private = create_recipe(other_user, title="Private")
+    client.force_login(user)
+
+    response = _hx_post(
+        client,
+        reverse("mampio:planner-assign"),
+        {"week_start": "2026-11-02", "date": "2026-11-03", "meal": "dinner", "recipe": private.pk},
+    )
+
+    assert response.status_code == 200
+    content = response.content.decode()
+    assert 'id="meal-2026-11-03-dinner"' in content
+    assert "Private" not in content
+    assert not MealPlanEntry.objects.exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("day", "meal", "message"),
+    [("2026-11-03", "brunch", "Invalid meal."), ("2026-02-30", "dinner", "Invalid date.")],
+)
+def test_clearing_with_an_unknown_meal_or_a_bad_date_changes_nothing(client, user, day, meal, message):
+    soup = create_recipe(user, title="Soup")
+    set_meal_plan_recipe(user, date(2026, 11, 3), soup)
+    client.force_login(user)
+
+    response = client.post(reverse("mampio:planner-clear", args=[day]), {"meal": meal}, follow=True)
+
+    assert message in [str(item) for item in response.context["messages"]]
+    assert MealPlanEntry.objects.filter(user=user).count() == 1

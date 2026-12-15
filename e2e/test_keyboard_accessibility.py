@@ -32,6 +32,7 @@ def test_planner_ignores_composing_enter(authenticated_page, user, live_server):
     create_recipe(user, title='Soup')
     page = authenticated_page
     page.goto(f'{live_server.url}/planner/')
+    page.locator('.planner-meal-add summary').first.click()
     search = page.locator('.recipe-search').first
     search.fill('Sou')
     search.press('ArrowDown')
