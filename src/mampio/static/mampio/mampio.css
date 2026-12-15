@@ -779,6 +779,21 @@ body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-in
 .home-week-empty { padding: .9rem 1rem; border-radius: .6rem; background: var(--ek-blush); }
 .home-recipe-picture { height: 7rem; }
 
+/* Ingredients in 2 columns from 768 px and 3 from 1200 px, read top to bottom per column. */
+@media (min-width: 768px) {
+  #ingredients, .cook-ingredients ul { columns: 2; column-gap: 1.5rem; }
+  #ingredients > .recipe-line, .cook-ingredients li { break-inside: avoid; }
+}
+@media (min-width: 1200px) {
+  #ingredients, .cook-ingredients ul { columns: 3; }
+}
+
+/* Steps in a 2-column grid on very large screens, top to bottom per column; boxes side by side share one height.
+   The detail view sets --step-rows to half the number of steps, rounded up. */
+@media (min-width: 1400px) {
+  #steps { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(var(--step-rows), auto); grid-auto-flow: column; column-gap: 1.5rem; align-items: stretch; }
+}
+
 /* Settings page: cards for meals, language, shopping, data and account. */
 .settings-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 1rem; align-items: start; }
 .settings-card { border: 1px solid var(--ek-line); border-radius: 1rem; background: #fffdfb; box-shadow: 0 .35rem 1.1rem rgba(90, 62, 40, .05); }

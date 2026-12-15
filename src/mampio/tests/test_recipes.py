@@ -435,6 +435,18 @@ def test_recipe_detail_shows_read_only_ingredients_and_steps(client, user):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(("step_count", "rows"), [(0, 0), (1, 1), (3, 2), (4, 2)])
+def test_recipe_detail_gives_the_steps_grid_half_as_many_rows_rounded_up(client, user, step_count, rows):
+    """Wide screens lay the steps out top to bottom in two columns; the grid needs the row count to do that."""
+    client.force_login(user)
+    recipe = create_recipe(user, title="Pancakes", steps=[f"Step {n}" for n in range(step_count)])
+
+    content = client.get(reverse("mampio:recipe-detail", args=[recipe.pk])).content.decode()
+
+    assert f'<div id="steps" style="--step-rows: {rows}">' in content
+
+
+@pytest.mark.django_db
 def test_recipe_add_to_list_form_uses_bootstrap_fields(client, user):
     client.force_login(user)
     recipe = create_recipe(user, title="Soup")

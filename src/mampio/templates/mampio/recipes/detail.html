@@ -109,7 +109,7 @@
     {% if not recipe.steps.all %}
       <p id="empty-steps" class="text-secondary">{% translate "No steps yet." %}</p>
     {% endif %}
-    <div id="steps">
+    <div id="steps" style="--step-rows: {{ step_rows }}">
       {% for line, needed in step_lines %}
         {% with kind="step" %}{% partial read_line %}{% endwith %}
       {% endfor %}
