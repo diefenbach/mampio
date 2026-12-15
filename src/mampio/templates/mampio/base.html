@@ -48,33 +48,11 @@
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
               <li>
-                <a class="dropdown-item" href="{% url 'mampio:import-json' %}" aria-label="{% translate 'Import JSON' %}">
-                  <i class="bi bi-download" aria-hidden="true"></i>
-                  <span>{% translate "Import JSON" %}</span>
+                <a class="dropdown-item" href="{% url 'mampio:settings' %}{% if request.resolver_match.namespace == 'mampio' and request.resolver_match.url_name == 'detail' or request.resolver_match.namespace == 'mampio' and request.resolver_match.url_name == 'update' %}?list={{ request.resolver_match.kwargs.pk }}{% elif return_list %}?list={{ return_list.pk }}{% endif %}">
+                  <i class="bi bi-gear" aria-hidden="true"></i>
+                  <span>{% translate "Settings" %}</span>
                 </a>
               </li>
-              <li>
-                <a class="dropdown-item" href="{% url 'mampio:export-json' %}" aria-label="{% translate 'Export JSON' %}">
-                  <i class="bi bi-upload" aria-hidden="true"></i>
-                  <span>{% translate "Export JSON" %}</span>
-                </a>
-              </li>
-              <li>
-                <a class="dropdown-item" href="{% url 'mampio:articles' %}{% if request.resolver_match.namespace == 'mampio' and request.resolver_match.url_name == 'detail' or request.resolver_match.namespace == 'mampio' and request.resolver_match.url_name == 'update' %}?list={{ request.resolver_match.kwargs.pk }}{% elif return_list %}?list={{ return_list.pk }}{% endif %}" aria-label="{% translate 'Edit articles' %}">
-                  <i class="bi bi-bookmark" aria-hidden="true"></i>
-                  <span>{% translate "Edit articles" %}</span>
-                </a>
-              </li>
-              <li>
-                <a class="dropdown-item" href="{% url 'mampio:departments' %}{% if request.resolver_match.namespace == 'mampio' and request.resolver_match.url_name == 'detail' or request.resolver_match.namespace == 'mampio' and request.resolver_match.url_name == 'update' %}?list={{ request.resolver_match.kwargs.pk }}{% elif return_list %}?list={{ return_list.pk }}{% endif %}" aria-label="{% translate 'Edit departments' %}">
-                  <i class="bi bi-grid" aria-hidden="true"></i>
-                  <span>{% translate "Edit departments" %}</span>
-                </a>
-              </li>
-              <li><hr class="dropdown-divider"></li>
-              <li><h6 class="dropdown-header">{% translate "Language" %}</h6></li>
-              <li>{% include "mampio/components/language_switch.html" with button_class="dropdown-item" %}</li>
-              <li><hr class="dropdown-divider"></li>
               <li>
                 <form method="post" action="{% url 'account_logout' %}" data-logout>
                   {% csrf_token %}
@@ -83,13 +61,6 @@
                     <span>{% translate "Log out" %}</span>
                   </button>
                 </form>
-              </li>
-              <li><hr class="dropdown-divider"></li>
-              <li>
-                <a class="dropdown-item text-danger" href="{% url 'mampio:account-delete' %}" aria-label="{% translate 'Delete account' %}">
-                  <i class="bi bi-person-x" aria-hidden="true"></i>
-                  <span>{% translate "Delete account" %}</span>
-                </a>
               </li>
             </ul>
           </div>

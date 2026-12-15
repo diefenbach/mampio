@@ -163,7 +163,6 @@ def test_articles_can_be_managed_without_changing_list_items(client, user, other
     overview = client.get(reverse("mampio:articles"))
     assert overview.status_code == 200
     content = overview.content.decode()
-    assert ">Edit articles</span>" in content
     assert 'id="article-editor-form"' in content
     assert 'article-editor-footer' in content
     assert 'aria-label="Remove article"' in content
@@ -190,15 +189,19 @@ def test_articles_return_to_the_page_they_were_opened_from(client, user, other_u
     detail_url = reverse("mampio:detail", args=[shopping_list.pk])
     articles_url = reverse("mampio:articles")
 
+    settings_url = reverse("mampio:settings")
     overview = client.get(reverse("mampio:list")).content.decode()
-    assert f'href="{articles_url}"' in overview
-    assert f"{articles_url}?list=" not in overview
+    assert f'href="{settings_url}"' in overview
+    from_overview = client.get(settings_url).content.decode()
+    assert f'href="{articles_url}"' in from_overview
     opened_from_overview = client.get(articles_url).content.decode()
     assert f'href="{reverse("mampio:list")}"' in opened_from_overview
     assert "Shopping lists" in opened_from_overview
 
     detail = client.get(detail_url).content.decode()
-    assert f'href="{articles_url}?list={shopping_list.pk}"' in detail
+    assert f'href="{settings_url}?list={shopping_list.pk}"' in detail
+    from_list = client.get(f"{settings_url}?list={shopping_list.pk}").content.decode()
+    assert f'href="{articles_url}?list={shopping_list.pk}"' in from_list
     opened_from_list = client.get(f"{articles_url}?list={shopping_list.pk}").content.decode()
     assert f'href="{detail_url}"' in opened_from_list
     assert shopping_list.title in opened_from_list
@@ -465,8 +468,7 @@ def test_list_overview_offers_edit_and_modal_delete_actions(client, user, shoppi
     assert 'aria-label="Move"' in content
     assert ">Move</span>" not in content
     assert 'class="card-footer bg-white d-flex flex-nowrap align-items-center gap-2 edit-only position-relative z-2"' in content
-    assert 'class="dropdown-item" href="/import/" aria-label="Import JSON"' in content
-    assert 'class="dropdown-item" href="/export/" aria-label="Export JSON"' in content
+    assert 'class="dropdown-item" href="/settings/"' in content
     assert 'class="btn btn-outline-secondary" aria-label="Import JSON"' not in content
     assert 'class="btn btn-outline-secondary" aria-label="Export JSON"' not in content
     assert 'bi-plus-lg' in content

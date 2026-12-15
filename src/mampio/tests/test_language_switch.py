@@ -58,8 +58,8 @@ def test_redirect_after_choosing_rejects_foreign_hosts(client, user):
     assert client.cookies[settings.LANGUAGE_COOKIE_NAME].value == "de"
 
 
-def account_menu(content: str) -> str:
-    return content.split('<ul class="dropdown-menu', 1)[1].split("</ul>", 1)[0]
+def language_card(content: str) -> str:
+    return content.split('aria-labelledby="settings-language-title"', 1)[1].split("</section>", 1)[0]
 
 
 def footer(content: str) -> str:
@@ -78,17 +78,17 @@ def language_buttons(html: str) -> dict[str, str]:
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(("chosen", "other"), [("de", "en"), ("en", "de")])
-def test_account_menu_offers_both_languages_and_marks_the_current_one(client, user, chosen, other):
+def test_settings_offer_both_languages_and_mark_the_current_one(client, user, chosen, other):
     client.force_login(user)
     choose(client, chosen, "/", "en")
-    recipes = reverse("mampio:recipes")
+    settings_url = reverse("mampio:settings")
 
-    content = client.get(f"{recipes}?q=soup", HTTP_ACCEPT_LANGUAGE="en").content.decode()
+    content = client.get(settings_url, HTTP_ACCEPT_LANGUAGE="en").content.decode()
 
-    menu = account_menu(content)
-    assert f'action="{SET_LANGUAGE}"' in menu
-    assert f'name="next" value="{recipes}?q=soup"' in menu
-    buttons = language_buttons(menu)
+    card = language_card(content)
+    assert f'action="{SET_LANGUAGE}"' in card
+    assert f'name="next" value="{settings_url}"' in card
+    buttons = language_buttons(card)
     assert set(buttons) == {"de", "en"}
     # Each language is named in its own language, whatever the interface language is.
     assert "Deutsch" in buttons["de"] and "English" in buttons["en"]

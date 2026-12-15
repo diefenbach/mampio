@@ -1,4 +1,4 @@
-"""Browser test of deleting the own account from the user menu."""
+"""Browser test of deleting the own account from the settings page."""
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -7,9 +7,10 @@ from playwright.sync_api import expect
 
 @pytest.mark.e2e
 @pytest.mark.django_db(transaction=True)
-def test_user_deletes_the_account_from_the_user_menu(authenticated_page, user):
+def test_user_deletes_the_account_from_the_settings(authenticated_page, user):
     page = authenticated_page
     page.get_by_role("button", name=user.email).click()
+    page.get_by_role("link", name="Settings", exact=True).click()
     page.get_by_role("link", name="Delete account").click()
     expect(page.get_by_role("heading", name="Delete account")).to_be_visible()
 

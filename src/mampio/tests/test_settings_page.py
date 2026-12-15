@@ -138,6 +138,38 @@ def test_settings_page_links_the_shopping_data_and_account_pages(client, user):
 
 
 @pytest.mark.django_db
+def test_settings_keeps_the_list_to_return_to_for_articles_and_departments(client, user, other_user):
+    own = ShoppingList.objects.create(user=user, title="Market")
+    foreign = ShoppingList.objects.create(user=other_user, title="Private")
+    client.force_login(user)
+
+    detail = client.get(reverse("mampio:detail", args=[own.pk])).content.decode()
+    assert f'href="{SETTINGS}?list={own.pk}"' in _account_menu(detail)
+
+    content = client.get(SETTINGS, {"list": own.pk}).content.decode()
+    assert f'href="{reverse("mampio:articles")}?list={own.pk}"' in content
+    assert f'href="{reverse("mampio:departments")}?list={own.pk}"' in content
+
+    foreign_content = client.get(SETTINGS, {"list": foreign.pk}).content.decode()
+    assert f'href="{reverse("mampio:articles")}"' in foreign_content
+    assert f'href="{reverse("mampio:departments")}"' in foreign_content
+
+
+@pytest.mark.django_db
+def test_user_menu_offers_only_settings_and_log_out(client, user):
+    client.force_login(user)
+
+    menu = _account_menu(client.get(reverse("mampio:recipes")).content.decode())
+
+    assert f'href="{SETTINGS}"' in menu
+    assert ">Settings</span>" in menu
+    assert f'action="{reverse("account_logout")}"' in menu
+    for name in ("articles", "departments", "import-json", "export-json", "account-delete"):
+        assert reverse(f"mampio:{name}") not in menu
+    assert 'name="language"' not in menu
+
+
+@pytest.mark.django_db
 def test_planner_shows_only_the_chosen_meals_and_keeps_the_other_entries(client, user):
     monday = week_start_for(date(2027, 1, 4))
     porridge = create_recipe(user, title="Porridge")
