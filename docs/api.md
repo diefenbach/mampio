@@ -145,12 +145,12 @@ All planner endpoints use the same authentication and services as the web planne
 
 | Method | Path | Input | Result |
 | --- | --- | --- | --- |
-| GET | `/api/v1/meal-planner/` | Optional `week=YYYY-MM-DD` query parameter | A Monday–Sunday week with seven days; omitted means the current local week. |
-| PUT | `/api/v1/meal-planner/{date}/` | `{"recipe_id": 12}` | Assign or replace that date's recipe. Repeating the same request leaves one entry. |
-| DELETE | `/api/v1/meal-planner/{date}/` | None | Clear that date. Returns 204, including when it is already empty. |
+| GET | `/api/v1/meal-planner/` | Optional `week=YYYY-MM-DD` query parameter | A Monday–Sunday week with seven days and their meals; omitted means the current local week. |
+| PUT | `/api/v1/meal-planner/{date}/` | `{"recipe_id": 12, "meal": "lunch"}` | Assign or replace the recipe of one meal of that date. `meal` is `breakfast`, `lunch` or `dinner` and defaults to `dinner`. Repeating the same request leaves one entry. |
+| DELETE | `/api/v1/meal-planner/{date}/` | Optional `meal` query parameter: `breakfast`, `lunch` or `dinner` (default) | Clear that meal of the date. Returns 204, including when it is already empty. |
 | POST | `/api/v1/meal-planner/add-to-list/` | `week` and exactly one of `shopping_list_id` or `title` | Copy the week's ingredients to an existing owned list or a new list, returning the list and its items. |
 
-`date` and `week` use ISO calendar dates. Any day in a week selects the Monday on or before it. Week reads include empty days as `{"date": "2027-01-02", "recipe": null}`; planned days contain a recipe summary with `id` and `title`. Full recipe details are available from `/api/v1/recipes/{id}/`.
+`date` and `week` use ISO calendar dates. Any day in a week selects the Monday on or before it. Each day of a week read has `meals` with `breakfast`, `lunch` and `dinner`: a recipe summary with `id` and `title`, or `null` for an empty meal. The day's `recipe` repeats the dinner, so clients written before a day had three meals keep working. Empty days are included. A PUT returns the date, the meal, and its recipe summary. Full recipe details are available from `/api/v1/recipes/{id}/`.
 
 For example, `GET /api/v1/meal-planner/?week=2027-01-01` returns:
 
@@ -159,17 +159,21 @@ For example, `GET /api/v1/meal-planner/?week=2027-01-01` returns:
   "week_start": "2026-12-28",
   "week_end": "2027-01-03",
   "days": [
-    {"date": "2026-12-28", "recipe": null},
-    {"date": "2026-12-29", "recipe": null},
-    {"date": "2026-12-30", "recipe": null},
-    {"date": "2026-12-31", "recipe": null},
-    {"date": "2027-01-01", "recipe": {"id": 12, "title": "Soup"}},
-    {"date": "2027-01-02", "recipe": null},
-    {"date": "2027-01-03", "recipe": null}
+    {"date": "2026-12-28", "recipe": null, "meals": {"breakfast": null, "lunch": null, "dinner": null}},
+    {"date": "2026-12-29", "recipe": null, "meals": {"breakfast": null, "lunch": null, "dinner": null}},
+    {"date": "2026-12-30", "recipe": null, "meals": {"breakfast": null, "lunch": null, "dinner": null}},
+    {"date": "2026-12-31", "recipe": null, "meals": {"breakfast": null, "lunch": null, "dinner": null}},
+    {
+      "date": "2027-01-01",
+      "recipe": {"id": 12, "title": "Soup"},
+      "meals": {"breakfast": {"id": 7, "title": "Porridge"}, "lunch": null, "dinner": {"id": 12, "title": "Soup"}}
+    },
+    {"date": "2027-01-02", "recipe": null, "meals": {"breakfast": null, "lunch": null, "dinner": null}},
+    {"date": "2027-01-03", "recipe": null, "meals": {"breakfast": null, "lunch": null, "dinner": null}}
   ]
 }
 ```
 
 To create a shopping list, send `{"week": "2027-01-01", "title": "Weekly shop"}`. To use an existing list, send `{"week": "2027-01-01", "shopping_list_id": 8}`. Supplying both targets or neither is a validation error. A week with no planned recipes is rejected without creating a list.
 
-Matching ingredients and compatible quantities are merged using the existing shopping-list rules. Recipes planned on several days contribute once per day. **Repeating the POST adds the ingredients again**; this operation is not idempotent. Copying never clears the plan. Validation failures return 400; all data stays scoped to the token owner.
+Matching ingredients and compatible quantities are merged using the existing shopping-list rules. Every planned meal contributes; a recipe planned for several meals contributes once per meal. **Repeating the POST adds the ingredients again**; this operation is not idempotent. Copying never clears the plan. Validation failures return 400; all data stays scoped to the token owner.

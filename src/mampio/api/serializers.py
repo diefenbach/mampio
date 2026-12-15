@@ -14,7 +14,7 @@ from mampio.presenters import recipe_data, shopping_list_data, item_data, articl
 from mampio.validation import (
     DESCRIPTION_LIMIT, COUNT_LIMIT, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT, SERVINGS_LIMIT, STEP_LIMIT, clean_count,
 )
-from mampio.models import Article, Department, Recipe, RecipeIngredient, RecipeStep, ShoppingItem, ShoppingList
+from mampio.models import Article, Department, MealPlanEntry, Recipe, RecipeIngredient, RecipeStep, ShoppingItem, ShoppingList
 from mampio.services import (
     DepartmentResolutionError, create_recipe, create_shopping_list, resolve_department,
     update_owned_article, update_owned_department, update_owned_shopping_item,
@@ -447,8 +447,14 @@ class MealPlanWeekQuerySerializer(StrictSerializer):
     week = serializers.DateField(required=False)
 
 
-class MealPlanAssignSerializer(StrictSerializer):
-    """The owned recipe to assign to the day addressed by the URL."""
+class MealPlanMealSerializer(StrictSerializer):
+    """The meal of the day addressed by the URL; dinner when omitted, as before a day had three meals."""
+
+    meal = serializers.ChoiceField(choices=MealPlanEntry.Meal.choices, default=MealPlanEntry.Meal.DINNER)
+
+
+class MealPlanAssignSerializer(MealPlanMealSerializer):
+    """The owned recipe to assign to a meal of the day addressed by the URL."""
 
     recipe_id = serializers.IntegerField(min_value=1)
 
@@ -468,11 +474,28 @@ class PlannedRecipeSerializer(StrictSerializer):
     title = serializers.CharField()
 
 
+class MealPlanSlotSerializer(StrictSerializer):
+    """One meal of a day after planning or clearing it."""
+
+    date = serializers.DateField()
+    meal = serializers.ChoiceField(choices=MealPlanEntry.Meal.choices)
+    recipe = PlannedRecipeSerializer(allow_null=True)
+
+
+class MealPlanMealsSerializer(StrictSerializer):
+    """The recipes of a day's breakfast, lunch and dinner; null for an empty meal."""
+
+    breakfast = PlannedRecipeSerializer(allow_null=True)
+    lunch = PlannedRecipeSerializer(allow_null=True)
+    dinner = PlannedRecipeSerializer(allow_null=True)
+
+
 class MealPlanDaySerializer(StrictSerializer):
-    """One day, including empty days."""
+    """One day, including empty days; `recipe` repeats the dinner for clients from before three meals a day."""
 
     date = serializers.DateField()
     recipe = PlannedRecipeSerializer(allow_null=True)
+    meals = MealPlanMealsSerializer()
 
 
 class MealPlanWeekSerializer(StrictSerializer):

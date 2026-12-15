@@ -12,7 +12,10 @@
         <label class="form-label" for="{{ add_to_planner_form.date.id_for_label }}">{{ add_to_planner_form.date.label }}</label>
         {{ add_to_planner_form.date }}
         {{ add_to_planner_form.date.errors }}
-        <p class="text-secondary small mt-2 mb-0">{% translate "An existing recipe on this date will be replaced." %}</p>
+        <label class="form-label mt-3" for="{{ add_to_planner_form.meal.id_for_label }}">{{ add_to_planner_form.meal.label }}</label>
+        {{ add_to_planner_form.meal }}
+        {{ add_to_planner_form.meal.errors }}
+        <p class="text-secondary small mt-2 mb-0">{% translate "An existing recipe for this meal will be replaced." %}</p>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% translate "Cancel" %}</button>

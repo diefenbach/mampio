@@ -35,7 +35,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from rest_framework.authentication import TokenAuthentication
 from rest_framework.exceptions import AuthenticationFailed
-from mampio.models import ShoppingList
+from mampio.models import MealPlanEntry, ShoppingList
 from mampio.errors import ServiceError
 from mampio.validation import (
     NAME_LIMIT, QUANTITY_LIMIT, DESCRIPTION_LIMIT, STEP_LIMIT, IMAGE_URL_LIMIT,
@@ -53,7 +53,7 @@ from mampio.services import (
     add_meal_plan_to_owned_list,
     add_recipe_to_owned_list,
     clear_meal_plan_day as clear_planned_day,
-    meal_plan_day_data,
+    meal_plan_slot_data,
     meal_plan_week_data,
     plan_owned_recipe,
     update_owned_recipe,
@@ -126,7 +126,7 @@ mcp = StrictMCPServer(
         "When checking an item off, use the list the user named, or today's list. "
         "When adding an item, use the named list or today's list; create today's list if none exists. "
         "When adding a recipe to a list, use the named list or today's list; create today's list if none exists. "
-        "The meal planner uses one recipe per date; setting a recipe replaces that day's plan. "
+        "The meal planner holds one recipe each for breakfast, lunch and dinner per date; meal defaults to dinner, and setting a recipe replaces that meal's plan. "
         "List departments before assigning one and prefer their stable codes. "
         "Department names and English/German translations accept normalized spacing and conjunctions. "
         "If department_not_found or department_ambiguous is returned, ask the user which department they mean, then retry with the selected candidate code. "
@@ -805,7 +805,7 @@ def get_meal_plan_week(ctx: Context, week: Date | None = None) -> dict:
     """Read a Monday–Sunday plan with seven days. Omit week for the current local week."""
     user = user_from_authorization(_authorization(ctx))
     try:
-        return meal_plan_week_data(user, week)
+        return dict(meal_plan_week_data(user, week))
     except ValueError as error:
         raise _tool_error(error) from None
 
@@ -823,11 +823,12 @@ def set_meal_plan_recipe(
     ctx: Context,
     recipe_id: Annotated[int, Field(ge=1)] | None = None,
     recipe_title: Annotated[str, Field(max_length=NAME_LIMIT)] = "",
+    meal: MealPlanEntry.Meal = MealPlanEntry.Meal.DINNER,
 ) -> dict:
-    """Plan an owned recipe by id or unique title. Replaces any existing recipe on this date."""
+    """Plan an owned recipe by id or unique title for a meal (default dinner). Replaces that meal's recipe."""
     user = user_from_authorization(_authorization(ctx))
     try:
-        return plan_owned_recipe(user, date, recipe_id=recipe_id, recipe_title=recipe_title)
+        return dict(plan_owned_recipe(user, date, recipe_id=recipe_id, recipe_title=recipe_title, meal=meal))
     except ValueError as error:
         raise _tool_error(error) from None
 
@@ -840,11 +841,11 @@ def set_meal_plan_recipe(
         open_world_hint=False,
     )
 )
-def clear_meal_plan_day(date: Date, ctx: Context) -> dict:
-    """Remove the authenticated user's planned recipe for a date. An empty day is unchanged."""
+def clear_meal_plan_day(date: Date, ctx: Context, meal: MealPlanEntry.Meal = MealPlanEntry.Meal.DINNER) -> dict:
+    """Remove the planned recipe for one meal of a date (default dinner). An empty meal is unchanged."""
     user = user_from_authorization(_authorization(ctx))
-    clear_planned_day(user, date)
-    return meal_plan_day_data(date)
+    clear_planned_day(user, date, meal)
+    return dict(meal_plan_slot_data(date, meal))
 
 
 @mcp.tool(

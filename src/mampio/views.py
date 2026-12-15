@@ -7,6 +7,7 @@ partial templates.
 
 import json
 from datetime import timedelta
+from typing import Any
 
 from django import forms
 from django.contrib import messages
@@ -30,7 +31,7 @@ from django.views.generic import (
 
 from .authentication import signed_in_user
 from .forms import DepartmentEditorFormSet, ArticleEditorFormSet, ArticleForm, ExportForm, ImportForm, ShoppingItemForm, ShoppingListForm, ShoppingItemEditorFormSet
-from .models import Article, ShoppingItem, ShoppingList
+from .models import Article, MealPlanEntry, ShoppingItem, ShoppingList
 from .services import (
     QuantityOverflowError,
     save_articles,
@@ -40,7 +41,7 @@ from .services import (
     export_records,
     import_recipes,
     import_shopping_lists,
-    meal_plan_for_week,
+    meal_plan_slots_for_week,
     week_start_for,
     remember_article,
     reorder_shopping_lists,
@@ -58,29 +59,50 @@ class UserListMixin(LoginRequiredMixin):
 
 
 class HomeView(LoginRequiredMixin, TemplateView):
-    """Show two weeks of meals and the three newest lists and recipes."""
+    """Show today's meals and list, a strip of this week's days, and the newest lists and recipes."""
 
     template_name = "mampio/home.html"
 
-    def get_context_data(self, **kwargs):
-        """Add this and next week's planned meals and the three newest lists and recipes."""
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        """Add today's meals and list, this week's day tiles, and the three newest lists and recipes.
+
+        Of several lists dated today, the newest is today's list; it is left out of the newest lists below.
+        """
         context = super().get_context_data(**kwargs)
         user = signed_in_user(self.request)
-        week_start = week_start_for(timezone.localdate())
-        plan = meal_plan_for_week(user, week_start)
-        context["planned_meals"] = [entry for entry in plan.values() if entry and entry.recipe]
+        today = timezone.localdate()
+        week_start = week_start_for(today)
+        slots = meal_plan_slots_for_week(user, week_start)
+        context["today"] = today
         context["week_start"] = week_start
-        context["week_end"] = next(reversed(plan))
-        next_week_start = week_start + timedelta(days=7)
-        next_week_plan = meal_plan_for_week(user, next_week_start)
-        context["next_week_start"] = next_week_start
-        context["next_week_end"] = next(reversed(next_week_plan))
-        context["next_week_planned_meals"] = [
-            entry for entry in next_week_plan.values() if entry and entry.recipe
+        context["next_week_start"] = week_start + timedelta(days=7)
+        context["today_meals"] = [
+            {"meal": meal, "label": MealPlanEntry.Meal(meal).label, "entry": entry}
+            for meal, entry in slots[today].items()
         ]
-        context["shopping_lists"] = user.shopping_lists.order_by(
-            "-created_at", "-id"
-        ).prefetch_related("items__department")[:3]
+        context["week_days"] = [
+            {
+                "date": day,
+                "is_today": day == today,
+                "entries": [entry for entry in meals.values() if entry],
+            }
+            for day, meals in slots.items()
+        ]
+        context["week_has_meals"] = any(day["entries"] for day in context["week_days"])
+        today_list = (
+            user.shopping_lists.filter(date=today).order_by("-created_at", "-id")
+            .prefetch_related("items").first()
+        )
+        context["today_list"] = today_list
+        if today_list:
+            items = list(today_list.items.all())
+            context["today_list_done"] = sum(1 for item in items if item.checked)
+            context["today_list_total"] = len(items)
+            context["today_list_open"] = [item for item in items if not item.checked][:5]
+        newest_lists = user.shopping_lists.order_by("-created_at", "-id")
+        if today_list:
+            newest_lists = newest_lists.exclude(pk=today_list.pk)
+        context["shopping_lists"] = newest_lists.prefetch_related("items__department")[:3]
         context["recipes"] = user.recipes.order_by(
             "-created_at", "-id"
         ).prefetch_related("ingredients")[:3]

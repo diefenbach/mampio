@@ -321,6 +321,111 @@ body.editing .btn-group.edit-actions > .btn.edit-only:last-child {
 .planner-recipe-title,
 .planner-recipe-title:hover,
 .planner-recipe-title:focus { color: inherit; text-decoration: none; min-width: 0; }
+/* Meal planner: week header, day cards, meal cards and friendly empty slots (forge). */
+.planner-meal-breakfast { --meal-accent: #c98a2b; --meal-tint: #fbefd9; }
+.planner-meal-lunch { --meal-accent: var(--ek-sage-dark); --meal-tint: #e9efe4; }
+.planner-meal-dinner { --meal-accent: #8a4d55; --meal-tint: var(--ek-blush); }
+
+.planner-head { display: grid; grid-template-columns: 1fr auto auto; gap: .75rem 1rem; align-items: center; }
+.planner-week-range { color: var(--ek-ink); opacity: .75; }
+.planner-week-range .bi { margin-right: .25rem; color: var(--ek-sage); }
+.planner-week-nav { display: flex; gap: .35rem; }
+.planner-week-nav .btn { border-radius: 999px; }
+.planner-list-button { border-radius: 999px; }
+/* Space is reserved before planner.js fills it in, so the page does not jump on load. */
+.planner-summary { grid-column: 1 / -1; display: flex; align-items: center; gap: .75rem; min-height: 1.5rem; }
+.planner-progress { flex: 0 1 14rem; height: .5rem; background-color: var(--ek-blush); }
+.planner-progress .progress-bar { background-color: var(--ek-sage); width: 0; transition: none; }
+.planner-summary.is-live .progress-bar { transition: width .3s ease; }
+.planner-summary-text { white-space: nowrap; font-size: .9rem; font-weight: 600; color: var(--ek-sage-dark); }
+@media (max-width: 767.98px) {
+  .planner-head { grid-template-columns: 1fr; gap: .6rem; }
+  .planner-summary { grid-row: 2; }
+  .planner-week-nav .btn { padding: .3rem .7rem; font-size: .9rem; }
+  .planner-week-nav .btn:not([aria-label]) { flex: 1 1 auto; }
+}
+
+.planner-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1rem; }
+.planner-day {
+  background: #fffdfb; border: 1px solid var(--ek-line); border-radius: .9rem;
+  box-shadow: 0 .35rem 1.1rem rgba(90, 62, 40, .05); padding: .75rem; min-width: 0; scroll-margin-top: 5rem;
+}
+.planner-day.is-today { border: 2px solid var(--ek-sage); box-shadow: 0 .5rem 1.4rem rgba(92, 115, 84, .18); }
+.planner-day-head { display: flex; align-items: baseline; gap: .5rem; margin: 0 0 .6rem; font-size: 1rem; }
+.planner-day-name { font-family: Fraunces, Georgia, serif; font-size: 1.3rem; color: var(--ek-sage-dark); }
+.planner-day-date { font-family: Nunito, system-ui, sans-serif; font-size: .85rem; color: var(--ek-ink); opacity: .65; }
+.planner-day-today {
+  margin-left: auto; align-self: center; font-family: Nunito, system-ui, sans-serif; font-size: .7rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .06em; color: #fff; background: var(--ek-sage); border-radius: 999px; padding: .15rem .55rem;
+}
+.planner-meals { display: flex; flex-direction: column; gap: .5rem; }
+.planner-meal { position: relative; scroll-margin-top: 5rem; }
+.planner-meal:target .planner-meal-card, .planner-meal:target .planner-meal-empty { outline: 2px solid var(--ek-sage); outline-offset: 2px; }
+
+.planner-meal-card {
+  position: relative; display: flex; gap: .65rem; align-items: stretch; min-width: 0;
+  border-radius: .6rem; background: var(--meal-tint); overflow: hidden; transition: box-shadow .15s ease;
+}
+.planner-meal-card:hover { box-shadow: 0 .4rem .9rem rgba(90, 62, 40, .12); }
+.planner-meal-picture { width: 4.5rem; flex: 0 0 4.5rem; min-height: 4.5rem; object-fit: cover; background-color: #f3ece4; }
+.planner-meal-body { display: flex; flex-direction: column; justify-content: center; gap: .1rem; min-width: 0; padding: .4rem 2rem .4rem 0; }
+.planner-meal-label { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--meal-accent); }
+.planner-meal-label .bi { margin-right: .3rem; }
+.planner-meal-title {
+  color: var(--ek-ink); font-weight: 700; line-height: 1.25; text-decoration: none; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.planner-meal-title:hover, .planner-meal-title:focus { color: var(--ek-ink); text-decoration: underline; }
+.planner-meal-facts { display: flex; flex-wrap: wrap; gap: .15rem .7rem; font-size: .75rem; opacity: .75; }
+.planner-meal-facts .bi { margin-right: .2rem; }
+.planner-meal-clear { position: absolute; top: .2rem; right: .2rem; z-index: 2; margin: 0; }
+.planner-meal-remove {
+  width: 1.75rem; height: 1.75rem; padding: 0; border-radius: 50%; border: 0; line-height: 1;
+  background: rgba(255, 253, 251, .85); color: #8a4d55; font-size: .8rem; opacity: .55;
+}
+.planner-meal-card:hover + .planner-meal-clear .planner-meal-remove,
+.planner-meal-remove:hover, .planner-meal-remove:focus-visible { opacity: 1; background: #fffdfb; color: #8a4d55; }
+
+.planner-meal-add { min-width: 0; }
+.planner-meal-add summary { list-style: none; }
+.planner-meal-add summary::-webkit-details-marker { display: none; }
+.planner-meal-empty {
+  display: flex; align-items: center; gap: .5rem; min-height: 3rem; padding: .4rem .75rem; cursor: pointer;
+  border: 2px dashed var(--ek-line); border-radius: .6rem; background: rgba(255, 253, 251, .6);
+  color: var(--ek-ink); font-size: .9rem; transition: background-color .15s ease, border-color .15s ease;
+}
+.planner-meal-empty > .bi:first-child { color: var(--meal-accent); opacity: .8; }
+.planner-meal-empty span { opacity: .7; }
+.planner-meal-plus { color: var(--ek-sage); opacity: .6; }
+.planner-meal-empty:hover, .planner-meal-empty:focus-visible, .planner-meal-add[open] .planner-meal-empty {
+  background: var(--meal-tint); border-color: var(--meal-accent); outline: none;
+}
+.planner-meal-empty:hover span, .planner-meal-add[open] .planner-meal-empty span { opacity: 1; }
+.planner-meal-add[open] .planner-meal-plus { transform: rotate(45deg); }
+.planner-meal-add .recipe-suggestions { min-width: min(18rem, 85vw); max-width: none; }
+.planner-meal-add .recipe-suggestion-picture { width: 2.75rem; height: 2.75rem; flex-basis: 2.75rem; }
+
+@media (max-width: 575.98px) {
+  .planner-days { gap: .75rem; }
+  .planner-day { padding: .6rem; }
+  .planner-meal-picture { width: 3.75rem; flex-basis: 3.75rem; min-height: 3.75rem; }
+  .planner-meal-empty { min-height: 2.6rem; }
+}
+/* Wide screens: the whole week side by side, meals stacked as small picture cards. */
+@media (min-width: 1200px) {
+  .planner-days { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .6rem; }
+  .planner-day { padding: .55rem; }
+  .planner-day-head { flex-direction: column; gap: 0; align-items: flex-start; position: relative; }
+  .planner-day-name { font-size: 1.1rem; }
+  .planner-day-today { position: absolute; top: 0; right: 0; }
+  .planner-meal-card { flex-direction: column; gap: 0; }
+  .planner-meal-picture { width: 100%; flex: 0 0 auto; height: 4.75rem; min-height: 0; }
+  .planner-meal-body { padding: .35rem .5rem .45rem; }
+  .planner-meal-title { font-size: .9rem; }
+  .planner-meal-empty { flex-direction: column; justify-content: center; text-align: center; gap: .15rem; min-height: 5.5rem; padding: .4rem; font-size: .8rem; }
+  .planner-meal-plus { display: none; }
+  .planner-day:nth-child(n+5) .recipe-suggestions { inset-inline-start: auto; inset-inline-end: 0; }
+}
 .hide-completed .shopping-item.checked { display: none; }
 .drag-handle { cursor: grab; font-size: 1.1rem; line-height: 1; }
 .checkmark { font-size: 1.3rem; }
@@ -622,3 +727,46 @@ textarea:not(.form-control) {
 .app-footer .language-switch button[aria-current] { color: var(--ek-ink); font-weight: 600; text-decoration: none; }
 .app-footer .language-switch .bi-check2 { display: none; }
 body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
+
+/* Home: Today block, week strip, quieter sections below (forge). */
+.home-today-title { font-size: clamp(1.6rem, 4vw, 2.2rem); }
+.home-today-date { color: var(--ek-ink); opacity: .7; font-weight: 400; }
+.home-meal-picture { height: 8.5rem; object-fit: cover; background-color: #f3ece4; }
+.home-meal-label { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ek-sage-dark); font-weight: 700; }
+.home-meal-card .list-card-date { font-size: .8rem; }
+.home-meal-empty {
+  display: flex; flex-direction: column; justify-content: center; align-items: center; gap: .35rem;
+  min-height: 8rem; border: 2px dashed var(--ek-line); border-radius: var(--bs-border-radius-lg, .5rem);
+  color: var(--ek-sage-dark); text-decoration: none; background: rgba(255, 253, 251, .6);
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.home-meal-empty:hover, .home-meal-empty:focus { background: #fffdfb; border-color: var(--ek-sage); color: var(--ek-sage-dark); }
+.home-meal-add { opacity: .75; }
+.home-list-progress { height: .55rem; background-color: var(--ek-blush); }
+.home-list-progress .progress-bar { background-color: var(--ek-sage); }
+.home-today-list-empty { border: 2px dashed var(--ek-line); background: rgba(255, 253, 251, .6); }
+@media (max-width: 767.98px) {
+  .home-meals .home-meal-card { flex-direction: row; }
+  .home-meals .home-meal-picture { width: 6.5rem; height: auto; min-height: 5.5rem; border-radius: 0; }
+  .home-meals .home-meal-card .list-card-date { display: none; }
+  .home-meal-empty { min-height: 3.25rem; flex-direction: row; justify-content: space-between; padding: 0 1rem; }
+}
+
+.home-section-title { font-size: 1.15rem; }
+.home-week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .4rem; }
+.home-week-day {
+  display: flex; flex-direction: column; align-items: center; gap: .15rem; height: 100%;
+  padding: .45rem .2rem .55rem; border-radius: .6rem; background: #fffdfb; border: 1px solid var(--ek-line);
+  color: var(--ek-ink); text-decoration: none; min-width: 0;
+}
+.home-week-day:hover { border-color: var(--ek-sage); color: var(--ek-ink); }
+.home-week-day.is-today { background: var(--ek-sage); border-color: var(--ek-sage); color: #fff; }
+.home-week-dayname { font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; opacity: .8; }
+.home-week-daynum { font-weight: 700; font-size: 1.05rem; line-height: 1; }
+.home-week-thumbs { display: flex; flex-wrap: wrap; justify-content: center; gap: .15rem; margin-top: .25rem; }
+.home-week-thumbs img { width: 1.6rem; height: 1.6rem; border-radius: 50%; object-fit: cover; background: #f3ece4; border: 2px solid #fffdfb; }
+.home-week-plus { margin-top: .25rem; opacity: .45; }
+.home-week-day.is-today .home-week-plus { opacity: .9; }
+@media (max-width: 575.98px) { .home-week-thumbs img { width: 1.1rem; height: 1.1rem; border-width: 1px; } }
+.home-week-empty { padding: .9rem 1rem; border-radius: .6rem; background: var(--ek-blush); }
+.home-recipe-picture { height: 7rem; }

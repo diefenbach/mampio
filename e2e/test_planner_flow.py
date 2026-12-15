@@ -1,52 +1,70 @@
-"""Browser tests of the weekly planner: recipe autocomplete, mobile layout, and building a shopping
-list.
+"""Browser tests of the weekly planner: three meals per day saved at once from the recipe autocomplete,
+closing an opened slot, the mobile layout, and building a shopping list.
 """
 
+import re
 from datetime import date
 
 import pytest
-from playwright.sync_api import expect
+from django.utils import timezone
+from playwright.sync_api import Locator, Page, expect
 
 from project.settings.base import SRC_DIR
 
 from mampio.image_download import ImageDownloadError
 from mampio.models import MealPlanEntry, ShoppingList
-from mampio.services import create_recipe
+from mampio.services import create_recipe, week_start_for
+
+
+def meal(page: Page, day: int, name: str) -> Locator:
+    """The row of one meal (breakfast, lunch, dinner) of the nth day of the shown week."""
+    return page.locator(".planner-day").nth(day).locator(f".planner-meal-{name}")
+
+
+def open_search(row: Locator) -> Locator:
+    """Open an empty meal's "+ Add", once planner.js has enhanced the page, and return its recipe search."""
+    expect(row.page.locator(".planner-summary-text")).to_have_text(re.compile(r"\d+ of 21 meals planned"))
+    row.locator("summary").click()
+    search = row.locator("input.recipe-search")
+    expect(search).to_be_focused()
+    return search
 
 
 @pytest.mark.e2e
 @pytest.mark.django_db(transaction=True)
-def test_weekly_planning_with_autocomplete_and_merged_shopping_list(authenticated_page, user, other_user):
+def test_weekly_planning_saves_each_meal_at_once_and_builds_a_merged_list(authenticated_page, user, other_user):
     create_recipe(user, title="Onion soup", ingredients=[{"name": "Onion", "quantity": "2"}])
     create_recipe(user, title="Salad", ingredients=[{"name": "Onion", "quantity": "1"}])
     create_recipe(other_user, title="Private recipe")
     page = authenticated_page
-    page.get_by_role("link", name="Meal planner", exact=True).click()
+    page.get_by_role("navigation").get_by_role("link", name="Meal planner", exact=True).click()
     expect(page.get_by_role("heading", name="Meal planner", exact=True)).to_be_visible()
-    monday = page.locator(".planner-day").nth(0)
-    search = monday.locator("input.recipe-search")
+    expect(page.get_by_text("0 of 21 meals planned", exact=True)).to_be_visible()
+    dinner = meal(page, 0, "dinner")
+    expect(dinner.get_by_role("button", name="Save plan", exact=True)).to_be_hidden()
+    search = open_search(dinner)
     search.fill("sOuP")
-    expect(monday.get_by_role("option", name="Onion soup", exact=True)).to_be_visible()
+    expect(dinner.get_by_role("option", name="Onion soup", exact=True)).to_be_visible()
     expect(page.get_by_role("option", name="Private recipe", exact=True)).to_have_count(0)
     search.press("ArrowDown")
     search.press("Enter")
-    expect(search).to_have_value("Onion soup")
-    monday.get_by_role("button", name="Save plan", exact=True).click()
-    expect(monday.get_by_role("link", name="Onion soup", exact=True)).to_be_visible()
-    expect(monday.locator(".planner-recipe-picture")).to_have_attribute("src", "/static/mampio/recipe-placeholder.svg")
-    expect(monday.locator("input.recipe-search")).to_have_count(0)
-    expect(monday.get_by_role("button", name="Save plan", exact=True)).to_have_count(0)
+    expect(dinner.get_by_role("link", name="Onion soup", exact=True)).to_be_visible()
+    expect(dinner.locator(".planner-meal-picture")).to_have_attribute("src", "/static/mampio/recipe-placeholder.svg")
+    expect(dinner.locator("input.recipe-search")).to_have_count(0)
+    expect(page.get_by_text("1 of 21 meals planned", exact=True)).to_be_visible()
 
-    tuesday = page.locator(".planner-day").nth(1)
-    tuesday.locator("input.recipe-search").fill("sal")
-    tuesday.get_by_role("option", name="Salad", exact=True).click()
-    tuesday.get_by_role("button", name="Save plan", exact=True).click()
-    expect(tuesday.get_by_role("link", name="Salad", exact=True)).to_be_visible()
+    lunch = meal(page, 1, "lunch")
+    open_search(lunch).fill("sal")
+    lunch.get_by_role("option", name="Salad", exact=True).click()
+    expect(lunch.get_by_role("link", name="Salad", exact=True)).to_be_visible()
+    assert {(entry.date.weekday(), entry.meal) for entry in MealPlanEntry.objects.filter(user=user)} == {
+        (0, "dinner"),
+        (1, "lunch"),
+    }
     page.reload()
-    expect(monday.get_by_role("link", name="Onion soup", exact=True)).to_be_visible()
-    expect(tuesday.get_by_role("link", name="Salad", exact=True)).to_be_visible()
-    expect(monday.locator("input.recipe-search")).to_have_count(0)
-    expect(tuesday.locator("input.recipe-search")).to_have_count(0)
+    expect(dinner.get_by_role("link", name="Onion soup", exact=True)).to_be_visible()
+    expect(lunch.get_by_role("link", name="Salad", exact=True)).to_be_visible()
+    expect(meal(page, 1, "dinner").locator("summary")).to_be_visible()
 
     page.get_by_role("button", name="Create shopping list from plan", exact=True).click()
     page.get_by_label("New list", exact=True).fill("Weekly shop")
@@ -57,7 +75,7 @@ def test_weekly_planning_with_autocomplete_and_merged_shopping_list(authenticate
 
 @pytest.mark.e2e
 @pytest.mark.django_db(transaction=True)
-def test_autocomplete_rejects_unselected_text_and_returns_after_clearing_a_day(
+def test_autocomplete_rejects_unselected_text_and_returns_after_clearing_a_meal(
     authenticated_page, user, live_server
 ):
     week = date(2026, 12, 28)
@@ -65,35 +83,29 @@ def test_autocomplete_rejects_unselected_text_and_returns_after_clearing_a_day(
     create_recipe(user, title="Salad")
     page = authenticated_page
     page.goto(f"{live_server.url}/planner/?week={week.isoformat()}")
-    monday = page.locator(".planner-day").first
-    search = monday.locator("input.recipe-search")
+    dinner = meal(page, 0, "dinner")
+    search = open_search(dinner)
     search.fill("Does not exist")
-    monday.get_by_role("button", name="Save plan", exact=True).click()
-    assert not MealPlanEntry.objects.filter(user=user, date=week).exists()
+    search.press("Enter")
     expect(search).to_have_value("Does not exist")
+    assert not MealPlanEntry.objects.filter(user=user, date=week).exists()
 
     search.fill("sou")
-    search.press("Escape")
-    expect(monday.get_by_role("listbox")).to_be_hidden()
     search.press("ArrowDown")
     search.press("Enter")
-    monday.get_by_role("button", name="Save plan", exact=True).click()
-    expect(monday.get_by_role("link", name="Soup", exact=True)).to_be_visible()
+    expect(dinner.get_by_role("link", name="Soup", exact=True)).to_be_visible()
     expect(search).to_have_count(0)
-    expect(monday.get_by_role("button", name="Save plan", exact=True)).to_have_count(0)
     page.reload()
-    expect(monday.get_by_role("link", name="Soup", exact=True)).to_be_visible()
-    expect(search).to_have_count(0)
-    monday.get_by_role("button", name="Remove recipe from this day").click()
-    expect(monday.get_by_text("No recipe planned", exact=True)).to_have_count(0)
-    expect(search).to_be_visible()
-    expect(search).to_have_value("")
+    expect(dinner.get_by_role("link", name="Soup", exact=True)).to_be_visible()
+    dinner.get_by_role("button", name="Remove Dinner from this day", exact=True).click()
+    expect(dinner.get_by_text("Add dinner", exact=True)).to_be_visible()
     assert not MealPlanEntry.objects.filter(user=user, date=week).exists()
+    search = open_search(dinner)
+    expect(search).to_have_value("")
     search.fill("sal")
-    monday.get_by_role("option", name="Salad", exact=True).click()
-    monday.get_by_role("button", name="Save plan", exact=True).click()
-    expect(monday.get_by_role("link", name="Salad", exact=True)).to_be_visible()
-    expect(search).to_have_count(0)
+    dinner.get_by_role("option", name="Salad", exact=True).click()
+    expect(dinner.get_by_role("link", name="Salad", exact=True)).to_be_visible()
+    assert MealPlanEntry.objects.get(user=user, date=week).meal == "dinner"
 
     page.get_by_role("link", name="Next week", exact=True).click()
     expect(page).to_have_url(f"{live_server.url}/planner/?week=2027-01-04")
@@ -103,53 +115,97 @@ def test_autocomplete_rejects_unselected_text_and_returns_after_clearing_a_day(
 
 @pytest.mark.e2e
 @pytest.mark.django_db(transaction=True)
+def test_an_opened_slot_closes_on_escape_outside_click_and_when_another_opens(authenticated_page, user):
+    create_recipe(user, title="Soup")
+    page = authenticated_page
+    page.get_by_role("navigation").get_by_role("link", name="Meal planner", exact=True).click()
+    breakfast, lunch = meal(page, 0, "breakfast"), meal(page, 0, "lunch")
+    slot = breakfast.locator("details")
+
+    search = open_search(breakfast)
+    search.fill("sou")
+    expect(breakfast.get_by_role("listbox")).to_be_visible()
+    search.press("Escape")
+    expect(slot).not_to_have_attribute("open", "")
+    expect(search).to_be_hidden()
+    expect(breakfast.locator("summary")).to_be_focused()
+
+    open_search(breakfast)
+    page.get_by_role("heading", name="Meal planner", exact=True).click()
+    expect(slot).not_to_have_attribute("open", "")
+
+    open_search(breakfast)
+    # The open suggestions cover the next slot, so open it from the keyboard.
+    lunch.locator("summary").press("Enter")
+    expect(lunch.locator("input.recipe-search")).to_be_focused()
+    expect(slot).not_to_have_attribute("open", "")
+    expect(lunch.locator("details")).to_have_attribute("open", "")
+    assert not MealPlanEntry.objects.exists()
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+def test_breakfast_planned_in_the_planner_shows_on_home_and_can_be_cleared(authenticated_page, user, live_server):
+    today = timezone.localdate()
+    create_recipe(user, title="Porridge")
+    page = authenticated_page
+    page.goto(f"{live_server.url}/planner/")
+    breakfast = page.locator(f"#meal-{today.isoformat()}-breakfast")
+    open_search(breakfast).fill("porr")
+    breakfast.get_by_role("option", name="Porridge", exact=True).click()
+    expect(breakfast.get_by_role("link", name="Porridge", exact=True)).to_be_visible()
+
+    page.goto(f"{live_server.url}/")
+    today_block = page.locator('section[aria-labelledby="home-today-title"]')
+    expect(today_block.locator("article", has_text="Breakfast").get_by_role("link", name="Porridge")).to_be_visible()
+    page.locator('section[aria-labelledby="home-week-title"] a[aria-current="date"]').click()
+    expect(page).to_have_url(
+        f"{live_server.url}/planner/?week={week_start_for(today).isoformat()}#day-{today.isoformat()}"
+    )
+    breakfast.get_by_role("button", name="Remove Breakfast from this day", exact=True).click()
+    expect(breakfast.get_by_text("Add breakfast", exact=True)).to_be_visible()
+    assert not MealPlanEntry.objects.filter(user=user).exists()
+
+    page.goto(f"{live_server.url}/")
+    expect(today_block.get_by_role("link", name="Porridge")).to_have_count(0)
+    expect(today_block.get_by_role("link", name=re.compile("Breakfast"))).to_be_visible()
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
 def test_mobile_planner_selects_a_recipe_without_horizontal_overflow(authenticated_page, user):
     recipe = create_recipe(user, title="A very long recipe title for an easy weekday dinner")
     page = authenticated_page
     page.set_viewport_size({"width": 390, "height": 844})
-    page.get_by_role("link", name="Meal planner", exact=True).click()
-    day = page.locator(".planner-day").first
-    day.locator("input.recipe-search").fill("weekday")
-    day.get_by_role("option", name=recipe.title, exact=True).click()
-    day.get_by_role("button", name="Save plan", exact=True).click()
-    expect(day.get_by_role("link", name=recipe.title, exact=True)).to_be_visible()
-    expect(day.locator("input.recipe-search")).to_have_count(0)
+    page.get_by_role("navigation").get_by_role("link", name="Meal planner", exact=True).click()
+    dinner = meal(page, 0, "dinner")
+    open_search(dinner).fill("weekday")
+    dinner.get_by_role("option", name=recipe.title, exact=True).click()
+    expect(dinner.get_by_role("link", name=recipe.title, exact=True)).to_be_visible()
+    expect(dinner.locator("input.recipe-search")).to_have_count(0)
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
 
 @pytest.mark.e2e
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("width", [1280, 390])
-def test_empty_day_recipe_selection_fills_the_available_width(authenticated_page, user, width):
+def test_an_opened_slot_search_fills_the_meal_row(authenticated_page, user, width):
     create_recipe(user, title="Soup")
     page = authenticated_page
     page.set_viewport_size({"width": width, "height": 844})
-    page.get_by_role("link", name="Meal planner", exact=True).click()
-    expect(page.get_by_text("No recipe planned", exact=True)).to_have_count(0)
-    day = page.locator(".planner-day").first
-    search = day.locator("input.recipe-search")
-    form = search.locator("xpath=ancestor::form[1]")
-    row = day.locator(":scope > div")
-    date_column = day.get_by_text("Monday", exact=True).locator("..")
-    save = day.get_by_role("button", name="Save plan", exact=True)
-    expect(search).to_be_visible()
-    row_box = row.bounding_box()
-    date_box = date_column.bounding_box()
-    form_box = form.bounding_box()
+    page.get_by_role("navigation").get_by_role("link", name="Meal planner", exact=True).click()
+    dinner = meal(page, 0, "dinner")
+    search = open_search(dinner)
+    row_box = dinner.bounding_box()
     search_box = search.bounding_box()
-    save_box = save.bounding_box()
-    assert abs(save_box["height"] - search_box["height"]) <= 1
-
-    if width >= 768:
-        assert 0 <= form_box["x"] - (date_box["x"] + date_box["width"]) <= 20
-    else:
-        assert abs(form_box["x"] - row_box["x"]) <= 1
-    assert abs(form_box["x"] + form_box["width"] - row_box["x"] - row_box["width"]) <= 1
-    assert search_box["width"] >= form_box["width"] - save_box["width"] - 10
+    assert search_box["width"] >= row_box["width"] - 40
+    assert row_box["x"] <= search_box["x"] and search_box["x"] + search_box["width"] <= row_box["x"] + row_box["width"]
 
     search.fill("sou")
-    expect(day.get_by_role("option", name="Soup", exact=True)).to_be_visible()
-    assert abs(day.get_by_role("listbox").bounding_box()["width"] - search_box["width"]) <= 1
+    expect(dinner.get_by_role("option", name="Soup", exact=True)).to_be_visible()
+    # The suggestions may be wider than a narrow day column, never narrower than the search.
+    assert dinner.get_by_role("listbox").bounding_box()["width"] >= search_box["width"] - 1
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
 
 @pytest.mark.e2e
@@ -158,13 +214,13 @@ def test_duplicate_titles_select_the_chosen_recipe_id(authenticated_page, user):
     first = create_recipe(user, title="Soup")
     second = create_recipe(user, title="Soup")
     page = authenticated_page
-    page.get_by_role("link", name="Meal planner", exact=True).click()
-    day = page.locator(".planner-day").first
-    day.locator("input.recipe-search").fill("soup")
-    choices = day.get_by_role("option", name="Soup", exact=True)
+    page.get_by_role("navigation").get_by_role("link", name="Meal planner", exact=True).click()
+    dinner = meal(page, 0, "dinner")
+    open_search(dinner).fill("soup")
+    choices = dinner.get_by_role("option", name="Soup", exact=True)
     expect(choices).to_have_count(2)
     choices.nth(1).click()
-    day.get_by_role("button", name="Save plan", exact=True).click()
+    expect(dinner.get_by_role("link", name="Soup", exact=True)).to_be_visible()
     entry = MealPlanEntry.objects.get(user=user)
     assert entry.recipe_id == max(first.pk, second.pk)
 
@@ -182,31 +238,32 @@ def test_planner_searches_only_titles_and_combines_terms(authenticated_page, use
     create_recipe(user, title="Kichererbsen Suppe")
     create_recipe(other_user, title="Private bowl", description="Geheime Zutat")
     page = authenticated_page
-    page.get_by_role("link", name="Meal planner", exact=True).click()
-    day = page.locator(".planner-day").first
-    search = day.locator("input.recipe-search")
+    page.get_by_role("navigation").get_by_role("link", name="Meal planner", exact=True).click()
+    dinner = meal(page, 0, "dinner")
+    search = open_search(dinner)
 
     for query in ("BOWL", "weeknight", "  BOWL   weekNIGHT  "):
         search.fill(query)
-        expect(day.get_by_role("option", name=recipe.title, exact=True)).to_be_visible()
+        expect(dinner.get_by_role("option", name=recipe.title, exact=True)).to_be_visible()
 
-    expect(day.get_by_role("option", name="Kichererbsen Suppe", exact=True)).to_have_count(0)
+    expect(dinner.get_by_role("option", name="Kichererbsen Suppe", exact=True)).to_have_count(0)
     for query in ("Sommer", "pÜrieren", "200", "bowl Kichererbsen", "bowl Erdbeeren", "Geheime Zutat"):
         search.fill(query)
-        expect(day.get_by_role("option")).to_have_count(0)
+        expect(dinner.get_by_role("option")).to_have_count(0)
 
     search.fill("bowl weeknight")
     search.press("ArrowDown")
     search.press("Enter")
-    day.get_by_role("button", name="Save plan", exact=True).click()
-    expect(day.get_by_role("link", name=recipe.title, exact=True)).to_be_visible()
+    expect(dinner.get_by_role("link", name=recipe.title, exact=True)).to_be_visible()
     assert MealPlanEntry.objects.get(user=user).recipe_id == recipe.pk
 
 
 @pytest.mark.e2e
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("width", [1280, 390])
-def test_recipe_suggestions_show_pictures_on_the_left(served_media, authenticated_page, user, live_server, width, fetch_image):
+def test_recipe_suggestions_and_planned_meals_show_pictures_on_the_left(
+    served_media, authenticated_page, user, live_server, width, fetch_image
+):
     logo = (SRC_DIR / "mampio/static/mampio/logo.png").read_bytes()
     picture_url = "https://example.com/soup.png"
 
@@ -221,11 +278,10 @@ def test_recipe_suggestions_show_pictures_on_the_left(served_media, authenticate
     create_recipe(user, title="Soup with a missing picture", image_url="https://example.com/missing.png")
     page = authenticated_page
     page.set_viewport_size({"width": width, "height": 844})
-    page.get_by_role("link", name="Meal planner", exact=True).click()
-    day = page.locator(".planner-day").first
-    search = day.locator("input.recipe-search")
-    search.fill("soup")
-    pictured = day.get_by_role("option", name=title, exact=True)
+    page.get_by_role("navigation").get_by_role("link", name="Meal planner", exact=True).click()
+    dinner = meal(page, 0, "dinner")
+    open_search(dinner).fill("soup")
+    pictured = dinner.get_by_role("option", name=title, exact=True)
     picture = pictured.locator("img")
     expect(picture).to_be_visible()
     # The stored download, never the external address.
@@ -234,43 +290,34 @@ def test_recipe_suggestions_show_pictures_on_the_left(served_media, authenticate
     expect(picture).to_have_js_property("complete", True)
     assert picture.evaluate("image => image.naturalWidth > 0")
     picture_box = picture.bounding_box()
-    assert abs(picture_box["width"] - 96) <= 1
-    assert abs(picture_box["height"] - 96) <= 1
+    assert abs(picture_box["width"] - 44) <= 1
+    assert abs(picture_box["height"] - 44) <= 1
     title_box = pictured.get_by_text(title, exact=True).bounding_box()
     assert picture_box["x"] + picture_box["width"] < title_box["x"]
 
     for name in ("Soup without a picture", "Soup with a missing picture"):
-        fallback = day.get_by_role("option", name=name, exact=True).locator("img")
+        fallback = dinner.get_by_role("option", name=name, exact=True).locator("img")
         expect(fallback).to_have_attribute("src", "/static/mampio/recipe-placeholder.svg")
         expect(fallback).to_have_js_property("complete", True)
         assert fallback.evaluate("image => image.naturalWidth > 0")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
     picture.click()
-    expect(search).to_have_value(title)
-    day.get_by_role("button", name="Save plan", exact=True).click()
-    expect(day.get_by_role("link", name=title, exact=True)).to_be_visible()
-
-    selected_picture = day.locator(".planner-recipe-picture")
+    link = dinner.get_by_role("link", name=title, exact=True)
+    expect(link).to_be_visible()
+    selected_picture = dinner.locator(".planner-meal-picture")
     expect(selected_picture).to_be_visible()
     expect(selected_picture).to_have_attribute("src", pictured_recipe.image.url)
-    link = day.locator(".planner-recipe-title")
-    expect(link).to_have_css("text-decoration-line", "none")
-    assert abs(link.bounding_box()["y"] - selected_picture.bounding_box()["y"]) <= 1
-    if width >= 768:
-        picture_top = selected_picture.bounding_box()["y"]
-        date_column = day.get_by_text("Monday", exact=True).locator("..")
-        remove = day.get_by_role("button", name="Remove recipe from this day")
-        assert abs(date_column.bounding_box()["y"] - picture_top) <= 1
-        assert abs(remove.bounding_box()["y"] - picture_top) <= 1
-    assert link.evaluate("element => getComputedStyle(element).color === getComputedStyle(element.closest('.planner-day')).color")
-    link.hover()
-    expect(link).to_have_css("text-decoration-line", "none")
+    assert selected_picture.bounding_box()["x"] < link.bounding_box()["x"]
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-    selected_picture.click()
+    # The whole meal card is a link to the recipe, its picture included.
+    picture_box = selected_picture.bounding_box()
+    page.mouse.click(picture_box["x"] + picture_box["width"] / 2, picture_box["y"] + picture_box["height"] / 2)
     expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
+    # Going back shows the week as saved, not a cached copy from before the meal was planned.
     page.go_back()
-    day.locator(".planner-recipe-title").click()
+    expect(link).to_be_visible()
+    link.click()
     expect(page.get_by_role("heading", name=title, exact=True)).to_be_visible()
 
 
@@ -289,10 +336,12 @@ def test_plan_list_modal_reopens_on_error_and_adds_to_existing_list(authenticate
     trigger = page.get_by_role("button", name="Create shopping list from plan", exact=True)
     heading_box = page.get_by_role("heading", name="Meal planner", exact=True).bounding_box()
     button_box = trigger.bounding_box()
-    navigation_box = page.get_by_role("link", name="Current week", exact=True).bounding_box()
-    assert button_box["x"] > heading_box["x"] + heading_box["width"]
-    assert abs(button_box["y"] + button_box["height"] / 2 - heading_box["y"] - heading_box["height"] / 2) < 2
-    assert navigation_box["y"] >= max(heading_box["y"] + heading_box["height"], button_box["y"] + button_box["height"]) + 20
+    if width >= 768:
+        # Title, week navigation and the button share one row.
+        assert button_box["x"] > heading_box["x"] + heading_box["width"]
+        assert button_box["y"] < heading_box["y"] + heading_box["height"]
+    else:
+        assert button_box["y"] >= heading_box["y"] + heading_box["height"]
     expect(modal).to_be_hidden()
     expect(page.get_by_label("New list", exact=True)).to_be_hidden()
     trigger.click()

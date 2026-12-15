@@ -1,4 +1,4 @@
-"""Meal planner MCP tools: reading, planning, clearing, and copying a week to a list."""
+"""Meal planner MCP tools: reading, planning and clearing meals, and copying a week to a list."""
 
 from datetime import date
 
@@ -39,7 +39,7 @@ def test_mcp_reads_sets_replaces_and_clears_only_the_owners_plan(ctx, user, othe
     with pytest.raises(ToolError, match="Recipe not found"):
         server.set_meal_plan_recipe(day, ctx, recipe_id=private.pk)
     for _ in range(2):
-        assert server.clear_meal_plan_day(day, ctx) == {"date": "2027-01-01", "recipe": None}
+        assert server.clear_meal_plan_day(day, ctx) == {"date": "2027-01-01", "meal": "dinner", "recipe": None}
     assert not MealPlanEntry.objects.filter(user=user).exists()
     assert MealPlanEntry.objects.get(user=other_user).recipe == private
 
@@ -113,8 +113,8 @@ def test_mcp_planner_tools_reject_unknown_tokens(name, kwargs):
 def test_mcp_planner_tool_schemas_never_expose_the_user():
     expected = {
         "get_meal_plan_week": {"week"},
-        "set_meal_plan_recipe": {"date", "recipe_id", "recipe_title"},
-        "clear_meal_plan_day": {"date"},
+        "set_meal_plan_recipe": {"date", "meal", "recipe_id", "recipe_title"},
+        "clear_meal_plan_day": {"date", "meal"},
         "add_meal_plan_week_to_list": {"week", "list_id", "title"},
     }
     tools = {tool.name: tool for tool in server.mcp._tool_manager.list_tools()}
@@ -138,3 +138,45 @@ def test_registered_mcp_tool_parses_iso_dates_and_rejects_invalid_dates(ctx, use
     with pytest.raises(ToolError):
         call_tool("set_meal_plan_recipe", {"date": "2027-02-30", "recipe_id": recipe.pk}, ctx)
     assert MealPlanEntry.objects.filter(user=user).count() == 1
+
+
+def test_mcp_sets_reads_and_clears_single_meals(ctx, user):
+    day = date(2027, 1, 1)
+    porridge = create_recipe(user, title="Porridge")
+    soup = create_recipe(user, title="Soup")
+
+    planned = server.set_meal_plan_recipe(day, ctx, recipe_id=porridge.pk, meal="breakfast")
+    server.set_meal_plan_recipe(day, ctx, recipe_title="Soup")
+
+    assert planned == {"date": "2027-01-01", "meal": "breakfast", "recipe": {"id": porridge.pk, "title": "Porridge"}}
+    friday = server.get_meal_plan_week(ctx, week=day)["days"][4]
+    assert friday["meals"] == {
+        "breakfast": {"id": porridge.pk, "title": "Porridge"},
+        "lunch": None,
+        "dinner": {"id": soup.pk, "title": "Soup"},
+    }
+    assert friday["recipe"] == {"id": soup.pk, "title": "Soup"}
+    assert server.clear_meal_plan_day(day, ctx, meal="breakfast") == {
+        "date": "2027-01-01", "meal": "breakfast", "recipe": None
+    }
+    assert list(MealPlanEntry.objects.filter(user=user).values_list("meal", flat=True)) == ["dinner"]
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("tool", ["set_meal_plan_recipe", "clear_meal_plan_day"])
+def test_registered_mcp_tools_reject_an_unknown_meal(ctx, user, tool):
+    recipe = create_recipe(user, title="Soup")
+    set_meal_plan_recipe(user, date(2027, 1, 1), recipe)
+    call_tool = async_to_sync(server.mcp._tool_manager.call_tool)
+    arguments = {"date": "2027-01-01"} | ({"recipe_id": recipe.pk} if tool == "set_meal_plan_recipe" else {})
+
+    assert call_tool(tool, {**arguments, "meal": "lunch"}, ctx)["meal"] == "lunch"
+    with pytest.raises(ToolError):
+        call_tool(tool, {**arguments, "meal": "brunch"}, ctx)
+
+    assert MealPlanEntry.objects.filter(user=user, meal="dinner").exists()
+
+
+def test_mcp_instructions_describe_three_meals_per_day():
+    assert "one recipe per date" not in server.mcp.instructions
+    assert "breakfast, lunch and dinner" in server.mcp.instructions

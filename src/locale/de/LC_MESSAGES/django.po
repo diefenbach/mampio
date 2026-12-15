@@ -931,10 +931,6 @@ msgstr "Kein Rezept geplant"
 msgid "Save plan"
 msgstr "Plan speichern"
 
-#: src/mampio/templates/mampio/planner/week.html:55
-msgid "Remove recipe from this day"
-msgstr "Rezept an diesem Tag entfernen"
-
 #: src/mampio/templates/mampio/planner/week.html:57
 msgid "Remove"
 msgstr "Entfernen"
@@ -942,13 +938,6 @@ msgstr "Entfernen"
 #: src/mampio/templates/mampio/planner/week.html:69
 msgid "Create shopping list from plan"
 msgstr "Einkaufsliste aus Plan erstellen"
-
-#: src/mampio/templates/mampio/planner/week.html:70
-msgid ""
-"Ingredients from all planned recipes this week are merged onto one list."
-msgstr ""
-"Zutaten aller geplanten Rezepte dieser Woche werden auf einer Liste "
-"zusammengeführt."
 
 #: src/mampio/templates/mampio/planner/week.html:89
 #: src/mampio/templates/mampio/planner/week.html:91
@@ -1136,8 +1125,8 @@ msgstr "Zum Wochenplaner hinzufügen"
 msgid "Add to planner"
 msgstr "Zum Planer hinzufügen"
 
-msgid "An existing recipe on this date will be replaced."
-msgstr "Ein bereits für dieses Datum geplantes Rezept wird ersetzt."
+msgid "An existing recipe for this meal will be replaced."
+msgstr "Ein bereits für diese Mahlzeit geplantes Rezept wird ersetzt."
 
 msgid "Date"
 msgstr "Datum"
@@ -1150,15 +1139,6 @@ msgstr "Wähle eine vollständige Kalenderwoche."
 
 msgid "Choose exactly one shopping list or a title for a new one."
 msgstr "Wähle entweder eine Einkaufsliste oder einen Titel für eine neue Liste."
-
-msgid "Planned meals this week"
-msgstr "Geplante Gerichte dieser Woche"
-
-msgid "No meals planned for this week yet."
-msgstr "Für diese Woche sind noch keine Gerichte geplant."
-
-msgid "View meal planner"
-msgstr "Zum Wochenplaner"
 
 msgid "favorite"
 msgstr "Favorit"
@@ -1369,12 +1349,6 @@ msgstr "Ungültige Abteilung. Mehrere Abteilungen passen; wähle einen gespeiche
 
 msgid "Invalid department. No exact match was found; choose a saved code."
 msgstr "Ungültige Abteilung. Kein eindeutiger Treffer gefunden; wähle einen gespeicherten Schlüssel."
-
-msgid "Planned meals next week"
-msgstr "Geplante Gerichte nächster Woche"
-
-msgid "No meals planned for next week yet."
-msgstr "Für nächste Woche sind noch keine Gerichte geplant."
 
 msgid "Unsupported recipe field."
 msgstr "Nicht unterstütztes Rezeptfeld."
@@ -1652,3 +1626,78 @@ msgstr "Blog"
 
 msgid "Legal notice & privacy"
 msgstr "Impressum & Datenschutz"
+
+msgid "Lunch"
+msgstr "Mittagessen"
+
+msgid "Dinner"
+msgstr "Abendessen"
+
+msgid "meal"
+msgstr "Mahlzeit"
+
+msgid "Meal"
+msgstr "Mahlzeit"
+
+#, python-format
+msgid "Remove %(meal)s from this day"
+msgstr "%(meal)s von diesem Tag entfernen"
+
+msgid "Invalid meal."
+msgstr "Ungültige Mahlzeit."
+
+msgid "Ingredients from all planned meals this week are merged onto one list."
+msgstr "Die Zutaten aller geplanten Mahlzeiten dieser Woche kommen auf eine Liste."
+
+msgid "Shopping progress"
+msgstr "Einkaufsfortschritt"
+
+#, python-format
+msgid "%(done)s of %(total)s done"
+msgstr "%(done)s von %(total)s erledigt"
+
+msgid "Everything is in the basket."
+msgstr "Alles im Korb."
+
+msgid "The list is still empty."
+msgstr "Die Liste ist noch leer."
+
+msgid "Go shopping"
+msgstr "Einkaufen gehen"
+
+msgid "No shopping list for today."
+msgstr "Für heute gibt es noch keine Einkaufsliste."
+
+msgid "Create today's list"
+msgstr "Liste für heute anlegen"
+
+msgid "This week"
+msgstr "Diese Woche"
+
+msgid "Plan meals"
+msgstr "Mahlzeiten planen"
+
+msgid "Nothing planned this week yet. What's cooking?"
+msgstr "Diese Woche ist noch nichts geplant. Was kommt auf den Tisch?"
+
+msgid "Plan your week"
+msgstr "Woche planen"
+
+msgid "Add breakfast"
+msgstr "Frühstück hinzufügen"
+
+msgid "Add lunch"
+msgstr "Mittagessen hinzufügen"
+
+msgid "Add dinner"
+msgstr "Abendessen hinzufügen"
+
+msgid "Weeks"
+msgstr "Wochen"
+
+#, python-format
+msgid "%(planned)s of %(total)s meals planned"
+msgstr "%(planned)s von %(total)s Mahlzeiten geplant"
+
+msgid "Days of the week"
+msgstr "Wochentage"

@@ -300,9 +300,9 @@ def test_planner_dates_follow_the_browser_language(
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     ("accept_language", "expected", "unexpected"),
-    [("en", "14 Dec 2026 – 20 Dec 2026", "12/14/2026"), ("de", "14.12.2026 – 20.12.2026", "14 Dec 2026")],
+    [("en", "Wednesday December 16", "Mittwoch"), ("de", "Mittwoch 16. Dezember", "Wednesday")],
 )
-def test_home_week_follows_the_browser_language(
+def test_home_today_follows_the_browser_language(
     client, user, production_language, monkeypatch, accept_language, expected, unexpected
 ):
     monkeypatch.setattr("mampio.views.timezone.localdate", lambda: datetime.date(2026, 12, 16))
