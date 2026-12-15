@@ -2,6 +2,12 @@
 
 Sign in with a Django account. Every list, recipe, and article belongs to that user.
 
+## Home page
+
+The home page starts with **Today**: today's breakfast, lunch, and dinner from the meal planner, and today's shopping list. A planned meal shows its recipe; an empty meal links to that day in the planner. The shopping list shows how many items are done and the next open items, with **Go shopping** to open it. When several lists are dated today, the newest one is shown. Without a list for today, **Create today's list** starts one.
+
+**This week** below shows the days from Monday to Sunday, with a small picture for each planned meal; today is highlighted. A day opens that day in the planner. When nothing is planned this week, **Plan your week** opens the planner instead. Further down are the three newest shopping lists (without today's list, which is already shown above) and the three newest recipes.
+
 ## Shopping lists
 
 A list has a title, a date, an icon, and ordered items. An item has a name, a quantity, and a completed state.
@@ -44,13 +50,13 @@ With a keyboard: on a recipe’s page, **C** (German: **K**) opens the cooking m
 
 The recipe overview also offers cart and calendar buttons in the top-right corner of each recipe picture. They open the shopping-list and planner dialogs for that recipe.
 
-On a recipe’s detail page, **Cook**, **Plan recipe**, **Add to a shopping list**, and **Download PDF** stay at the bottom of the screen while you scroll: a bar across the bottom on phones, a floating bar in the middle on wider screens. Phones leave out **Download PDF** to keep the bar on one line. **Plan recipe** opens a modal with the same native datepicker used for shopping lists. Select a date, then **Add to planner**. The selected week opens with the recipe planned for that day. An existing recipe on that date is replaced; the modal explains this before saving. **Cancel** leaves the plan unchanged.
+On a recipe’s detail page, **Cook**, **Plan recipe**, **Add to a shopping list**, and **Download PDF** stay at the bottom of the screen while you scroll: a bar across the bottom on phones, a floating bar in the middle on wider screens. Phones leave out **Download PDF** to keep the bar on one line. **Plan recipe** opens a modal with the same native datepicker used for shopping lists. Select a date and a meal (**Dinner** unless you choose **Breakfast** or **Lunch**), then **Add to planner**. The selected week opens with the recipe planned for that meal. An existing recipe for that meal is replaced; the modal explains this before saving. The other meals of the day stay as they are. **Cancel** leaves the plan unchanged.
 
-Open **Meal planner** in the navigation to plan one recipe per day from Monday through Sunday. The arrows switch weeks; **Current week** returns to this week. Empty days are allowed.
+Open **Meal planner** in the navigation to plan breakfast, lunch, and dinner for each day from Monday through Sunday. Each meal holds one recipe, and the top of the page counts the planned meals of the week. The arrows switch weeks; **Current week** returns to this week. Empty meals and days are allowed. Plans made before a day had three meals are shown as dinner.
 
-Search recipe titles. All search terms must occur in the title; their order and capitalization do not matter. Descriptions, ingredients, and cooking steps are excluded. Choose a suggestion, then **Save**. You can also select a suggestion with the arrow keys and Enter. After saving, the day shows only the linked recipe title and **Remove**. **Remove** clears the day and brings back the recipe selection so you can choose another recipe.
+Search recipe titles. All search terms must occur in the title; their order and capitalization do not matter. Descriptions, ingredients, and cooking steps are excluded. An empty meal shows **Add breakfast**, **Add lunch**, or **Add dinner**; it opens the recipe search, and Esc, a click elsewhere, or opening another meal closes it again. Choosing a suggestion saves it for that meal at once; you can also select a suggestion with the arrow keys and Enter. Without JavaScript, the meal is saved with its save button and the week reloads. A planned meal shows the linked recipe and a button to remove it, which brings back the recipe selection for that meal only.
 
-Under **Create shopping list from plan**, choose an existing shopping list or enter a new list title. All ingredients from the selected week are copied to that list using the usual quantity-merging rules. Planning a recipe twice adds its ingredients twice. Empty days contribute nothing. An entirely empty week cannot create a list. Creating the list again adds the ingredients again.
+Under **Create shopping list from plan**, choose an existing shopping list or enter a new list title. All ingredients from every planned meal of the selected week are copied to that list using the usual quantity-merging rules. Planning a recipe twice adds its ingredients twice. Empty meals contribute nothing. An entirely empty week cannot create a list. Creating the list again adds the ingredients again.
 
 ## Deleting your account
 

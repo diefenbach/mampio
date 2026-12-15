@@ -15,7 +15,7 @@ It runs at [app.mampio.com](https://app.mampio.com); the documentation is at [do
 - **Articles**: every item name is remembered and suggested while typing, with a default department.
 - **Recipes** with picture, nutrition, preparation time, servings, ingredients, and steps. Scale the ingredients to
   other servings and copy them onto a shopping list.
-- **Meal planner**: one recipe per day; copy a week's ingredients onto a list.
+- **Meal planner**: breakfast, lunch and dinner for each day; copy a week's ingredients onto a list.
 - **Import and export** of lists and recipes as JSON, and a recipe PDF.
 - Works on phones; German interface, English source.
 
