@@ -97,6 +97,37 @@ def test_tapping_an_ingredient_strikes_it_through(authenticated_page, live_serve
 
 @pytest.mark.e2e
 @pytest.mark.django_db(transaction=True)
+def test_tapping_what_a_step_needs_strikes_that_ingredient_everywhere(authenticated_page, live_server, user):
+    recipe = create_recipe(
+        user,
+        title="Tofu",
+        ingredients=[{"name": "Tofu", "quantity": "400 g"}, {"name": "Sojasoße", "quantity": "1 EL"}],
+        steps=["400 g Tofu mit ½ EL Sojasoße mischen.", "Den Tofu braten.", "Mit ½ EL Sojasoße ablöschen."],
+    )
+    page = authenticated_page
+    page.goto(f"{live_server.url}/recipes/{recipe.pk}/cook/")
+    first_card = page.locator("#step-1")
+    expect(first_card.get_by_text("You need")).to_be_visible()
+    chip = first_card.get_by_role("button", name="½ EL Sojasoße", exact=True)
+
+    chip.click()
+
+    struck = page.locator('[data-cook-ingredient="1"]')
+    expect(struck).to_have_count(3)
+    for index in range(3):
+        expect(struck.nth(index)).to_have_attribute("aria-pressed", "true")
+    expect(chip).to_have_css("text-decoration-line", "line-through")
+    tofu = page.locator('[data-cook-ingredient="0"]')
+    for index in range(3):
+        expect(tofu.nth(index)).to_have_attribute("aria-pressed", "false")
+
+    chip.click()
+    for index in range(3):
+        expect(struck.nth(index)).to_have_attribute("aria-pressed", "false")
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
 def test_phone_keeps_the_steps_navigation_at_the_bottom(authenticated_page, live_server, recipe):
     """With the long ingredient list open, the navigation still sits at the bottom of the screen and works."""
     page = authenticated_page
