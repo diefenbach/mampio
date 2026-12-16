@@ -3,6 +3,7 @@
 import pytest
 from playwright.sync_api import expect
 
+from list_page import open_item_form
 from mampio.models import Article, ShoppingItem, ShoppingList
 
 
@@ -13,6 +14,7 @@ def open_list(page, user, live_server):
     shopping_list = ShoppingList.objects.create(user=user, title="Groceries")
     ShoppingItem.objects.create(shopping_list=shopping_list, name="Milk", checked=True)
     page.goto(f"{live_server.url}/lists/{shopping_list.pk}/")
+    open_item_form(page)
     return shopping_list
 
 
@@ -22,6 +24,7 @@ def test_first_item_replaces_the_empty_message(authenticated_page, user, live_se
     page.goto(f"{live_server.url}/lists/{shopping_list.pk}/")
     expect(page.get_by_text("No items yet.", exact=True)).to_be_visible()
 
+    open_item_form(page)
     name = page.get_by_role("combobox", name="Item")
     for article in ["Apple", "Bread"]:
         name.fill(article)

@@ -3,6 +3,7 @@
 import pytest
 from playwright.sync_api import expect
 
+from list_page import open_item_form
 from mampio.models import Article, ShoppingList
 from mampio.services import create_item
 
@@ -16,6 +17,7 @@ def test_department_defaults_and_grouping(authenticated_page, user, live_server,
     create_item(shopping_list, name="Mystery", department="")
     page = authenticated_page
     page.goto(f"{live_server.url}/lists/{shopping_list.pk}/")
+    open_item_form(page)
     name = page.get_by_role("combobox", name="Item", exact=True)
     department = page.get_by_label("Department", exact=True)
     name.fill("Milk" if selection == "typing" else "Mil")

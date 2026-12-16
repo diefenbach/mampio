@@ -167,6 +167,16 @@ function bindShoppingList() {
   if (!itemsContainer || boundLists.has(itemsContainer)) return;
   boundLists.add(itemsContainer);
   const checkedItemsToggle = document.getElementById("toggle-checked-items");
+  // The add-item form starts collapsed to its button, unless it shows errors; opening it focuses the name.
+  const itemFormPanel = document.querySelector(".item-form-panel");
+  if (itemFormPanel) {
+    if (!itemFormPanel.querySelector(".errorlist")) itemFormPanel.open = false;
+    // From here the open attribute decides; until now mampio.css showed it collapsed (no flash).
+    itemFormPanel.classList.add("is-ready");
+    itemFormPanel.addEventListener("toggle", () => {
+      if (itemFormPanel.open) itemFormPanel.querySelector('input[name="name"]')?.focus();
+    });
+  }
   const hideCompletedUrl = itemsContainer?.dataset.hideCompletedUrl;
 
   function setCompletedItemsHidden(hidden) {

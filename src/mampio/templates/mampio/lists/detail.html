@@ -79,9 +79,16 @@
   </div>
   {% include "mampio/components/list_date.html" with list=object %}
 </header>
-<section class="card shadow-sm mb-3">
-  <div class="card-body" id="item-form">{% partial item_form %}</div>
-</section>
+{# Open without JavaScript; list-detail.js collapses it to the "Add item" button on load. The summary is that button when closed and the close button when open. #}
+<details class="item-form-panel mb-3" open>
+  <summary class="item-form-toggle">
+    <span class="item-form-toggle-open btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Add item" %}</span>
+    <span class="item-form-toggle-close btn btn-sm btn-outline-secondary" title="{% translate 'Close' %}"><i class="bi bi-x-lg" aria-hidden="true"></i><span class="visually-hidden">{% translate "Close" %}</span></span>
+  </summary>
+  <div class="card shadow-sm">
+    <div class="card-body" id="item-form">{% partial item_form %}</div>
+  </div>
+</details>
 {# Fixed to the bottom of the screen: a full-width bar on phones, a floating pill on wide screens. Short labels on every width; the full action names are the aria-labels. #}
 <div id="list-actions" class="action-bar d-flex flex-row gap-2" role="group" aria-label="{% translate 'List actions' %}">
   <button id="toggle-checked-items" type="button" class="btn btn-outline-secondary" aria-pressed="{% if object.hide_completed_items %}true{% else %}false{% endif %}" aria-label="{% if object.hide_completed_items %}{% translate 'Show completed' %}{% else %}{% translate 'Hide completed' %}{% endif %}" data-label-hide="{% translate 'Hide completed' %}" data-label-show="{% translate 'Show completed' %}" data-short-label-hide="{% translate 'Hide' context 'completed items' %}" data-short-label-show="{% translate 'Show' context 'completed items' %}">

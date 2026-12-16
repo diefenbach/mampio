@@ -5,6 +5,7 @@ from datetime import date
 import pytest
 from playwright.sync_api import expect
 
+from list_page import open_item_form
 from mampio.services import create_item, create_shopping_list
 
 
@@ -15,6 +16,7 @@ def test_quantity_overflow_shows_form_error_and_preserves_item(authenticated_pag
     item = create_item(shopping_list, name="Milk", quantity="1 " + "a" * 98)
     page = authenticated_page
     page.goto(f"{live_server.url}/lists/{shopping_list.pk}/")
+    open_item_form(page)
     page.get_by_role("combobox", name="Item", exact=True).fill("Milk")
     page.locator('#item-form input[name="quantity"]').fill("1 " + "b" * 98)
     page.get_by_role("button", name="Add", exact=True).click()

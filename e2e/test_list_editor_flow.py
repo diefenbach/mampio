@@ -7,6 +7,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
+from list_page import open_item_form
 from mampio.models import ShoppingItem, ShoppingList
 
 
@@ -70,6 +71,7 @@ def test_list_editor_draft_cancel_save_and_shopping_controls(authenticated_page,
     page.get_by_role("button", name="Show completed", exact=True).click()
     page.locator(".shopping-item", has_text="Red onion").get_by_role("button", name="Toggle completed", exact=True).click()
     expect(page.locator(".shopping-item", has_text="Red onion")).not_to_have_class(re.compile(r"checked"))
+    open_item_form(page)
     page.get_by_role("combobox", name="Item", exact=True).fill("Bread")
     page.get_by_role("button", name="Add", exact=True).click()
     expect(page.locator(".shopping-item", has_text="Bread")).to_be_visible()

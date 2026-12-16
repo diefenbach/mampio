@@ -6,6 +6,8 @@ import re
 import pytest
 from playwright.sync_api import expect
 
+from list_page import open_item_form
+
 
 def show_edit_actions(page):
     page.get_by_role("button", name="Edit", exact=True).click()
@@ -37,8 +39,9 @@ def test_saved_articles_are_suggested_and_can_be_renamed(authenticated_page):
     page.locator("input[name=date]").fill("2026-11-01")
     page.get_by_role("button", name="Save").click()
     page.wait_for_load_state("domcontentloaded")
+    open_item_form(page)
     page.get_by_role("combobox", name="Item").fill("Naturtofu")
-    page.get_by_role("button", name="Add").click()
+    page.get_by_role("button", name="Add", exact=True).click()
     expect(page.locator(".shopping-item", has_text="Naturtofu")).to_be_visible()
 
     open_settings(page)
@@ -66,9 +69,10 @@ def test_article_suggestions_open_at_the_start_of_the_input(authenticated_page):
     page.locator("input[name=date]").fill("2026-11-01")
     page.get_by_role("button", name="Save").click()
     page.wait_for_load_state("domcontentloaded")
+    open_item_form(page)
     name = page.get_by_role("combobox", name="Item")
     name.fill("Avocado")
-    page.get_by_role("button", name="Add").click()
+    page.get_by_role("button", name="Add", exact=True).click()
     expect(page.locator('#articles option[value="Avocado"]')).to_have_count(1)
     expect(name).to_be_focused()
 
@@ -135,10 +139,11 @@ def test_user_can_create_and_check_an_item(authenticated_page):
     page.locator("input[name=date]").fill("2026-10-30")
     page.get_by_role("button", name="Save").click()
     page.wait_for_load_state("domcontentloaded")
+    open_item_form(page)
 
     page.get_by_role("combobox", name="Item").fill("Naturtofu")
     page.get_by_label("Quantity").fill("400 g")
-    page.get_by_role("button", name="Add").click()
+    page.get_by_role("button", name="Add", exact=True).click()
 
     item = page.locator(".shopping-item", has_text="Naturtofu")
     item.wait_for()
@@ -156,15 +161,16 @@ def test_adding_the_same_item_again_shows_both_quantities(authenticated_page):
     page.locator("input[name=date]").fill("2026-11-01")
     page.get_by_role("button", name="Save").click()
     page.wait_for_load_state("domcontentloaded")
+    open_item_form(page)
 
     page.get_by_role("combobox", name="Item").fill("Milch")
     page.get_by_role("textbox", name="Quantity").fill("1 l")
-    page.get_by_role("button", name="Add").click()
+    page.get_by_role("button", name="Add", exact=True).click()
     expect(page.locator(".shopping-item", has_text="Milch")).to_contain_text("1 l")
 
     page.get_by_role("combobox", name="Item").fill("Milch")
     page.get_by_role("textbox", name="Quantity").fill("500 ml")
-    page.get_by_role("button", name="Add").click()
+    page.get_by_role("button", name="Add", exact=True).click()
 
     items = page.locator(".shopping-item", has_text="Milch")
     expect(items).to_have_count(1)
@@ -173,7 +179,7 @@ def test_adding_the_same_item_again_shows_both_quantities(authenticated_page):
 
     page.get_by_role("combobox", name="Item").fill("Milch")
     page.get_by_role("textbox", name="Quantity").fill("1 l")
-    page.get_by_role("button", name="Add").click()
+    page.get_by_role("button", name="Add", exact=True).click()
     expect(items).to_contain_text("2 l, 500 ml")
 
 
@@ -186,6 +192,7 @@ def test_moving_to_quantity_right_after_adding_keeps_the_typed_quantity(authenti
     shopping_list = ShoppingList.objects.create(user=user, title="Getränke")
     page = authenticated_page
     page.goto(f"{live_server.url}/lists/{shopping_list.pk}/")
+    open_item_form(page)
     # A user who moves to Quantity before the next frame, as a slow machine lets them do.
     page.evaluate("""() => document.addEventListener("htmx:oobAfterSwap", (event) => {
         if (event.detail.target.id === "item-form") {
@@ -194,7 +201,7 @@ def test_moving_to_quantity_right_after_adding_keeps_the_typed_quantity(authenti
     })""")
 
     page.get_by_role("combobox", name="Item").fill("Milch")
-    page.get_by_role("button", name="Add").click()
+    page.get_by_role("button", name="Add", exact=True).click()
     expect(page.locator(".shopping-item", has_text="Milch")).to_be_visible()
     page.evaluate("() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))")
     page.keyboard.type("500 ml")
@@ -299,7 +306,8 @@ def test_edit_mode_starts_off_and_resets_when_the_page_reloads(authenticated_pag
     expect(item.get_by_role("button", name="Move", exact=True)).to_have_count(0)
     expect(item.get_by_role("button", name="Edit item")).to_have_count(0)
     expect(item.get_by_role("button", name="Toggle completed")).to_be_visible()
-    expect(page.get_by_role("button", name="Add")).to_be_visible()
+    open_item_form(page)
+    expect(page.get_by_role("button", name="Add", exact=True)).to_be_visible()
     expect(page.get_by_role("button", name="Edit", exact=True)).to_have_count(0)
     expect(page.get_by_role("link", name="Edit list")).to_be_visible()
 

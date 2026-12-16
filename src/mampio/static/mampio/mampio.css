@@ -432,6 +432,21 @@ body.editing .btn-group.edit-actions > .btn.edit-only:last-child {
   .planner-day:nth-child(n+5) .recipe-suggestions { inset-inline-start: auto; inset-inline-end: 0; }
 }
 .hide-completed .shopping-item.checked { display: none; }
+/* Add-item form: collapsed to a button; when open the same summary is a close button in the card's corner. */
+.item-form-panel { position: relative; }
+.item-form-toggle { list-style: none; display: inline-block; }
+.item-form-toggle::-webkit-details-marker { display: none; }
+.item-form-toggle:focus-visible { outline: 0; }
+.item-form-toggle:focus-visible > .btn { box-shadow: 0 0 0 .2rem rgba(125, 148, 116, .35); }
+.item-form-panel:not([open]) .item-form-toggle-close,
+.item-form-panel[open] .item-form-toggle-open { display: none; }
+.item-form-panel[open] > .item-form-toggle { position: absolute; top: .6rem; right: .6rem; z-index: 2; }
+/* With scripts, look collapsed from the first paint until list-detail.js has closed the panel (it then adds .is-ready). */
+.js .item-form-panel:not(.is-ready):not(:has(.errorlist)) > .card,
+.js .item-form-panel:not(.is-ready):not(:has(.errorlist)) .item-form-toggle-close { display: none; }
+.js .item-form-panel:not(.is-ready):not(:has(.errorlist)) .item-form-toggle-open { display: inline-block; }
+.js .item-form-panel:not(.is-ready):not(:has(.errorlist)) > .item-form-toggle { position: static; }
+.item-form-toggle-close { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; padding: 0; }
 .drag-handle { cursor: grab; font-size: 1.1rem; line-height: 1; }
 .checkmark { font-size: 1.3rem; }
 input:not([type="radio"]):not([type="checkbox"]):not(.form-control),

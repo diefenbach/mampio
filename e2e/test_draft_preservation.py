@@ -9,6 +9,7 @@ from PIL import Image
 import pytest
 from playwright.sync_api import expect
 
+from list_page import open_item_form
 from mampio.models import ShoppingList
 from mampio.services import create_recipe
 
@@ -38,6 +39,8 @@ def test_pending_forms_lock_drafts_and_restore_after_failure(authenticated_page,
         record = ShoppingList.objects.create(user=user, title='Market')
     path = f'/{"lists" if kind == "items" else kind}/{record.pk}/'
     page.goto(live_server.url + path + ('' if kind == 'items' else 'edit/'))
+    if kind == 'items':
+        open_item_form(page)
     field = page.get_by_role('combobox', name='Item', exact=True) if kind == 'items' else page.get_by_label('Title', exact=True)
     field.fill('Submitted draft')
     held = []
