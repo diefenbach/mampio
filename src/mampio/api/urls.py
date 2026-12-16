@@ -5,6 +5,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.permissions import AllowAny
 from rest_framework.routers import DefaultRouter
 
+from .chatgpt_schema import ChatGPTSchemaView
 from .views import ArticleViewSet, DepartmentViewSet, MealPlanViewSet, RecipeViewSet, ShoppingItemViewSet, ShoppingListViewSet
 
 router = DefaultRouter()
@@ -16,6 +17,7 @@ router.register("recipes", RecipeViewSet, basename="recipe")
 router.register("meal-planner", MealPlanViewSet, basename="meal-plan")
 resource_urls = [url for url in router.urls if getattr(url, "name", None) != "api-root"]
 urlpatterns = [
+    path("schema/chatgpt/", ChatGPTSchemaView.as_view(), name="api-schema-chatgpt"),
     path("schema/", SpectacularAPIView.as_view(permission_classes=[AllowAny]), name="api-schema"),
     path("", SpectacularSwaggerView.as_view(url_name="api-schema", permission_classes=[AllowAny]), name="swagger-ui"),
     *resource_urls,

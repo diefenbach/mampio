@@ -1,0 +1,53 @@
+name: Bug report
+description: Something in Mampio does not work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Issues are public.** Do not include personal data, API tokens, passwords, or recipes and lists you
+        want to keep private. Describe the problem with made-up examples instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, and what went wrong?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Click …
+        3. See …
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it happen?
+      options:
+        - Web app (app.mampio.com)
+        - AI assistant (MCP)
+        - REST API
+        - Somewhere else
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      placeholder: e.g. iPhone 15, Safari 26
+  - type: checkboxes
+    id: public
+    attributes:
+      label: Public issue
+      options:
+        - label: This issue contains no personal data, tokens, passwords or private recipes.
+          required: true

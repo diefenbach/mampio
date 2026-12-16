@@ -1,18 +1,19 @@
-"""The settings page of the web UI: planned meals, language, shopping setup, data and account."""
+"""The settings page of the web UI: planned meals, language, shopping setup, data, API access and account."""
 
 from typing import Any
 
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.forms.utils import ErrorList
 from django.http import HttpRequest, HttpResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.views import View
 
 from accounts.models import User
 
 from .authentication import signed_in_user
 from .forms import PlannedMealsForm
-from .services import planned_meals, set_planned_meals
+from .services import api_token, create_api_token, planned_meals, revoke_api_token, set_planned_meals
 from .views import return_list_for
 
 
@@ -50,4 +51,40 @@ class SettingsView(LoginRequiredMixin, View):
             "meals_saved": saved,
             "meals_errors": errors or [],
             "return_list": return_list_for(request),
+            **api_context(request, user),
         }
+
+
+def api_context(request: HttpRequest, user: User, *, revealed: bool = False) -> dict[str, Any]:
+    """The user's token and the addresses an API client or an MCP assistant connects to.
+
+    `revealed` shows the token right away, as after creating it.
+    """
+    return {
+        "api_token": api_token(user),
+        "api_token_revealed": revealed,
+        "api_base_url": request.build_absolute_uri(reverse("swagger-ui")),
+        "chatgpt_schema_url": request.build_absolute_uri(reverse("api-schema-chatgpt")),
+        "mcp_url": request.build_absolute_uri("/mcp"),
+    }
+
+
+class ApiTokenView(LoginRequiredMixin, View):
+    """Create (or replace) and delete the signed-in user's personal API and MCP token.
+
+    `action=create` replaces any existing token, which stops working at once; `action=revoke` deletes it.
+    An HTMX request gets back only the API card, with a new token shown; otherwise the settings page reloads.
+    """
+
+    def post(self, request: HttpRequest) -> HttpResponse:
+        """Run the chosen token action for the signed-in user; an unknown action changes nothing."""
+        user = signed_in_user(request)
+        action = request.POST.get("action")
+        if action == "create":
+            create_api_token(user)
+        elif action == "revoke":
+            revoke_api_token(user)
+        if request.headers.get("HX-Request") == "true":
+            context = api_context(request, user, revealed=action == "create")
+            return render(request, "mampio/settings.html#api_card", context)
+        return redirect(f"{reverse('mampio:settings')}#settings-api")

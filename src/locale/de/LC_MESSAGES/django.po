@@ -1836,3 +1836,130 @@ msgstr "Auf Pinterest teilen"
 
 msgid "Share on a social network"
 msgstr "In einem sozialen Netzwerk teilen"
+
+msgid "Website"
+msgstr "Website"
+
+msgid "Feedback"
+msgstr "Feedback"
+
+msgid "API & assistants"
+msgstr "API & Assistenten"
+
+msgid "Connect an AI assistant such as Claude or ChatGPT, or your own scripts, to your lists, recipes and meal plan. They sign in with your personal token."
+msgstr "Verbinde einen KI-Assistenten wie Claude oder ChatGPT oder deine eigenen Skripte mit deinen Listen, Rezepten und deinem Essensplan. Sie melden sich mit deinem persönlichen Token an."
+
+msgid "Personal token"
+msgstr "Persönliches Token"
+
+msgid "Show"
+msgstr "Anzeigen"
+
+msgid "Hide"
+msgstr "Verbergen"
+
+msgid "Copy"
+msgstr "Kopieren"
+
+msgid "Created on %(created)s."
+msgstr "Erstellt am %(created)s."
+
+msgid "A new token replaces this one, and this one stops working at once. Update every assistant and script that uses it."
+msgstr "Ein neues Token ersetzt dieses, und dieses funktioniert sofort nicht mehr. Aktualisiere jeden Assistenten und jedes Skript, das es verwendet."
+
+msgid "Create new token"
+msgstr "Neues Token erstellen"
+
+msgid "Delete token"
+msgstr "Token löschen"
+
+msgid "You have no token yet. Create one to connect an assistant or a script; you can delete it at any time."
+msgstr "Du hast noch kein Token. Erstelle eins, um einen Assistenten oder ein Skript zu verbinden; du kannst es jederzeit löschen."
+
+msgid "Create token"
+msgstr "Token erstellen"
+
+msgid "How to connect"
+msgstr "So verbindest du"
+
+msgid "Replace <your-token> with your token once you have created one."
+msgstr "Ersetze <your-token> durch dein Token, sobald du eins erstellt hast."
+
+msgid "Other MCP client"
+msgstr "Anderer MCP-Client"
+
+msgid "Run this once in a terminal. Claude Code then offers the Mampio tools in every project."
+msgstr "Führe das einmal im Terminal aus. Claude Code bietet die Mampio-Werkzeuge dann in jedem Projekt an."
+
+msgid "MCP documentation"
+msgstr "MCP-Dokumentation"
+
+msgid "Claude Desktop connects through the mcp-remote bridge, which needs Node.js. Add this to claude_desktop_config.json and restart Claude Desktop."
+msgstr "Claude Desktop verbindet sich über die Brücke mcp-remote, die Node.js braucht. Füge das in claude_desktop_config.json ein und starte Claude Desktop neu."
+
+msgid "Codex (CLI and IDE extension) reads the token from an environment variable. Set it in your shell profile:"
+msgstr "Codex (CLI und IDE-Erweiterung) liest das Token aus einer Umgebungsvariable. Setze sie in deinem Shell-Profil:"
+
+msgid "Then add the server once:"
+msgstr "Füge dann den Server einmal hinzu:"
+
+msgid "Or add it to ~/.codex/config.toml yourself:"
+msgstr "Oder trage ihn selbst in ~/.codex/config.toml ein:"
+
+msgid "ChatGPT connectors cannot send your token, so use a custom GPT with an action instead (needs a paid ChatGPT plan)."
+msgstr "ChatGPT-Connectoren können dein Token nicht senden. Nutze deshalb einen eigenen GPT mit einer Action (dafür brauchst du ein kostenpflichtiges ChatGPT-Abo)."
+
+msgid "In ChatGPT, open GPTs and choose Create."
+msgstr "Öffne in ChatGPT „GPTs“ und wähle „Create“."
+
+msgid "Open Configure and choose Create new action."
+msgstr "Öffne „Configure“ und wähle „Create new action“."
+
+msgid "Choose Import from URL and enter <code>%(chatgpt_schema_url)s</code>."
+msgstr "Wähle „Import from URL“ und gib <code>%(chatgpt_schema_url)s</code> ein."
+
+msgid "Under Authentication, choose API Key, auth type Bearer, and paste your token."
+msgstr "Wähle unter „Authentication“ „API Key“ mit dem Typ „Bearer“ und füge dein Token ein."
+
+msgid "Paste the instructions below, and keep the GPT private: anyone who can use it acts in your Mampio account."
+msgstr "Füge die Anweisungen unten ein und halte den GPT privat: Wer ihn benutzen kann, handelt in deinem Mampio-Konto."
+
+msgid "Suggested instructions:"
+msgstr "Vorgeschlagene Anweisungen:"
+
+msgid "API documentation"
+msgstr "API-Dokumentation"
+
+msgid "Add Mampio as a remote MCP server (streamable HTTP) and send your token in the Authorization header."
+msgstr "Füge Mampio als entfernten MCP-Server (Streamable HTTP) hinzu und sende dein Token im Authorization-Header."
+
+msgid "Server URL"
+msgstr "Server-URL"
+
+msgid "Header"
+msgstr "Header"
+
+msgid "JSON configuration:"
+msgstr "JSON-Konfiguration:"
+
+msgid "Example:"
+msgstr "Beispiel:"
+
+msgid "Try it in Swagger"
+msgstr "In Swagger ausprobieren"
+
+msgid "Base URL"
+msgstr "Basis-URL"
+
+msgid ""
+"Mampio is <a href=\"%(source_url)s\">open source</a>, built with <a href=\"%(django_url)s\">Django</a>, <span "
+"class=\"nowrap\"><span role=\"img\" aria-label=\"AI\">🤖</span> and <span role=\"img\" aria-label=\"love\">❤️</span>.</span>"
+msgstr ""
+"Mampio ist <a href=\"%(source_url)s\">Open Source</a>, gebaut mit <a href=\"%(django_url)s\">Django</a>, <span "
+"class=\"nowrap\"><span role=\"img\" aria-label=\"KI\">🤖</span> und <span role=\"img\" aria-label=\"Liebe\">❤️</span>.</span>"
+
+msgid "Footer"
+msgstr "Fußzeile"
+
+msgid "Documentation"
+msgstr "Dokumentation"

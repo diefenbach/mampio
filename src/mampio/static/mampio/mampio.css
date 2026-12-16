@@ -27,6 +27,7 @@
 
 :root {
   --ek-cream: #fbf6ef;
+  --ek-paper: #fffdfb;
   --ek-ink: #3e4a38;
   --ek-sage: #7d9474;
   --ek-sage-dark: #5c7354;
@@ -37,6 +38,10 @@ body {
   background: var(--ek-cream);
   color: var(--ek-ink);
   font-family: Nunito, system-ui, sans-serif;
+  /* A column at least as tall as the window, so the footer below sits at the bottom of short pages. */
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
 }
 h1, h2, .navbar-brand { color: var(--ek-sage-dark); font-family: Fraunces, Georgia, serif; font-weight: 560; }
 .navbar {
@@ -726,8 +731,15 @@ textarea:not(.form-control) {
   .cook-nav-button .bi, .cook-nav-button .bi::before { display: block; line-height: 1; vertical-align: 0; }
 }
 /* Footer on every app page: the website and its legal notice. Pages with the fixed action bar keep it clear of the bar. */
-.app-footer { padding: 1.5rem 0 calc(1.5rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--ek-line); font-size: .875rem; }
+.app-footer { margin-top: auto; padding: 1.5rem 0 calc(1.5rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--ek-line); background: var(--ek-paper); font-size: .875rem; }
 .app-footer a { color: var(--bs-secondary-color); }
+/* Like the website footer (mampio-website/site/styles.css), stacked and centred on every width: the sentence, a
+   leaf divider, the links, and for signed-out pages the language choice. */
+.app-footer-inner { display: flex; flex-direction: column; align-items: center; gap: .75rem; text-align: center; }
+.app-footer nav { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem 1.5rem; width: 100%; padding-top: 34px; }
+/* a leaf between two fading hairlines, the same image as on the website */
+.app-footer nav::before { content: ""; position: absolute; top: 2px; left: 50%; transform: translateX(-50%); width: 200px; height: 26px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='26' viewBox='0 0 200 26'%3E%3Cdefs%3E%3ClinearGradient id='l' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%237d9474' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%237d9474' stop-opacity='.6'/%3E%3C/linearGradient%3E%3ClinearGradient id='r' x1='1' x2='0'%3E%3Cstop offset='0' stop-color='%237d9474' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%237d9474' stop-opacity='.6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='4' y='12.5' width='80' height='1.2' rx='.6' fill='url(%23l)'/%3E%3Crect x='116' y='12.5' width='80' height='1.2' rx='.6' fill='url(%23r)'/%3E%3Cg transform='rotate(35 100 13)'%3E%3Cpath d='M100 2 C 109 7, 109 18, 100 24 C 91 18, 91 7, 100 2 Z' fill='%237d9474' opacity='.85'/%3E%3Cpath d='M100 6 C 100.6 11, 100.6 16, 100 21' fill='none' stroke='%23fffdfb' stroke-width='1.1' stroke-linecap='round'/%3E%3C/g%3E%3C/svg%3E") no-repeat; }
+.app-footer .nowrap { white-space: nowrap; }
 .app-footer a:hover { color: var(--ek-ink); }
 .app-footer .language-switch { display: flex; gap: 1rem; }
 .app-footer .language-switch button { padding: 0; border: 0; background: none; color: var(--bs-secondary-color); text-decoration: underline; }
@@ -808,4 +820,19 @@ body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-in
 .settings-meal input { accent-color: var(--meal-accent); }
 .settings-card .language-switch { display: flex; flex-wrap: wrap; gap: .5rem; }
 .settings-card .language-switch .bi-check2.invisible { display: none; }
+.settings-card-wide { grid-column: 1 / -1; }
+.settings-subtitle { font-size: 1.05rem; font-weight: 700; margin-bottom: .5rem; }
+.api-token-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.api-token { padding: .3rem .6rem; border: 1px solid var(--ek-line); border-radius: .5rem; background: #fff; word-break: break-all; }
+.api-facts { display: grid; grid-template-columns: max-content 1fr; gap: .25rem .75rem; margin-bottom: .75rem; }
+.api-facts dt { font-weight: 600; }
+.api-facts dd { margin: 0; min-width: 0; word-break: break-all; }
+.api-snippet { position: relative; }
+.api-snippet pre { margin: 0; padding: .75rem 5.5rem .75rem .75rem; border: 1px solid var(--ek-line); border-radius: .5rem; background: #fff; font-size: .8rem; white-space: pre-wrap; word-break: break-all; }
+.api-snippet-copy { position: absolute; top: .4rem; right: .4rem; }
+.api-client-tabs { gap: .35rem; flex-wrap: wrap; }
+.api-client-tabs .nav-link { padding: .3rem .75rem; border: 1px solid var(--ek-line); border-radius: 999px; font-size: .875rem; font-weight: 600; color: var(--ek-ink); }
+.api-client-tabs .nav-link.active { background: var(--ek-sage-dark); border-color: var(--ek-sage-dark); color: #fff; }
+.api-steps { padding-left: 1.2rem; margin-bottom: .75rem; }
+.api-steps li { margin-bottom: .25rem; }
 .public-recipe-cta { background-color: #fffdfb; border-top: .35rem solid var(--ek-blush) !important; }
