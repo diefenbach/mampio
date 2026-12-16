@@ -24,15 +24,23 @@ function bindRecipeActions() {
       globalThis.bootstrap.Modal.getOrCreateInstance(modal).show();
     }
   }
-
-  const filter = document.getElementById("recipe-favorites");
-  if (filter && !boundActions.has(filter)) {
-    boundActions.add(filter);
-    filter.addEventListener("change", (event) => {
-      event.target.form.requestSubmit();
-    });
-  }
 }
+
+// A live search that returns the same recipes keeps the current cards instead of replacing them;
+// only the URL follows the query. CSRF tokens differ per response, so they are ignored.
+let lastResults = null;
+document.addEventListener("htmx:beforeSwap", (event) => {
+  if (event.detail.target?.id !== "recipe-results") return;
+  const results = event.detail.serverResponse.replace(
+    /name="csrfmiddlewaretoken" value="[^"]*"/g,
+    "",
+  );
+  if (results === lastResults) {
+    event.detail.shouldSwap = false;
+    history.replaceState(history.state, "", event.detail.xhr.responseURL);
+  }
+  lastResults = results;
+});
 
 document.addEventListener("htmx:load", bindRecipeActions);
 document.addEventListener("htmx:historyRestore", bindRecipeActions);

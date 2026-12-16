@@ -72,14 +72,19 @@ class RecipeListView(LoginRequiredMixin, View):
         recipes = search_recipes(recipes, search_query)
         if favorites_only:
             recipes = recipes.filter(is_favorite=True)
+        # Only the live search swaps the results alone; other HTMX requests (such as the editor's redirect
+        # after saving) and history restores need the whole page.
+        live_search = (request.headers.get("HX-Target") == "recipe-results"
+                       and request.headers.get("HX-History-Restore-Request") != "true")
         return render(
             request,
-            "mampio/recipes/overview.html",
+            "mampio/recipes/overview.html#results" if live_search else "mampio/recipes/overview.html",
             {
                 "recipes": recipes,
                 "search_query": search_query,
                 "favorites_only": favorites_only,
                 "filters_active": bool(search_query or favorites_only),
+                "live_search": live_search,
                 "add_to_list_form": AddRecipeToListForm(user=request.user),
                 "add_to_planner_form": AddRecipeToPlannerForm(auto_id="planner_%s"),
             },

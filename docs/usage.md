@@ -57,6 +57,8 @@ The dialog shows the link with **Copy link**, a **Share…** button for the phon
 
 ## Meal planner
 
+The recipe overview shows the recipes as cards, one column on phones, two from 768 px and three from 1400 px. Its search updates the cards while you type, without reloading the page: every word must occur in the title, the description, or an ingredient name, in any order and capitalization; cooking steps are not searched. **Favorites only** narrows the cards the same way, **Reset filters** clears both, and the page address keeps the search (`?q=tofu`), so the back button and a reload show the same cards. Without JavaScript, **Search** reloads the page with the results.
+
 The recipe overview also offers cart and calendar buttons in the top-right corner of each recipe picture. They open the shopping-list and planner dialogs for that recipe.
 
 On a recipe’s detail page, **Cook**, **Plan recipe**, **Add to a shopping list**, **Share**, and **Download PDF** stay at the bottom of the screen while you scroll: a bar across the bottom on phones, a floating bar in the middle on wider screens. Phones leave out **Download PDF** to keep the bar on one line. **Plan recipe** opens a modal with the same native datepicker used for shopping lists. Select a date and a meal (**Dinner** unless you choose **Breakfast** or **Lunch**), then **Add to planner**. The selected week opens with the recipe planned for that meal. An existing recipe for that meal is replaced; the modal explains this before saving. The other meals of the day stay as they are. **Cancel** leaves the plan unchanged.
