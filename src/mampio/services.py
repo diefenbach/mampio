@@ -7,6 +7,7 @@ stable code.
 
 import logging
 import re
+import secrets
 import unicodedata
 from difflib import SequenceMatcher
 from collections.abc import Collection, Mapping, Sequence
@@ -587,6 +588,24 @@ def set_owned_recipe_favorite(
     recipe = owned_recipe(user, recipe_id=recipe_id, title=recipe_title)
     recipe.is_favorite = is_favorite
     recipe.save(update_fields=["is_favorite", "updated_at"])
+    return recipe
+
+
+def share_recipe(user: User, *, recipe_id: int) -> Recipe:
+    """Give one of the user's recipes a public read-only link; an already shared recipe keeps its link."""
+    recipe = owned_recipe(user, recipe_id=recipe_id)
+    if not recipe.share_token:
+        recipe.share_token = secrets.token_urlsafe(16)
+        recipe.save(update_fields=["share_token"])
+    return recipe
+
+
+def unshare_recipe(user: User, *, recipe_id: int) -> Recipe:
+    """Stop sharing one of the user's recipes; its old public link no longer finds it."""
+    recipe = owned_recipe(user, recipe_id=recipe_id)
+    if recipe.share_token:
+        recipe.share_token = None
+        recipe.save(update_fields=["share_token"])
     return recipe
 
 

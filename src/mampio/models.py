@@ -250,6 +250,8 @@ class Recipe(models.Model):
         validators=[MinValueValidator(1), MaxValueValidator(SERVINGS_LIMIT)],
     )
     position = models.PositiveIntegerField(default=0)
+    # Set while the owner shares the recipe: the secret part of its public link /r/<token>/.
+    share_token = models.CharField(max_length=32, null=True, blank=True, unique=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
