@@ -1630,9 +1630,16 @@ msgstr "Impressum"
 msgid "Privacy"
 msgstr "Datenschutz"
 
+msgid "Terms of use"
+msgstr "Nutzungsbedingungen"
+
 #, python-format
-msgid "By signing up you accept the <a href=\"%(privacy_url)s\">privacy policy</a>."
-msgstr "Mit der Registrierung akzeptierst du die <a href=\"%(privacy_url)s\">Datenschutzerklärung</a>."
+msgid ""
+"By signing up you accept the <a href=\"%(terms_url)s\">terms of use</a>. How we "
+"handle your data: <a href=\"%(privacy_url)s\">privacy policy</a>."
+msgstr ""
+"Mit der Registrierung akzeptierst du die <a href=\"%(terms_url)s\">Nutzungsbedingungen</a>. "
+"Wie wir mit deinen Daten umgehen: <a href=\"%(privacy_url)s\">Datenschutzerklärung</a>."
 
 msgid "You need"
 msgstr "Du brauchst"

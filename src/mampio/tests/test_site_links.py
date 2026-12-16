@@ -1,5 +1,5 @@
 """Links from the app to the mampio.com website: the footer on every page, with the blog, the imprint and the
-privacy policy, and the privacy notice on the sign-up form."""
+privacy policy and terms of use, and the notice on the sign-up form."""
 
 import pytest
 from django.urls import reverse
@@ -12,13 +12,15 @@ ENGLISH_FOOTER = (
     'href="https://mampio.com/"',
     'href="https://mampio.com/blog/"',
     '<a href="https://mampio.com/imprint.html">Imprint</a>',
-    '<a href="https://mampio.com/imprint.html#privacy">Privacy</a>',
+    '<a href="https://mampio.com/privacy.html">Privacy</a>',
+    '<a href="https://mampio.com/terms.html">Terms of use</a>',
 )
 GERMAN_FOOTER = (
     'href="https://mampio.com/de/"',
     'href="https://mampio.com/de/blog/"',
     '<a href="https://mampio.com/de/impressum.html">Impressum</a>',
-    '<a href="https://mampio.com/de/impressum.html#datenschutz">Datenschutz</a>',
+    '<a href="https://mampio.com/de/datenschutz.html">Datenschutz</a>',
+    '<a href="https://mampio.com/de/nutzungsbedingungen.html">Nutzungsbedingungen</a>',
 )
 
 
@@ -50,7 +52,7 @@ LANGUAGES = [("en", ENGLISH_FOOTER, GERMAN_FOOTER), ("de", GERMAN_FOOTER, ENGLIS
         reverse("account_confirm_email", args=["unknown-key"]),
     ],
 )
-def test_signed_out_pages_link_to_the_imprint_and_privacy_policy(client, url, language, expected, other):
+def test_signed_out_pages_link_to_the_legal_pages(client, url, language, expected, other):
     with browser_language(client, language):
         content = client.get(url).content.decode()
 
@@ -59,7 +61,7 @@ def test_signed_out_pages_link_to_the_imprint_and_privacy_policy(client, url, la
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(("language", "expected", "other"), LANGUAGES)
-def test_signed_in_pages_link_to_the_imprint_and_privacy_policy(
+def test_signed_in_pages_link_to_the_legal_pages(
     client, user, shopping_list, language, expected, other
 ):
     client.force_login(user)
@@ -72,7 +74,7 @@ def test_signed_in_pages_link_to_the_imprint_and_privacy_policy(
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(("language", "expected", "other"), LANGUAGES)
-def test_shared_recipe_page_links_to_the_imprint_and_privacy_policy(client, user, language, expected, other):
+def test_shared_recipe_page_links_to_the_legal_pages(client, user, language, expected, other):
     recipe = share_recipe(user, recipe_id=Recipe.objects.create(user=user, title="Soup").pk)
 
     with browser_language(client, language):
@@ -85,15 +87,21 @@ def test_shared_recipe_page_links_to_the_imprint_and_privacy_policy(client, user
 @pytest.mark.parametrize(
     ("language", "notice"),
     [
-        ("en", 'By signing up you accept the <a href="https://mampio.com/imprint.html#privacy">privacy policy</a>.'),
+        (
+            "en",
+            'By signing up you accept the <a href="https://mampio.com/terms.html">terms of use</a>. '
+            'How we handle your data: <a href="https://mampio.com/privacy.html">privacy policy</a>.',
+        ),
         (
             "de",
             'Mit der Registrierung akzeptierst du die '
-            '<a href="https://mampio.com/de/impressum.html#datenschutz">Datenschutzerklärung</a>.',
+            '<a href="https://mampio.com/de/nutzungsbedingungen.html">Nutzungsbedingungen</a>. '
+            'Wie wir mit deinen Daten umgehen: '
+            '<a href="https://mampio.com/de/datenschutz.html">Datenschutzerklärung</a>.',
         ),
     ],
 )
-def test_signup_form_links_to_the_privacy_policy(client, language, notice):
+def test_signup_form_links_to_the_terms_of_use_and_privacy_policy(client, language, notice):
     with browser_language(client, language):
         content = client.get(reverse("account_signup")).content.decode()
 

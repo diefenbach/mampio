@@ -3,19 +3,22 @@
 from django.http import HttpRequest
 from django.utils.translation import get_language
 
-# The imprint and the privacy policy live on the website mampio.com, one page per language. The German page has
-# its own address; every other language gets the English one.
-IMPRINT_URLS = {"de": "https://mampio.com/de/impressum.html"}
-DEFAULT_IMPRINT_URL = "https://mampio.com/imprint.html"
-PRIVACY_ANCHORS = {"de": "#datenschutz"}
-DEFAULT_PRIVACY_ANCHOR = "#privacy"
+# The legal pages live on the website mampio.com, one page per language. German has its own pages; every other
+# language gets the English ones.
+LEGAL_URLS = {
+    "de": {
+        "imprint_url": "https://mampio.com/de/impressum.html",
+        "privacy_url": "https://mampio.com/de/datenschutz.html",
+        "terms_url": "https://mampio.com/de/nutzungsbedingungen.html",
+    },
+    "en": {
+        "imprint_url": "https://mampio.com/imprint.html",
+        "privacy_url": "https://mampio.com/privacy.html",
+        "terms_url": "https://mampio.com/terms.html",
+    },
+}
 
 
 def legal_links(request: HttpRequest) -> dict[str, str]:
-    """Return `imprint_url` and `privacy_url` on mampio.com for the active language."""
-    language = get_language() or ""
-    imprint_url = IMPRINT_URLS.get(language, DEFAULT_IMPRINT_URL)
-    return {
-        "imprint_url": imprint_url,
-        "privacy_url": imprint_url + PRIVACY_ANCHORS.get(language, DEFAULT_PRIVACY_ANCHOR),
-    }
+    """Return `imprint_url`, `privacy_url` and `terms_url` on mampio.com for the active language."""
+    return LEGAL_URLS.get(get_language() or "", LEGAL_URLS["en"])
