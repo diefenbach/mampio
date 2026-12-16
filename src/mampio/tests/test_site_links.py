@@ -45,11 +45,11 @@ def assert_footer(content: str, expected: tuple[str, ...], other: tuple[str, ...
 FEEDBACK_LINK = '<a href="https://github.com/diefenbach/mampio/issues/new/choose">Feedback</a>'
 CREDIT = {
     "en": 'Mampio is <a href="https://github.com/diefenbach/mampio">open source</a>, built with '
-    '<a href="https://www.djangoproject.com/">Django</a>, <span class="nowrap"><span role="img" aria-label="AI">🤖</span> '
-    'and <span role="img" aria-label="love">❤️</span>.</span>',
+    '<a href="https://www.djangoproject.com/">Django</a>, <span class="nowrap"><span class="footer-egg" data-egg="Beep!" tabindex="0" role="img" aria-label="AI">🤖</span> '
+    'and <span class="footer-egg" data-egg="Love" tabindex="0" role="img" aria-label="love">❤️</span>.</span>',
     "de": 'Mampio ist <a href="https://github.com/diefenbach/mampio">Open Source</a>, gebaut mit '
-    '<a href="https://www.djangoproject.com/">Django</a>, <span class="nowrap"><span role="img" aria-label="KI">🤖</span> '
-    'und <span role="img" aria-label="Liebe">❤️</span>.</span>',
+    '<a href="https://www.djangoproject.com/">Django</a>, <span class="nowrap"><span class="footer-egg" data-egg="Beep!" tabindex="0" role="img" aria-label="KI">🤖</span> '
+    'und <span class="footer-egg" data-egg="Liebe" tabindex="0" role="img" aria-label="Liebe">❤️</span>.</span>',
 }
 LINK_ORDER = {
     "en": ["Website", "Blog", "Documentation", "Roadmap", "Imprint", "Privacy", "Terms of use", "Feedback"],
