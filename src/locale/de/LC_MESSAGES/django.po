@@ -1985,3 +1985,6 @@ msgid ""
 msgstr ""
 "Erstelle ein persönliches Token, um einen KI-Assistenten oder deine eigenen "
 "Skripte zu verbinden."
+
+msgid "The language of menus, buttons and messages."
+msgstr "Die Sprache von Menüs, Schaltflächen und Meldungen."
