@@ -2,13 +2,23 @@
 
 Base path: `/api/v1/`. Authentication is `Authorization: Bearer <token>` (RFC 6750). The older `Token <token>` scheme is no longer accepted. Every list, recipe, and meal-plan query is limited to the token owner.
 
-Create a token through Django admin or:
+Each user creates, replaces and deletes their own token under **Settings → API & assistants** in the web app (see {doc}`usage`); a user has at most one token, and replacing it stops the old one at once. The same token works for the MCP server. Operators can still create one from the command line:
 
 ```sh
 uv run --env-file .env python src/manage.py drf_create_token <email>
 ```
 
 Swagger UI is public at `/api/v1/`. The OpenAPI document is at `/api/v1/schema/`. List and recipe operations stay authenticated.
+
+## ChatGPT actions
+
+`/api/v1/schema/chatgpt/` is a public, reduced OpenAPI document for a ChatGPT custom GPT action, which accepts at most 30 operations and needs the server URL. It is generated from the same views as the full schema and differs in three ways:
+
+- `servers` names the absolute API URL of the request (`https://app.mampio.com/api/v1` in production), and the paths are relative to it.
+- It leaves out `PUT` wherever `PATCH` does the same (the meal planner's `PUT` stays), the reorder endpoints, the JSON imports and the recipe picture endpoints: 29 operations remain.
+- Every operation has a unique `operationId` and a short summary, which ChatGPT uses to choose an action.
+
+**Settings → API & assistants → ChatGPT** in the web app walks through the setup; `docs/chatgpt/README.md` in the repository has the same steps.
 
 All business actions listed here have MCP equivalents, including detail reads, root deletion, ordering, collection replacement and batch imports. See {doc}`mcp` for tool names and input examples. Automated tests check that every registered REST business action maps to an available MCP tool.
 

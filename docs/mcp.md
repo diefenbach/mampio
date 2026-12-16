@@ -2,7 +2,62 @@
 
 A second process of the same image serves streamable HTTP at `/mcp` on port `8001`. It uses the shared database and `mampio/services.py`. It does not call the HTTP API.
 
-Tools have no user argument. Records belong to the owner of the DRF token in `Authorization: Bearer <token>`.
+Tools have no user argument. Records belong to the owner of the DRF token in `Authorization: Bearer <token>`. Users create the token themselves under **Settings → API & assistants** (see {doc}`usage`).
+
+## Connecting a client
+
+The settings page shows each of these with the real server URL and, once revealed, the token filled in. In production the URL is `https://app.mampio.com/mcp`.
+
+**Claude Code**, once in a terminal:
+
+```sh
+claude mcp add --transport http mampio https://app.mampio.com/mcp --header "Authorization: Bearer <token>"
+```
+
+**Claude Desktop** has no setting for headers of a remote server, so it connects through the [mcp-remote](https://github.com/geelen/mcp-remote) bridge (needs Node.js). Add this to `claude_desktop_config.json` (macOS: `~/Library/Application Support/Claude/`, Windows: `%APPDATA%\Claude\`) and restart Claude Desktop. There must be no space around the colon in `Authorization:${AUTH_HEADER}`:
+
+```json
+{
+  "mcpServers": {
+    "mampio": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://app.mampio.com/mcp", "--header", "Authorization:${AUTH_HEADER}"],
+      "env": {"AUTH_HEADER": "Bearer <token>"}
+    }
+  }
+}
+```
+
+**Codex** (CLI and IDE extension) reads the token from an environment variable:
+
+```sh
+export MAMPIO_TOKEN=<token>
+codex mcp add mampio --url https://app.mampio.com/mcp --bearer-token-env-var MAMPIO_TOKEN
+```
+
+The command writes this block to `~/.codex/config.toml`, which can also be added by hand:
+
+```toml
+[mcp_servers.mampio]
+url = "https://app.mampio.com/mcp"
+bearer_token_env_var = "MAMPIO_TOKEN"
+```
+
+**ChatGPT** connectors cannot send a Bearer header; use a private custom GPT with an action on the REST API instead (see {doc}`api`, section ChatGPT actions).
+
+**Other clients** that speak streamable HTTP and accept a JSON configuration:
+
+```json
+{
+  "mcpServers": {
+    "mampio": {
+      "type": "http",
+      "url": "https://app.mampio.com/mcp",
+      "headers": {"Authorization": "Bearer <token>"}
+    }
+  }
+}
+```
 
 Every REST business action has an MCP equivalent, currently 37 tools in total. The route-to-tool mapping is checked automatically by tests, so adding a REST action without its MCP counterpart fails the parity check. Swagger/OpenAPI documentation and HTTP-specific methods are transport facilities rather than additional business tools.
 
