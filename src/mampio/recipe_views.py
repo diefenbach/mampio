@@ -13,7 +13,6 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
-from django.db.models import Q
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
@@ -38,6 +37,7 @@ from .services import (
     match_step_ingredients,
     recipe_servings,
     scaled_ingredients,
+    search_recipes,
     ServiceError,
     reorder_recipes,
     set_meal_plan_recipe,
@@ -63,14 +63,13 @@ class RecipeListView(LoginRequiredMixin, View):
     """Show every recipe of the signed-in user."""
 
     def get(self, request):
-        """Show the user's recipes, filtered by every word of ?q= in title or description and by
+        """Show the user's recipes, filtered by every word of ?q= in title, description, or an ingredient and by
         ?favorites=1.
         """
         search_query = request.GET.get("q", "").strip()
         favorites_only = request.GET.get("favorites") == "1"
         recipes = Recipe.objects.filter(user=request.user).prefetch_related("ingredients")
-        for term in search_query.split():
-            recipes = recipes.filter(Q(title__icontains=term) | Q(description__icontains=term))
+        recipes = search_recipes(recipes, search_query)
         if favorites_only:
             recipes = recipes.filter(is_favorite=True)
         return render(

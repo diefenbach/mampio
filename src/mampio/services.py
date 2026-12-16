@@ -226,6 +226,17 @@ def _collection_window(q, limit, offset):
     return q, slice(offset, offset + limit)
 
 
+def search_recipes(recipes: QuerySet[Recipe], q: str) -> QuerySet[Recipe]:
+    """Narrow `recipes` to those matching every word of `q` in title, description, or an ingredient name.
+
+    Each recipe appears at most once, however many of its ingredients match.
+    """
+    for term in q.split():
+        ingredients = RecipeIngredient.objects.filter(recipe_id=OuterRef("pk"), name__icontains=term)
+        recipes = recipes.filter(Q(title__icontains=term) | Q(description__icontains=term) | Q(Exists(ingredients)))
+    return recipes
+
+
 def query_owned_recipes(user, *, q="", is_favorite=None, limit=DEFAULT_LIST_LIMIT, offset=0, summary=False):
     """Return one page of the user's recipes matching every word of `q` in title, description, or an
     ingredient.
@@ -237,9 +248,7 @@ def query_owned_recipes(user, *, q="", is_favorite=None, limit=DEFAULT_LIST_LIMI
     recipes = user.recipes.all()
     if is_favorite is not None:
         recipes = recipes.filter(is_favorite=is_favorite)
-    for term in q.split():
-        ingredients = RecipeIngredient.objects.filter(recipe_id=OuterRef("pk"), name__icontains=term)
-        recipes = recipes.filter(Q(title__icontains=term) | Q(description__icontains=term) | Q(Exists(ingredients)))
+    recipes = search_recipes(recipes, q)
     if not summary:
         recipes = recipes.prefetch_related("ingredients", "steps")
     return recipes[window]

@@ -57,6 +57,13 @@ def test_recipe_search_filters_and_summary_are_owned(query, user, other_user):
     assert full["ingredients"][0]["name"] == "Tofu" and full["steps"][0]["text"] == "Cook"
 
 
+def test_recipe_search_lists_a_recipe_once_when_several_ingredients_match(query, user):
+    recipe = create_recipe(user, title="Curry", ingredients=[{"name": "Smoked tofu"}, {"name": "Silken tofu"}])
+    create_recipe(user, title="Soup", ingredients=[{"name": "Lentils"}])
+
+    assert [row["id"] for row in query("recipes", {"q": "tofu", "summary": True})] == [recipe.pk]
+
+
 def test_pagination_is_bounded_and_stable(query, user, other_user):
     records = [create_recipe(user, title=f"Soup {index}") for index in range(55)]
     create_recipe(other_user, title="Private")
