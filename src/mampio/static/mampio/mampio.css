@@ -853,3 +853,11 @@ body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-in
 .api-steps { padding-left: 1.2rem; margin-bottom: .75rem; }
 .api-steps li { margin-bottom: .25rem; }
 .public-recipe-cta { background-color: #fffdfb; border-top: .35rem solid var(--ek-blush) !important; }
+
+.footer-egg { position: relative; display: inline-block; cursor: default; outline-offset: 2px; }
+.footer-egg::after { content: attr(data-egg); position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, 4px); opacity: 0; pointer-events: none; padding: 1px 8px; border-radius: 999px; background: var(--ek-sage); color: #fff; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+.footer-egg:hover::after, .footer-egg:focus::after { animation: footer-egg-rise 1.3s ease-out forwards; }
+@keyframes footer-egg-rise { 0% { opacity: 0; transform: translate(-50%, 4px); } 20% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -22px); } }
+@media (prefers-reduced-motion: reduce) {
+  @keyframes footer-egg-rise { 0%, 100% { opacity: 0; transform: translate(-50%, -6px); } 20%, 70% { opacity: 1; transform: translate(-50%, -6px); } }
+}
