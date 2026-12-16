@@ -13,9 +13,10 @@
   <script src="{% static 'mampio/vendor/htmx/htmx.min.js' %}"></script>
   <script src="{% static 'mampio/vendor/sortablejs/Sortable.min.js' %}"></script>
   <link href="{% static 'mampio/mampio.css' %}" rel="stylesheet">
+  {% block head %}{% endblock %}
 </head>
 <body{% if user.is_authenticated %} hx-history="false"{% endif %}>
-  <nav class="navbar navbar-expand mb-4">
+  {% block navbar %}<nav class="navbar navbar-expand mb-4">
     <div class="container">
       <a class="navbar-brand" href="{% url 'mampio:home' %}" aria-label="Mampio">
         <img class="brand-mark" src="{% static 'mampio/logo.png' %}" alt="" width="512" height="512">
@@ -68,7 +69,7 @@
         {% endwith %}
       {% endif %}
     </div>
-  </nav>
+  </nav>{% endblock %}
   <main class="container pb-5">
     <div id="save-error" class="alert alert-danger" hidden>{% translate "Your changes could not be saved. Please try again." %}</div>
     {% if messages %}

@@ -14,15 +14,17 @@ from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
 from django.db.models import Q
-from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
+from django.templatetags.static import static
 from django.urls import reverse
 from django.utils.text import slugify
 from django.utils.translation import gettext as _, ngettext
 from django.views import View
 from django.views.generic import CreateView, DeleteView
 
+from .authentication import signed_in_user
 from .forms import (
     AddRecipeToListForm, AddRecipeToPlannerForm, RecipeForm,
     RecipeIngredientEditorFormSet, RecipeStepEditorFormSet,
@@ -40,6 +42,8 @@ from .services import (
     reorder_recipes,
     set_meal_plan_recipe,
     set_owned_recipe_favorite,
+    share_recipe,
+    unshare_recipe,
     sync_recipe_image,
     week_start_for,
 )
@@ -336,7 +340,7 @@ class RecipeDetailView(UserRecipeMixin, View):
         ingredients = list(recipe.ingredients.all())
         steps = list(recipe.steps.all())
         return {
-            "recipe": recipe,
+            **_share_context(request, recipe),
             "servings": servings,
             "step_lines": list(zip(steps, _step_ingredients(ingredients, steps))),
             "step_rows": (len(steps) + 1) // 2,
@@ -350,6 +354,102 @@ class RecipeDetailView(UserRecipeMixin, View):
                 else AddRecipeToListForm(user=request.user, initial={"servings": servings})
             ),
         }
+
+
+# The share picture of recipes without their own: 1200x630, the size Open Graph previews show uncropped.
+SHARE_IMAGE = "mampio/share-image.png"
+
+
+def _share_image_url(request: HttpRequest, recipe: Recipe) -> str:
+    """Return the absolute URL of the recipe's picture, or of the Mampio share picture when it has none."""
+    return request.build_absolute_uri(recipe.picture_url or static(SHARE_IMAGE))
+
+
+class ShareLink(TypedDict):
+    """One button in the share dialog that opens a social network's share page."""
+
+    network: str
+    label: str
+    icon: str
+    url: str
+
+
+def _share_links(request: HttpRequest, recipe: Recipe, share_url: str) -> list[ShareLink]:
+    """Return the share pages of the social networks, prefilled with the public link, the title and the picture."""
+    title = recipe.title
+    return [
+        {"network": "facebook", "label": _("Share on Facebook"), "icon": "facebook",
+         "url": "https://www.facebook.com/sharer/sharer.php?" + urlencode({"u": share_url})},
+        {"network": "linkedin", "label": _("Share on LinkedIn"), "icon": "linkedin",
+         "url": "https://www.linkedin.com/sharing/share-offsite/?" + urlencode({"url": share_url})},
+        {"network": "x", "label": _("Share on X"), "icon": "twitter-x",
+         "url": "https://x.com/intent/post?" + urlencode({"url": share_url, "text": title})},
+        {"network": "whatsapp", "label": _("Share on WhatsApp"), "icon": "whatsapp",
+         "url": "https://wa.me/?" + urlencode({"text": f"{title} {share_url}"})},
+        {"network": "telegram", "label": _("Share on Telegram"), "icon": "telegram",
+         "url": "https://t.me/share/url?" + urlencode({"url": share_url, "text": title})},
+        {"network": "pinterest", "label": _("Share on Pinterest"), "icon": "pinterest",
+         "url": "https://pinterest.com/pin/create/button/?" + urlencode({
+             "url": share_url, "media": _share_image_url(request, recipe), "description": title,
+         })},
+    ]
+
+
+def _share_context(request: HttpRequest, recipe: Recipe) -> dict[str, object]:
+    """Return the context of the share panel: the recipe and, while shared, its absolute public link and the
+    share pages of the social networks.
+    """
+    if not recipe.share_token:
+        return {"recipe": recipe, "share_url": "", "share_links": []}
+    share_url = request.build_absolute_uri(reverse("recipe-public", args=[recipe.share_token]))
+    return {"recipe": recipe, "share_url": share_url, "share_links": _share_links(request, recipe, share_url)}
+
+
+class RecipeShareView(UserRecipeMixin, View):
+    """Start (`action=share`) or stop (`action=unshare`) sharing an owned recipe through a public link.
+
+    An HTMX request gets the re-rendered share panel; a plain form post goes back to the recipe page.
+    """
+
+    def post(self, request: HttpRequest, pk: int) -> HttpResponse:
+        """Share or unshare the recipe; other recipes than the user's answer 404, other actions 400."""
+        recipe = get_object_or_404(self.get_queryset(), pk=pk)
+        action = request.POST.get("action")
+        if action == "share":
+            recipe = share_recipe(signed_in_user(request), recipe_id=recipe.pk)
+        elif action == "unshare":
+            recipe = unshare_recipe(signed_in_user(request), recipe_id=recipe.pk)
+        else:
+            return HttpResponseBadRequest(_("Invalid request."))
+        if request.headers.get("HX-Request") == "true":
+            return render(request, "mampio/recipes/detail.html#share_panel", _share_context(request, recipe))
+        return redirect("mampio:recipe-detail", pk=recipe.pk)
+
+
+class RecipePublicView(View):
+    """The public read-only page of a shared recipe, found only by its share token; no login needed.
+
+    Shows nothing about the owner. Unknown or revoked tokens answer 404.
+    """
+
+    def get(self, request: HttpRequest, token: str) -> HttpResponse:
+        """Show the shared recipe with its Open Graph tags."""
+        try:
+            recipe = Recipe.objects.prefetch_related("ingredients", "steps").get(share_token=token)
+        except Recipe.DoesNotExist:
+            raise Http404
+        ingredients = list(recipe.ingredients.all())
+        steps = list(recipe.steps.all())
+        image = _share_image_url(request, recipe)
+        return render(request, "mampio/recipes/public.html", {
+            "recipe": recipe,
+            "servings": recipe.servings,
+            "ingredients": scaled_ingredients(recipe, recipe.servings),
+            "step_lines": list(zip(steps, _step_ingredients(ingredients, steps))),
+            "step_rows": (len(steps) + 1) // 2,
+            "share_image": image,
+            "page_url": request.build_absolute_uri(),
+        })
 
 
 class RecipeCookView(UserRecipeMixin, View):

@@ -32,6 +32,52 @@
   {% endwith %}
 </div>
 {% endpartialdef %}
+{% partialdef share_panel %}
+{% comment %}Body of the share dialog; the buttons swap it with HTMX. share.js copies the link or opens the phone's share sheet.{% endcomment %}
+<div id="share-panel" class="modal-body">
+  {% if share_url %}
+    <p>{% translate "Anyone with this link can see the recipe, without an account. Your name and your other data stay private." %}</p>
+    <button type="button" class="btn btn-primary w-100 mb-3" data-share-native data-share-title="{{ recipe.title }}" data-share-text="{% blocktranslate with title=recipe.title %}{{ title }} – a recipe on Mampio{% endblocktranslate %}" hidden>
+      <i class="bi bi-box-arrow-up" aria-hidden="true"></i>
+      <span>{% translate "Share…" %}</span>
+    </button>
+    <div class="input-group mb-3">
+      <input type="text" class="form-control" value="{{ share_url }}" readonly aria-label="{% translate 'Public link' %}" data-share-url>
+      <button type="button" class="btn btn-outline-secondary" data-share-copy data-copied-label="{% translate 'Copied' %}" aria-label="{% translate 'Copy link' %}">
+        <i class="bi bi-clipboard" aria-hidden="true"></i>
+        <span data-share-copy-label>{% translate "Copy link" %}</span>
+      </button>
+    </div>
+    <ul class="share-networks list-unstyled d-flex flex-wrap gap-2 mb-3" aria-label="{% translate 'Share on a social network' %}">
+      {% for link in share_links %}
+        <li><a class="btn btn-outline-secondary share-network share-network-{{ link.network }}" href="{{ link.url }}" target="_blank" rel="noopener noreferrer" aria-label="{{ link.label }}" title="{{ link.label }}">
+          <i class="bi bi-{{ link.icon }}" aria-hidden="true"></i>
+        </a></li>
+      {% endfor %}
+    </ul>
+    <div class="d-flex flex-wrap gap-2 justify-content-end">
+      <form method="post" action="{% url 'mampio:recipe-share' recipe.pk %}" hx-post="{% url 'mampio:recipe-share' recipe.pk %}" hx-target="#share-panel" hx-swap="outerHTML" class="ms-auto">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="unshare">
+        <button class="btn btn-outline-danger">
+          <i class="bi bi-x-circle" aria-hidden="true"></i>
+          <span>{% translate "Stop sharing" %}</span>
+        </button>
+      </form>
+    </div>
+  {% else %}
+    <p>{% translate "Create a public link to show this recipe to friends or post it on social media. Only the recipe is shown, nothing else from your account. You can stop sharing at any time." %}</p>
+    <form method="post" action="{% url 'mampio:recipe-share' recipe.pk %}" hx-post="{% url 'mampio:recipe-share' recipe.pk %}" hx-target="#share-panel" hx-swap="outerHTML">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="share">
+      <button class="btn btn-primary">
+        <i class="bi bi-link-45deg" aria-hidden="true"></i>
+        <span>{% translate "Create link" %}</span>
+      </button>
+    </form>
+  {% endif %}
+</div>
+{% endpartialdef %}
 {% partialdef servings_input %}<input type="hidden" name="servings" value="{{ servings }}" id="id_servings" hx-swap-oob="true">{% endpartialdef %}
 {% block title %}{{ recipe.title }} · Mampio{% endblock %}
 {% block content %}
@@ -53,6 +99,10 @@
   <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#add-to-list-modal" aria-label="{% translate 'Add to a shopping list' %}">
     <i class="bi bi-cart-plus" aria-hidden="true"></i>
     <span>{% translate "To list" %}</span>
+  </button>
+  <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#share-recipe-modal" aria-label="{% translate 'Share recipe' %}">
+    <i class="bi bi-share" aria-hidden="true"></i>
+    <span>{% translate "Share" %}</span>
   </button>
   <a href="{% url 'mampio:recipe-pdf' recipe.pk %}" class="btn btn-outline-secondary d-none d-md-inline-block" aria-label="{% translate 'Download PDF' %}">
     <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
@@ -126,6 +176,18 @@
 {% include 'mampio/components/add_to_planner_modal.html' with modal_action=planner_modal_action %}
 
 {% include "mampio/components/recipe_delete_modal.html" %}
+
+<div class="modal fade" id="share-recipe-modal" tabindex="-1" aria-labelledby="share-recipe-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="share-recipe-title">{% translate "Share recipe" %}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% translate 'Close' %}"></button>
+      </div>
+      {% partial share_panel %}
+    </div>
+  </div>
+</div>
 
 {% endblock %}
 {% block scripts %}

@@ -808,3 +808,4 @@ body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-in
 .settings-meal input { accent-color: var(--meal-accent); }
 .settings-card .language-switch { display: flex; flex-wrap: wrap; gap: .5rem; }
 .settings-card .language-switch .bi-check2.invisible { display: none; }
+.public-recipe-cta { background-color: #fffdfb; border-top: .35rem solid var(--ek-blush) !important; }

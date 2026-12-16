@@ -1740,3 +1740,85 @@ msgstr "Artikel, die du oft einträgst, und die Abteilungen, nach denen deine Li
 
 msgid "Save shopping lists and recipes as JSON, or bring them back in."
 msgstr "Einkaufslisten und Rezepte als JSON sichern oder wieder einspielen."
+
+msgid "Share"
+msgstr "Teilen"
+
+msgid "Share recipe"
+msgstr "Rezept teilen"
+
+msgid "Share…"
+msgstr "Teilen …"
+
+msgid "Copy link"
+msgstr "Link kopieren"
+
+msgid "Copied"
+msgstr "Kopiert"
+
+msgid "Public link"
+msgstr "Öffentlicher Link"
+
+msgid "Stop sharing"
+msgstr "Nicht mehr teilen"
+
+msgid "Create link"
+msgstr "Link erstellen"
+
+msgid "Anyone with this link can see the recipe, without an account. Your name and your other data stay private."
+msgstr "Jeder mit diesem Link kann das Rezept sehen, auch ohne Konto. Dein Name und deine übrigen Daten bleiben privat."
+
+msgid "Create a public link to show this recipe to friends or post it on social media. Only the recipe is shown, nothing else from your account. You can stop sharing at any time."
+msgstr "Erstelle einen öffentlichen Link, um das Rezept Freunden zu zeigen oder in sozialen Netzwerken zu posten. Gezeigt wird nur das Rezept, sonst nichts aus deinem Konto. Du kannst das Teilen jederzeit beenden."
+
+#, python-format
+msgid "%(title)s – a recipe on Mampio"
+msgstr "%(title)s – ein Rezept auf Mampio"
+
+msgid "A recipe on Mampio"
+msgstr "Ein Rezept auf Mampio"
+
+msgid "Try Mampio free"
+msgstr "Mampio kostenlos testen"
+
+#, python-format
+msgid "%(servings)s serving"
+msgid_plural "%(servings)s servings"
+msgstr[0] "%(servings)s Portion"
+msgstr[1] "%(servings)s Portionen"
+
+msgid "Cook with Mampio"
+msgstr "Koche mit Mampio"
+
+msgid "Save recipes, plan your week and turn them into shopping lists in one tap."
+msgstr "Rezepte speichern, die Woche planen und mit einem Tipp Einkaufslisten daraus machen."
+
+msgid "Sign up free"
+msgstr "Kostenlos registrieren"
+
+msgid "Log in"
+msgstr "Anmelden"
+
+msgid "More about Mampio"
+msgstr "Mehr über Mampio"
+
+msgid "Share on Facebook"
+msgstr "Auf Facebook teilen"
+
+msgid "Share on LinkedIn"
+msgstr "Auf LinkedIn teilen"
+
+msgid "Share on X"
+msgstr "Auf X teilen"
+
+msgid "Share on WhatsApp"
+msgstr "Per WhatsApp teilen"
+
+msgid "Share on Telegram"
+msgstr "Per Telegram teilen"
+
+msgid "Share on Pinterest"
+msgstr "Auf Pinterest teilen"
+
+msgid "Share on a social network"
+msgstr "In einem sozialen Netzwerk teilen"
