@@ -1,0 +1,24 @@
+"""Template context shared by every page."""
+
+from django.http import HttpRequest
+from django.utils.translation import get_language
+
+# The legal pages live on the website mampio.com, one page per language. German has its own pages; every other
+# language gets the English ones.
+LEGAL_URLS = {
+    "de": {
+        "imprint_url": "https://mampio.com/de/impressum.html",
+        "privacy_url": "https://mampio.com/de/datenschutz.html",
+        "terms_url": "https://mampio.com/de/nutzungsbedingungen.html",
+    },
+    "en": {
+        "imprint_url": "https://mampio.com/imprint.html",
+        "privacy_url": "https://mampio.com/privacy.html",
+        "terms_url": "https://mampio.com/terms.html",
+    },
+}
+
+
+def legal_links(request: HttpRequest) -> dict[str, str]:
+    """Return `imprint_url`, `privacy_url` and `terms_url` on mampio.com for the active language."""
+    return LEGAL_URLS.get(get_language() or "", LEGAL_URLS["en"])

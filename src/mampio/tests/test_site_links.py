@@ -1,21 +1,26 @@
-"""Links from the app to the mampio.com website: the footer on every page, with the blog and the legal notice."""
+"""Links from the app to the mampio.com website: the footer on every page, with the blog, the imprint and the
+privacy policy and terms of use, and the notice on the sign-up form."""
 
 import pytest
 from django.urls import reverse
 
+from mampio.models import Recipe
+from mampio.services import share_recipe
 from mampio.tests.language import browser_language
 
 ENGLISH_FOOTER = (
     'href="https://mampio.com/"',
-    'href="https://mampio.com/imprint.html"',
     'href="https://mampio.com/blog/"',
-    "Legal notice & privacy",
+    '<a href="https://mampio.com/imprint.html">Imprint</a>',
+    '<a href="https://mampio.com/privacy.html">Privacy</a>',
+    '<a href="https://mampio.com/terms.html">Terms of use</a>',
 )
 GERMAN_FOOTER = (
     'href="https://mampio.com/de/"',
-    'href="https://mampio.com/de/impressum.html"',
     'href="https://mampio.com/de/blog/"',
-    "Impressum & Datenschutz",
+    '<a href="https://mampio.com/de/impressum.html">Impressum</a>',
+    '<a href="https://mampio.com/de/datenschutz.html">Datenschutz</a>',
+    '<a href="https://mampio.com/de/nutzungsbedingungen.html">Nutzungsbedingungen</a>',
 )
 
 
@@ -24,35 +29,84 @@ def footer(content: str) -> str:
     return content.split('<footer class="app-footer">', 1)[1].split("</footer>", 1)[0]
 
 
-@pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("language", "expected", "other"),
-    [("en", ENGLISH_FOOTER, GERMAN_FOOTER), ("de", GERMAN_FOOTER, ENGLISH_FOOTER)],
-)
-def test_login_page_links_to_the_website_and_its_legal_notice(client, language, expected, other):
-    with browser_language(client, language):
-        content = client.get(reverse("account_login")).content.decode()
-
+def assert_footer(content: str, expected: tuple[str, ...], other: tuple[str, ...]) -> None:
     links = footer(content)
     for snippet in expected:
         assert snippet in links
-    for snippet in other[:3]:
+    for snippet in other:
         assert snippet not in links
 
 
+LANGUAGES = [("en", ENGLISH_FOOTER, GERMAN_FOOTER), ("de", GERMAN_FOOTER, ENGLISH_FOOTER)]
+
+
 @pytest.mark.django_db
-@pytest.mark.parametrize(("language", "expected"), [("en", ENGLISH_FOOTER), ("de", GERMAN_FOOTER)])
-def test_signed_in_pages_link_to_the_website_and_its_legal_notice(
-    client, user, shopping_list, language, expected
+@pytest.mark.parametrize(("language", "expected", "other"), LANGUAGES)
+@pytest.mark.parametrize(
+    "url",
+    [
+        reverse("account_login"),
+        reverse("account_signup"),
+        reverse("account_reset_password"),
+        reverse("account_email_verification_sent"),
+        reverse("account_confirm_email", args=["unknown-key"]),
+    ],
+)
+def test_signed_out_pages_link_to_the_legal_pages(client, url, language, expected, other):
+    with browser_language(client, language):
+        content = client.get(url).content.decode()
+
+    assert_footer(content, expected, other)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("language", "expected", "other"), LANGUAGES)
+def test_signed_in_pages_link_to_the_legal_pages(
+    client, user, shopping_list, language, expected, other
 ):
     client.force_login(user)
 
     for url in (reverse("mampio:home"), reverse("mampio:detail", args=[shopping_list.pk])):
         with browser_language(client, language):
             content = client.get(url).content.decode()
-        links = footer(content)
-        for snippet in expected:
-            assert snippet in links
+        assert_footer(content, expected, other)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("language", "expected", "other"), LANGUAGES)
+def test_shared_recipe_page_links_to_the_legal_pages(client, user, language, expected, other):
+    recipe = share_recipe(user, recipe_id=Recipe.objects.create(user=user, title="Soup").pk)
+
+    with browser_language(client, language):
+        content = client.get(reverse("recipe-public", args=[recipe.share_token])).content.decode()
+
+    assert_footer(content, expected, other)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("language", "notice"),
+    [
+        (
+            "en",
+            'By signing up you accept the <a href="https://mampio.com/terms.html">terms of use</a>. '
+            'How we handle your data: <a href="https://mampio.com/privacy.html">privacy policy</a>.',
+        ),
+        (
+            "de",
+            'Mit der Registrierung akzeptierst du die '
+            '<a href="https://mampio.com/de/nutzungsbedingungen.html">Nutzungsbedingungen</a>. '
+            'Wie wir mit deinen Daten umgehen: '
+            '<a href="https://mampio.com/de/datenschutz.html">Datenschutzerklärung</a>.',
+        ),
+    ],
+)
+def test_signup_form_links_to_the_terms_of_use_and_privacy_policy(client, language, notice):
+    with browser_language(client, language):
+        content = client.get(reverse("account_signup")).content.decode()
+
+    form = content.split('<form method="post" action="/accounts/signup/"', 1)[1].split("</main>", 1)[0]
+    assert notice in form
 
 
 @pytest.mark.django_db

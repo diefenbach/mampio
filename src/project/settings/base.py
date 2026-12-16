@@ -50,6 +50,7 @@ TEMPLATES = [{
         "django.template.context_processors.csrf",
         "django.contrib.auth.context_processors.auth",
         "django.contrib.messages.context_processors.messages",
+        "mampio.context_processors.legal_links",
     ]},
 }]
 WSGI_APPLICATION = "project.wsgi.application"
