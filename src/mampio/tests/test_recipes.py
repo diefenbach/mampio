@@ -504,7 +504,8 @@ def test_recipe_detail_offers_pdf_download(client, user):
 
     assert 'aria-label="Recipe actions"' in content
     assert 'id="recipe-actions"' in content
-    assert content.index('id="recipe-actions"') < content.index('<header')
+    # Under the header with the picture, above the ingredients (phones pin it to the bottom of the screen).
+    assert content.index('<header') < content.index('id="recipe-actions"') < content.index('id="ingredients-section"')
     assert 'aria-label="Download PDF"' in content
     assert reverse("mampio:recipe-pdf", args=[recipe.pk]) in content
     assert 'class="bi bi-file-earmark-pdf"' in content

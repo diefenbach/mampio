@@ -39,7 +39,8 @@ def test_footer_is_not_hidden_behind_the_action_bar(authenticated_page, user, li
         expect(link).to_be_in_viewport()
         link_box = link.bounding_box()
         assert link_box is not None
-        assert link_box["y"] + link_box["height"] <= bar_box["y"]
+        # Below md the bar is fixed at the bottom; from md it is a row far above the footer.
+        assert link_box["y"] + link_box["height"] <= bar_box["y"] or bar_box["y"] + bar_box["height"] <= link_box["y"]
 
 
 def test_form_error_alert_has_even_padding(page, live_server, user):
