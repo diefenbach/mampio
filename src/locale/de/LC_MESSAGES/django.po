@@ -1988,3 +1988,6 @@ msgstr ""
 
 msgid "The language of menus, buttons and messages."
 msgstr "Die Sprache von Menüs, Schaltflächen und Meldungen."
+
+msgid "Roadmap"
+msgstr "Roadmap"
