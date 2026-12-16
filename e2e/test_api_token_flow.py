@@ -14,7 +14,7 @@ def test_new_token_is_shown_hidden_again_and_copied(authenticated_page, live_ser
     page.goto(f"{live_server.url}/settings/")
     card = page.locator("#settings-api")
 
-    card.get_by_role("button", name="Create token").click()
+    card.get_by_role("button", name="Create token", exact=True).click()
     expect(card.get_by_role("button", name="Delete token")).to_be_visible()
     key = Token.objects.get(user=user).key
     expect(card.locator("[data-api-token]")).to_have_text(key)
@@ -36,9 +36,12 @@ def test_a_new_token_replaces_the_old_one_and_delete_removes_it(authenticated_pa
     expect(card).to_contain_text("stops working at once")
 
     card.get_by_role("button", name="Create new token").click()
+    # The masked token never shows the old key, so wait for the card that comes back revealed before the test
+    # thread reads the database, which it shares with the live server's request.
+    expect(card).to_have_attribute("data-revealed", "")
     expect(card.locator("[data-api-token]")).not_to_have_text(old)
     expect(card.locator("[data-api-token]")).to_have_text(Token.objects.get(user=user).key)
 
     card.get_by_role("button", name="Delete token").click()
-    expect(card.get_by_role("button", name="Create token")).to_be_visible()
+    expect(card.get_by_role("button", name="Create token", exact=True)).to_be_visible()
     assert not Token.objects.filter(user=user).exists()
