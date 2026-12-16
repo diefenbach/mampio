@@ -9,6 +9,7 @@ from PIL import Image
 import pytest
 from playwright.sync_api import expect
 
+from editor_page import discard_button, save_button
 from list_page import open_item_form
 from mampio.models import ShoppingList
 from mampio.services import create_recipe
@@ -53,8 +54,7 @@ def test_pending_forms_lock_drafts_and_restore_after_failure(authenticated_page,
         assert_editor_locked(field)
     assert len(held) == 1
     if kind != 'items':
-        cancel = page.get_by_role('link', name='Cancel', exact=True).first
-        cancel.click(force=True)
+        discard_button(page).click(force=True)
         expect(page).to_have_url(live_server.url + path + 'edit/')
         assert len(held) == 1
     if failure == 'network':
@@ -101,8 +101,8 @@ def test_image_survives_validation_and_corrected_save(authenticated_page, user, 
 
 @pytest.mark.parametrize('kind', ['recipes', 'lists'])
 @pytest.mark.parametrize('outcome', ['delayed', 'failed'])
-def test_pending_cancel_locks_editor_until_it_completes(authenticated_page, user, live_server, kind, outcome):
-    """Edits made while Cancel is in flight would be silently replaced by its response."""
+def test_pending_discard_locks_editor_until_it_completes(authenticated_page, user, live_server, kind, outcome):
+    """Edits made while Discard is in flight would be silently replaced by its response."""
     page = authenticated_page
     if kind == 'recipes':
         record = create_recipe(user, title='Soup', ingredients=[{'name': 'Onion'}])
@@ -113,24 +113,25 @@ def test_pending_cancel_locks_editor_until_it_completes(authenticated_page, user
     title = page.get_by_label('Title', exact=True)
     add_row = page.locator('[data-editor-add]').first
     expect(add_row).to_be_enabled()
-    title.fill('Draft before cancel')
+    title.fill('Draft before discard')
     held = []
-    page.route('**' + path, lambda route: held.append(route))
-    page.get_by_role('link', name='Cancel', exact=True).first.click()
+    page.route('**' + path + 'edit/', lambda route: held.append(route))
+    discard_button(page).click()
     expect(page.locator('main[inert]')).to_have_count(1)
     assert len(held) == 1
-    assert_editor_locked(title, add_row, page.get_by_role('button', name='Save', exact=True).first)
+    assert_editor_locked(title, add_row, save_button(page))
     if outcome == 'failed':
         held[0].abort()
         expect(page.locator('main[inert]')).to_have_count(0)
         assert_editor_unlocked(title, add_row)
-        expect(title).to_have_value('Draft before cancel')
-        title.fill('Draft after failed cancel')
-        expect(title).to_have_value('Draft after failed cancel')
+        expect(title).to_have_value('Draft before discard')
+        title.fill('Draft after failed discard')
+        expect(title).to_have_value('Draft after failed discard')
     else:
         held[0].continue_()
-        expect(page).to_have_url(live_server.url + path)
-        expect(page.locator('#recipe-editor-form, #list-editor-form')).to_have_count(0)
+        expect(page).to_have_url(live_server.url + path + 'edit/')
+        expect(page.get_by_label('Title', exact=True)).to_have_value(record.title)
+        expect(page.locator('main[inert]')).to_have_count(0)
 
 
 @pytest.mark.parametrize('kind', ['recipes', 'lists'])
@@ -143,9 +144,10 @@ def test_slow_save_shows_a_spinner_on_the_save_button(authenticated_page, user, 
         record = ShoppingList.objects.create(user=user, title='Market')
     path = f'/{kind}/{record.pk}/'
     page.goto(live_server.url + path + 'edit/')
+    page.get_by_label('Title', exact=True).fill('Changed')
     held = []
     page.route('**' + path + 'edit/', lambda route: held.append(route))
-    save = page.locator('#editor-actions').get_by_role('button', name='Save', exact=True)
+    save = save_button(page)
     save.click()
     assert not save.evaluate("button => button.classList.contains('is-pending')")
     expect(save).to_have_class(re.compile(r'\bis-pending\b'))

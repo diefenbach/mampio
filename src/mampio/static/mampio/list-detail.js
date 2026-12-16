@@ -1,6 +1,9 @@
 import { postJson, showSaveError } from "./mampio.js";
 
 import "./editor.js";
+// The list, article and department editors open from here through HTMX, so their side bar and change state load too.
+import "./editor-side.js";
+import "./editor-changes.js";
 import { findSuggestions } from "./suggestions.js";
 
 let suggestionSequence = 0;

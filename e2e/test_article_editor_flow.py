@@ -5,6 +5,7 @@ errors.
 import pytest
 from playwright.sync_api import expect
 
+from editor_page import discard_button, save_button
 from mampio.models import Article, ShoppingList
 from mampio.services import create_item
 
@@ -23,10 +24,16 @@ def test_article_editor_saves_and_discards_the_whole_draft(authenticated_page, u
     rows = page.locator(".editor-line:not([hidden])")
     rows.first.get_by_label("Article", exact=True).fill("Pear")
     rows.last.get_by_role("button", name="Remove article", exact=True).click()
-    page.get_by_role("button", name="Add article", exact=True).click()
+    page.get_by_role("button", name="Add article", exact=True).first.click()
     rows.last.get_by_label("Article", exact=True).fill("Milk")
     assert list(user.articles.values_list("name", flat=True)) == ["Apple", "Bread"]
-    page.locator(".article-editor-footer").get_by_role("link", name="Cancel", exact=True).click()
+    # Discard resets the editor in place; the back link then leaves without asking.
+    discard_button(page).click()
+    expect(page).to_have_url(url)
+    expect(rows).to_have_count(2)
+    expect(rows.first.get_by_label("Article", exact=True)).to_have_value("Apple")
+    expect(rows.last.get_by_label("Article", exact=True)).to_have_value("Bread")
+    page.locator(".list-back-button").click()
     expect(page.get_by_role("heading", name="Market", exact=True)).to_be_visible()
     page.get_by_role("button", name="Hide completed", exact=True).click()
     expect(page.locator(".shopping-item")).to_be_hidden()
@@ -37,14 +44,12 @@ def test_article_editor_saves_and_discards_the_whole_draft(authenticated_page, u
     rows.first.get_by_label("Article", exact=True).fill("Pear")
     rows.first.get_by_label("Department", exact=True).select_option("fresh")
     rows.last.get_by_role("button", name="Remove article", exact=True).click()
-    page.get_by_role("button", name="Add article", exact=True).click()
+    page.get_by_role("button", name="Add article", exact=True).first.click()
     rows.last.get_by_label("Article", exact=True).fill("Milk")
     rows.last.get_by_label("Department", exact=True).select_option("dairy")
     page.evaluate("window.articleEditorSentinel = true")
-    footer = page.locator(".article-editor-footer")
-    expect(footer).to_have_css("position", "sticky")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-    footer.get_by_role("button", name="Save", exact=True).click()
+    save_button(page).click()
     expect(rows.first.get_by_label("Article", exact=True)).to_have_value("Milk")
     assert page.evaluate("window.articleEditorSentinel") is True
     assert list(user.articles.values_list("name", "department__code")) == [("Milk", "dairy"), ("Pear", "fresh")]
@@ -63,11 +68,11 @@ def test_validation_retains_the_article_draft_for_retry(authenticated_page, user
     rows = page.locator(".editor-line:not([hidden])")
     rows.first.get_by_label("Article", exact=True).fill("Bread")
     rows.first.get_by_label("Department", exact=True).select_option("fresh")
-    page.locator(".article-editor-footer").get_by_role("button", name="Save", exact=True).click()
+    save_button(page).click()
     expect(rows.first).to_contain_text("An article with this name already exists.")
     expect(rows.first.get_by_label("Department", exact=True)).to_have_value("fresh")
     assert user.articles.get(name="Apple").department_code == "produce"
     rows.first.get_by_label("Article", exact=True).fill("Pear")
-    page.locator(".article-editor-footer").get_by_role("button", name="Save", exact=True).click()
+    save_button(page).click()
     expect(rows.last.get_by_label("Article", exact=True)).to_have_value("Pear")
     assert user.articles.get(name="Pear").department_code == "fresh"

@@ -45,7 +45,11 @@
 {% block title %}{% translate "Edit recipe" %} · Mampio{% endblock %}
 {% block content %}
 <div class="row justify-content-center">
-  <div class="col-12 col-xl-9">
+  <div class="col-12 col-xl-9 editor-with-side">
+    <a class="btn btn-outline-secondary btn-sm list-back-button mb-3" data-editor-cancel href="{{ cancel_url }}" hx-get="{{ cancel_url }}" hx-target="main" hx-select="main" hx-swap="outerHTML show:none focus-scroll:false" hx-push-url="true" aria-label="{% translate 'Back' %}">
+      <i class="bi bi-arrow-left" aria-hidden="true"></i>
+      <span class="d-none d-md-inline">{% translate "Back" %}</span>
+    </a>
     <h1 class="h2 mb-4">{% translate "Edit recipe" %}</h1>
     <form id="recipe-editor-form" method="post" action="{{ request.get_full_path }}" enctype="multipart/form-data" hx-post="{{ request.get_full_path }}" hx-target="main" hx-select="main" hx-swap="outerHTML show:none focus-scroll:false" hx-push-url="false" hx-encoding="multipart/form-data" hx-sync="this:drop" hx-history="false" data-bound="{{ form.is_bound|yesno:'true,false' }}" data-discard-message="{% translate 'Discard your unsaved recipe changes?' %}">
       {% csrf_token %}
@@ -86,6 +90,8 @@
         </button>
       </div>
     </form>
+    {% translate "Ingredient" as add_label %}{% translate "Add ingredient" as add_title %}{% translate "Step" as add2_label %}{% translate "Add step" as add2_title %}{% translate "Delete recipe" as delete_title %}
+    {% include "mampio/components/editor_side_actions.html" with form_id="recipe-editor-form" add_prefix="ingredients" add2_prefix="steps" delete_modal="delete-recipe-modal" %}
   </div>
 </div>
 {% include "mampio/components/recipe_delete_modal.html" %}

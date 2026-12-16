@@ -20,14 +20,14 @@
 {% block title %}{% translate "Articles" %} · Mampio{% endblock %}
 {% block content %}
 <div class="row justify-content-center">
-  <div class="col-12 col-xl-9">
+  <div class="col-12 col-xl-9 editor-with-side">
     <a class="btn btn-outline-secondary btn-sm list-back-button mb-3" data-editor-cancel href="{{ cancel_url }}" hx-get="{{ cancel_url }}" hx-target="main" hx-select="main" hx-swap="outerHTML show:none focus-scroll:false" hx-push-url="true" aria-label="{% if return_list %}{{ return_list.title }}{% else %}{% translate 'Shopping lists' %}{% endif %}">
       <i class="bi bi-arrow-left" aria-hidden="true"></i>
       <span class="d-none d-md-inline">{% if return_list %}{{ return_list.title }}{% else %}{% translate "Shopping lists" %}{% endif %}</span>
     </a>
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
       <h1 class="h2 mb-0">{% translate "Articles" %}</h1>
-      <div class="d-flex gap-2">
+      <div class="editor-static-actions d-flex gap-2">
         <a href="{{ cancel_url }}" class="btn btn-outline-secondary" data-editor-cancel hx-get="{{ cancel_url }}" hx-target="main" hx-select="main" hx-swap="outerHTML show:none focus-scroll:false" hx-push-url="true">{% translate "Cancel" %}</a>
         <button type="submit" form="article-editor-form" class="btn btn-primary">{% translate "Save" %}</button>
       </div>
@@ -50,11 +50,13 @@
           <button type="button" class="btn btn-outline-secondary" data-editor-add disabled><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Add article" %}</button>
         </div>
       </section>
-      <div class="article-editor-footer d-flex justify-content-end gap-2 rounded border shadow-sm p-3">
+      <div class="article-editor-footer editor-static-actions d-flex justify-content-end gap-2">
         <a href="{{ cancel_url }}" class="btn btn-outline-secondary" data-editor-cancel hx-get="{{ cancel_url }}" hx-target="main" hx-select="main" hx-swap="outerHTML show:none focus-scroll:false" hx-push-url="true">{% translate "Cancel" %}</a>
         <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
       </div>
     </form>
+    {% translate "Add" as add_label %}{% translate "Add article" as add_title %}
+    {% include "mampio/components/editor_side_actions.html" with form_id="article-editor-form" add_prefix="articles" %}
   </div>
 </div>
 {% endblock %}

@@ -118,11 +118,11 @@ def test_item_validation_errors_are_swapped_into_the_form(authenticated_page, us
     form.evaluate("form => form.noValidate = true")
     form.get_by_label("Item", exact=True).fill("")
     form.get_by_label("Quantity", exact=True).fill("2 litres")
-    form.get_by_role("button", name="Save" if editing else "Add", exact=True).click()
+    page.get_by_role("button", name="Save" if editing else "Add", exact=True).click()
     expect(form).to_contain_text("This field is required.")
     expect(form.get_by_label("Quantity", exact=True)).to_have_value("2 litres")
     form.get_by_label("Item", exact=True).fill("Oat milk")
-    form.get_by_role("button", name="Save" if editing else "Add", exact=True).click()
+    page.get_by_role("button", name="Save" if editing else "Add", exact=True).click()
     expect(page.locator("#items")).to_contain_text("Oat milk")
     if not editing:
         expect(page.locator("#item-form form .errorlist")).to_have_count(0)

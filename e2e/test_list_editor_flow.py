@@ -1,4 +1,4 @@
-"""Browser tests of the shopping list editor: draft, cancel, save, validation, delete, and scroll
+"""Browser tests of the shopping list editor: draft, discard, save, validation, delete, and scroll
 position.
 """
 
@@ -7,6 +7,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
+from editor_page import discard_button, save_button
 from list_page import open_item_form
 from mampio.models import ShoppingItem, ShoppingList
 
@@ -19,7 +20,7 @@ def wait_for_editor_swap(page):
 @pytest.mark.e2e
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("width", [1280, 390])
-def test_list_editor_draft_cancel_save_and_shopping_controls(authenticated_page, user, live_server, width):
+def test_list_editor_draft_discard_save_and_shopping_controls(authenticated_page, user, live_server, width):
     shopping_list = ShoppingList.objects.create(user=user, title="Market")
     onion = ShoppingItem.objects.create(shopping_list=shopping_list, name="Onion", quantity="1", position=1, checked=True)
     ShoppingItem.objects.create(shopping_list=shopping_list, name="Carrot", position=2)
@@ -36,7 +37,12 @@ def test_list_editor_draft_cancel_save_and_shopping_controls(authenticated_page,
     page.get_by_label("Title", exact=True).fill("Discarded title")
     rows = page.locator('[data-editor-lines="items"] .editor-line:not([hidden])')
     rows.first.get_by_role("button", name="Remove item", exact=True).click()
-    page.get_by_role("link", name="Cancel", exact=True).first.click()
+    # Discard resets the editor in place; the back link then leaves without asking.
+    discard_button(page).click()
+    expect(page).to_have_url(detail + "edit/")
+    expect(page.get_by_label("Title", exact=True)).to_have_value("Market")
+    expect(rows).to_have_count(2)
+    page.locator(".list-back-button").click()
     expect(page).to_have_url(detail)
     wait_for_editor_swap(page)
     assert page.evaluate("window.scrollY") == 0
@@ -50,14 +56,13 @@ def test_list_editor_draft_cancel_save_and_shopping_controls(authenticated_page,
     rows.first.get_by_label("Item", exact=True).fill("Red onion")
     rows.first.get_by_label("Quantity", exact=True).fill("2")
     rows.nth(1).get_by_role("button", name="Remove item", exact=True).click()
-    page.get_by_role("button", name="Add item", exact=True).click()
+    page.get_by_role("button", name="Add item", exact=True).first.click()
     rows.last.get_by_label("Item", exact=True).fill("Salt")
     rows.last.get_by_label("Quantity", exact=True).fill("1 tsp")
     rows.last.get_by_role("button", name="Move up", exact=True).click()
     assert shopping_list.items.get(pk=onion.pk).name == "Onion"
-    expect(page.locator("#editor-actions")).to_have_css("position", "fixed")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-    page.get_by_role("button", name="Save", exact=True).first.click()
+    save_button(page).click()
     expect(page).to_have_url(detail)
     expect(page.get_by_role("heading", name="Weekly market", exact=True)).to_be_visible()
     assert page.evaluate("window.listEditorSentinel") is True
@@ -92,7 +97,7 @@ def test_list_editor_validation_and_delete_confirmation(authenticated_page, user
     page.goto(detail + "edit/")
     page.get_by_label("Title", exact=True).fill("")
     page.locator("#list-editor-form").evaluate("form => { form.noValidate = true; }")
-    page.get_by_role("button", name="Save", exact=True).first.click()
+    save_button(page).click()
     expect(page.get_by_role("alert")).to_contain_text("Your changes have not been saved.")
     expect(page.get_by_label("Item", exact=True)).to_have_value("Onion")
     assert ShoppingList.objects.get(pk=shopping_list.pk).title == "Market"
@@ -112,8 +117,8 @@ def test_list_editor_validation_and_delete_confirmation(authenticated_page, user
 @pytest.mark.e2e
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("width", [1280, 390])
-@pytest.mark.parametrize("action", ["save", "cancel"])
-def test_list_editor_opens_at_the_top_and_save_or_cancel_keep_the_scroll(authenticated_page, user, live_server, width, action):
+@pytest.mark.parametrize("action", ["save", "back"])
+def test_list_editor_opens_at_the_top_and_save_or_back_keep_the_scroll(authenticated_page, user, live_server, width, action):
     shopping_list = ShoppingList.objects.create(user=user, title="Market")
     for index in range(16):
         ShoppingItem.objects.create(shopping_list=shopping_list, name=f"Article {index}", position=index)
@@ -128,12 +133,17 @@ def test_list_editor_opens_at_the_top_and_save_or_cancel_keep_the_scroll(authent
     wait_for_editor_swap(page)
     # The edit button sits in the bottom action bar: the editor opens at its heading.
     assert page.evaluate("window.scrollY") == 0
+    if action == "save":
+        # A change without moving the page: Save stays disabled until something changed.
+        page.get_by_label("Title", exact=True).evaluate(
+            "field => { field.value = 'Weekly market'; field.dispatchEvent(new Event('input', {bubbles: true})); }"
+        )
     page.evaluate("window.scrollTo({top: 80, behavior: 'instant'})")
     before = page.evaluate("window.scrollY")
     if action == "save":
-        page.get_by_role("button", name="Save", exact=True).first.click()
+        save_button(page).click()
     else:
-        page.get_by_role("link", name="Cancel", exact=True).first.click()
+        page.locator(".list-back-button").click()
     expect(page).to_have_url(detail)
     wait_for_editor_swap(page)
     assert abs(page.evaluate("window.scrollY") - before) < 1
@@ -148,13 +158,13 @@ def test_edit_mode_toggle_matches_editing_state_after_history_navigation(authent
     overview = f"{live_server.url}/lists/"
     editor = f"{live_server.url}/lists/{shopping_list.pk}/edit/?return_to=overview"
     page.goto(editor)
-    page.get_by_role("link", name="Cancel", exact=True).first.click()
+    page.locator(".list-back-button").click()
     expect(page).to_have_url(overview)
     page.locator("[data-edit-toggle]").click()
     expect(page.locator("body")).to_have_class(re.compile(r"\bediting\b"))
     page.go_back()
     expect(page).to_have_url(editor)
-    page.get_by_role("link", name="Cancel", exact=True).first.click()
+    page.locator(".list-back-button").click()
     expect(page).to_have_url(overview)
     wait_for_editor_swap(page)
 

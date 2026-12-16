@@ -2026,3 +2026,21 @@ msgstr "Markierten Vorschlag übernehmen"
 
 msgid "Close the suggestions"
 msgstr "Vorschläge schließen"
+
+msgid "Actions"
+msgstr "Aktionen"
+
+msgid "Discard"
+msgstr "Verwerfen"
+
+msgid "Back"
+msgstr "Zurück"
+
+msgid "Unsaved changes"
+msgstr "Ungespeicherte Änderungen"
+
+msgid "Create"
+msgstr "Anlegen"
+
+msgid "Discard what you entered?"
+msgstr "Deine Eingaben verwerfen?"

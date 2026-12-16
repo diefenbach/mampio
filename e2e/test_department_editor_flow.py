@@ -3,6 +3,7 @@
 import pytest
 from playwright.sync_api import expect
 
+from editor_page import discard_button, save_button
 from mampio.models import ShoppingList
 from mampio.services import create_item
 
@@ -26,7 +27,9 @@ def test_departments_are_edited_as_one_private_draft(authenticated_page, user, o
     rows = page.locator(".editor-line:not([hidden])")
     dairy = rows.filter(has=page.locator('input[value="Dairy products"]'))
     dairy.get_by_label("Department", exact=True).fill("Discarded dairy")
-    page.locator(".department-editor-footer").get_by_role("link", name="Cancel", exact=True).click()
+    discard_button(page).click()
+    expect(dairy.get_by_label("Department", exact=True)).to_have_value("Dairy products")
+    page.locator(".list-back-button").click()
     expect(page.get_by_role("heading", name="Market", exact=True)).to_be_visible()
     assert user.departments.get(code="dairy").name == "Dairy products"
     page.get_by_role("button", name=user.email, exact=True).click()
@@ -34,14 +37,12 @@ def test_departments_are_edited_as_one_private_draft(authenticated_page, user, o
     page.get_by_role("link", name="Edit departments", exact=True).click()
     dairy.get_by_label("Department", exact=True).fill("My dairy")
     rows.filter(has=page.locator('input[value="Bread"]')).get_by_role("button", name="Remove department", exact=True).click()
-    page.get_by_role("button", name="Add department", exact=True).click()
+    page.get_by_role("button", name="Add department", exact=True).first.click()
     rows.last.get_by_label("Department", exact=True).fill("Garden supplies")
     assert user.departments.get(code="dairy").name == "Dairy products"
-    footer = page.locator(".department-editor-footer")
-    expect(footer).to_have_css("position", "sticky")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     page.evaluate("window.departmentEditorSentinel = true")
-    footer.get_by_role("button", name="Save", exact=True).click()
+    save_button(page).click()
     expect(page.locator('input[value="My dairy"]')).to_be_visible()
     assert page.evaluate("window.departmentEditorSentinel") is True
     assert user.departments.get(code="dairy").name == "My dairy"
@@ -49,7 +50,7 @@ def test_departments_are_edited_as_one_private_draft(authenticated_page, user, o
     assert user.departments.filter(name="Garden supplies").exists()
     assert not user.departments.filter(code="bread").exists()
     assert shopping_list.items.get(name="Bread").department_id is None
-    page.locator(".department-editor-footer").get_by_role("link", name="Cancel", exact=True).click()
+    page.locator(".list-back-button").click()
     expect(page.get_by_role("heading", name="Market", exact=True)).to_be_visible()
     options = page.get_by_label("Department", exact=True)
     expect(options.locator('option[value="dairy"]')).to_have_text("My dairy")
@@ -62,14 +63,14 @@ def test_departments_are_edited_as_one_private_draft(authenticated_page, user, o
 def test_duplicate_department_errors_preserve_the_draft(authenticated_page, user, live_server):
     page = authenticated_page
     page.goto(f"{live_server.url}/departments/")
-    page.get_by_role("button", name="Add department", exact=True).click()
+    page.get_by_role("button", name="Add department", exact=True).first.click()
     row = page.locator(".editor-line:not([hidden])").last
     row.get_by_label("Department", exact=True).fill(" bread ")
-    page.locator(".department-editor-footer").get_by_role("button", name="Save", exact=True).click()
+    save_button(page).click()
     expect(row).to_contain_text("A department with this name already exists.")
     expect(row.get_by_label("Department", exact=True)).to_have_value(" bread ")
     assert user.departments.count() == 21
     row.get_by_label("Department", exact=True).fill("Garden")
-    page.locator(".department-editor-footer").get_by_role("button", name="Save", exact=True).click()
+    save_button(page).click()
     expect(page.locator('input[value="Garden"]')).to_be_visible()
     assert user.departments.count() == 22

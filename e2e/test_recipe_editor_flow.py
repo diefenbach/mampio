@@ -1,4 +1,4 @@
-"""Browser tests of the recipe editor: draft, cancel, errors, history, modals, and scroll position.
+"""Browser tests of the recipe editor: draft, discard, errors, history, modals, and scroll position.
 """
 
 import io
@@ -7,6 +7,7 @@ import pytest
 from PIL import Image
 from playwright.sync_api import expect
 
+from editor_page import discard_button, save_button
 from mampio.models import Recipe
 from mampio.services import create_recipe
 
@@ -24,7 +25,7 @@ def open_modal(page, trigger, modal_id):
 @pytest.mark.e2e
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("width", [1280, 390])
-def test_whole_recipe_editor_saves_draft_and_cancel_discards_it(authenticated_page, user, live_server, width):
+def test_whole_recipe_editor_saves_draft_and_discard_resets_it(authenticated_page, user, live_server, width):
     recipe = create_recipe(user, title="Soup", ingredients=[{"name": "Onion", "quantity": "1"}, {"name": "Carrot"}], steps=["Chop", "Simmer"])
     onion_id = recipe.ingredients.first().pk
     page = authenticated_page
@@ -42,7 +43,12 @@ def test_whole_recipe_editor_saves_draft_and_cancel_discards_it(authenticated_pa
     page.get_by_label("Title", exact=True).fill("Discarded title")
     ingredients = page.locator('[data-editor-lines="ingredients"]')
     ingredients.locator(".editor-line").first.get_by_role("button", name="Remove ingredient", exact=True).click()
-    page.get_by_role("link", name="Cancel", exact=True).first.click()
+    # Discard resets the editor in place; the back link then leaves without asking.
+    discard_button(page).click()
+    expect(page.get_by_label("Title", exact=True)).to_have_value("Soup")
+    expect(ingredients.locator(".editor-line:not([hidden])")).to_have_count(2)
+    expect(page).to_have_url(detail + "edit/")
+    page.locator(".list-back-button").click()
     expect(page).to_have_url(detail)
     assert page.evaluate("window.editorPageSentinel") == "same-document"
     expect(page.get_by_role("heading", name="Soup", exact=True)).to_be_visible()
@@ -55,20 +61,19 @@ def test_whole_recipe_editor_saves_draft_and_cancel_discards_it(authenticated_pa
     rows.first.get_by_label("Ingredient", exact=True).fill("Red onion")
     rows.first.get_by_label("Quantity", exact=True).fill("2")
     rows.nth(1).get_by_role("button", name="Remove ingredient", exact=True).click()
-    ingredients.get_by_role("button", name="Add ingredient", exact=True).click()
+    ingredients.get_by_role("button", name="Add ingredient", exact=True).first.click()
     rows.last.get_by_label("Ingredient", exact=True).fill("Salt")
     rows.last.get_by_label("Quantity", exact=True).fill("1 tsp")
     rows.last.get_by_role("button", name="Move up", exact=True).click()
     steps = page.locator('[data-editor-lines="steps"]')
     steps.locator(".editor-line").first.get_by_label("Step", exact=True).fill("Chop finely")
     steps.locator(".editor-line").last.get_by_role("button", name="Move up", exact=True).click()
-    steps.get_by_role("button", name="Add step", exact=True).click()
+    steps.get_by_role("button", name="Add step", exact=True).first.click()
     steps.locator(".editor-line").last.get_by_label("Step", exact=True).fill("Serve")
     assert Recipe.objects.get(pk=recipe.pk).title == "Soup"
     assert list(recipe.ingredients.values_list("name", flat=True)) == ["Onion", "Carrot"]
-    expect(page.locator("#editor-actions")).to_have_css("position", "fixed")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-    page.get_by_role("button", name="Save", exact=True).last.click()
+    save_button(page).click()
     expect(page).to_have_url(detail)
     expect(page.get_by_role("heading", name="New soup", exact=True)).to_be_visible()
     assert page.evaluate("window.editorPageSentinel") == "same-document"
@@ -113,12 +118,12 @@ def test_editor_history_direct_links_and_recipe_modals_after_save(authenticated_
     page.evaluate("window.editorHistorySentinel = true")
     page.get_by_role("link", name="Edit recipe", exact=True).click()
     expect(page).to_have_url(editor_url)
-    page.get_by_role("link", name="Cancel", exact=True).first.click()
+    page.locator(".list-back-button").click()
     expect(page).to_have_url(detail)
     page.go_back()
     expect(page).to_have_url(editor_url)
     expect(page.get_by_role("heading", name="Edit recipe", exact=True)).to_be_visible()
-    page.get_by_role("button", name="Add ingredient", exact=True).click()
+    page.get_by_role("button", name="Add ingredient", exact=True).first.click()
     page.get_by_label("Ingredient", exact=True).fill("Onion")
     page.get_by_role("button", name="Save", exact=True).first.click()
     expect(page).to_have_url(detail)
@@ -137,7 +142,7 @@ def test_editor_history_direct_links_and_recipe_modals_after_save(authenticated_
     picture = io.BytesIO()
     Image.new("RGB", (2, 2), "red").save(picture, format="PNG")
     page.get_by_label("Image", exact=True).set_input_files({"name": "recipe.png", "mimeType": "image/png", "buffer": picture.getvalue()})
-    page.get_by_role("button", name="Add step", exact=True).click()
+    page.get_by_role("button", name="Add step", exact=True).first.click()
     page.locator('[data-editor-lines="steps"] .editor-line').last.get_by_label("Step", exact=True).fill("Simmer")
     page.get_by_role("button", name="Save", exact=True).first.click()
     expect(page).to_have_url(detail)
@@ -175,8 +180,8 @@ def test_opening_editor_starts_at_the_top_with_normal_browser_styles(authenticat
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("width", [1280, 390])
 @pytest.mark.parametrize("scroll_y", [0, 80])
-@pytest.mark.parametrize("action", ["save", "cancel"])
-def test_saving_and_cancelling_editor_preserve_scroll(authenticated_page, user, live_server, width, scroll_y, action):
+@pytest.mark.parametrize("action", ["save", "back"])
+def test_saving_and_leaving_the_editor_preserve_scroll(authenticated_page, user, live_server, width, scroll_y, action):
     recipe = create_recipe(user, title="Soup", description="Recipe description", ingredients=[{"name": "Onion"}], steps=[f"Preparation step {index}" for index in range(12)])
     page = authenticated_page
     page.set_viewport_size({"width": width, "height": 844})
@@ -186,9 +191,11 @@ def test_saving_and_cancelling_editor_preserve_scroll(authenticated_page, user, 
     page.evaluate("y => window.scrollTo({top: y, behavior: 'instant'})", scroll_y)
     before = page.evaluate("window.scrollY")
     if action == "save":
-        page.get_by_role("button", name="Save", exact=True).first.click()
+        save_button(page).click()
     else:
-        page.get_by_role("link", name="Cancel", exact=True).first.click()
+        # Leaving with a change asks first.
+        page.once("dialog", lambda dialog: dialog.accept())
+        page.locator(".list-back-button").click()
     expect(page).to_have_url(detail)
     expect(page.get_by_role("heading", name="Updated soup" if action == "save" else "Soup", exact=True)).to_be_visible()
     page.wait_for_function("!document.querySelector('.htmx-settling')")
@@ -209,7 +216,7 @@ def test_recipe_delete_is_in_editor_and_requires_confirmation(authenticated_page
     expect(page.get_by_role("button", name="Delete", exact=True)).to_have_count(0)
     page.get_by_role("link", name="Edit recipe", exact=True).click()
     page.get_by_label("Title", exact=True).fill("Unsaved title")
-    open_modal(page, page.locator("#editor-actions").get_by_role("button", name="Delete recipe", exact=True), "delete-recipe-modal")
+    open_modal(page, page.get_by_role("button", name="Delete recipe", exact=True), "delete-recipe-modal")
     modal = page.get_by_role("dialog", name="Delete recipe?", exact=True)
     expect(modal).to_be_visible()
     modal.get_by_role("button", name="Cancel", exact=True).click()
@@ -221,7 +228,7 @@ def test_recipe_delete_is_in_editor_and_requires_confirmation(authenticated_page
         dialogs.append(dialog.type)
         dialog.accept()
     page.on("dialog", accept_dialog)
-    open_modal(page, page.locator("#editor-actions").get_by_role("button", name="Delete recipe", exact=True), "delete-recipe-modal")
+    open_modal(page, page.get_by_role("button", name="Delete recipe", exact=True), "delete-recipe-modal")
     modal.get_by_role("button", name="Delete permanently", exact=True).click()
     expect(page).to_have_url(f"{live_server.url}/recipes/")
     expect(page.get_by_role("heading", name="Recipes", exact=True)).to_be_visible()
@@ -258,7 +265,7 @@ def test_editor_back_and_forward_confirm_before_discarding(authenticated_page, u
     expect(page.get_by_role("heading", name="Soup", exact=True)).to_be_visible()
     page.evaluate("history.forward()")
     expect(title).to_have_value("Soup")
-    page.get_by_role("link", name="Cancel", exact=True).first.click()
+    page.locator(".list-back-button").click()
     expect(page).to_have_url(detail)
     page.evaluate("history.back()")
     expect(title).to_have_value("Soup")
