@@ -19,14 +19,15 @@ from mampio.tests.language import browser_language
     ("tomato summer", "1", ["Tomato soup"]),
     ("", "1", ["Tomato soup"]),
     ("salad", "1", []),
-    ("secret ingredient", "", []),
+    ("secret ingredient", "", ["Green salad"]),
+    ("secret step", "", []),
     ("", "", ["Tomato soup", "Green salad"]),
 ])
 def test_recipe_search_and_favorites_are_combined_and_scoped(client, user, other_user, query, favorites, expected):
     soup = create_recipe(user, title="Tomato soup", description="A summer dinner")
     soup.is_favorite = True
     soup.save(update_fields=["is_favorite"])
-    create_recipe(user, title="Green salad", description="Summer lunch", ingredients=[{"name": "secret ingredient"}], steps=[{"text": "secret ingredient"}])
+    create_recipe(user, title="Green salad", description="Summer lunch", ingredients=[{"name": "secret ingredient"}], steps=[{"text": "secret step"}])
     Recipe.objects.create(user=other_user, title="Private summer tomato soup", is_favorite=True)
     client.force_login(user)
 
@@ -93,7 +94,7 @@ def test_favorites_and_filters_have_german_labels(client, user):
     content = response.content.decode()
     assert "Nur Favoriten" in content
     assert "Zu Favoriten hinzufügen" in content
-    assert "Titel und Beschreibung durchsuchen" in content
+    assert "Titel und Zutaten durchsuchen" in content
 
 
 @pytest.mark.django_db

@@ -8,6 +8,7 @@ import pytest
 from allauth.account.models import EmailAddress
 from allauth.socialaccount.models import SocialAccount
 from django.contrib.auth import get_user_model
+from django.contrib.messages import get_messages
 from django.test import override_settings
 from django.urls import reverse
 from mampio.models import Department
@@ -182,3 +183,10 @@ def test_google_provider_is_configured_from_environment(monkeypatch):
     provider = google_provider_from_environment()["google"]
     assert provider["APPS"] == [{"client_id": "client-id", "secret": "client-secret", "key": ""}]
 
+
+@pytest.mark.django_db
+def test_signing_in_shows_no_success_message(client, user):
+    response = client.post(reverse("account_login"), {"login": user.email, "password": "test-password"}, follow=True)
+
+    assert response.context["user"].is_authenticated
+    assert [str(message) for message in get_messages(response.wsgi_request)] == []

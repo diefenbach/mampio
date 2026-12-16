@@ -52,21 +52,21 @@
               </header>
               <div class="cook-card-body">
                 <div class="cook-step-text">{{ step.text|linebreaksbr }}</div>
-                {% if needed %}
-                  <div class="cook-needed">
-                    <p class="cook-needed-label">{% translate "You need" %}</p>
-                    <ul>
-                      {% for chip in needed %}
-                        <li><button type="button" class="cook-needed-chip" data-cook-ingredient="{{ chip.index }}" aria-pressed="false">
-                          {% if chip.quantity %}<span class="cook-ingredient-quantity">{{ chip.quantity }}</span>{% endif %}
-                          <span>{{ chip.ingredient.name }}</span>
-                          {% if chip.partly %}<small class="cook-needed-partly">{% translate "partly" %}</small>{% endif %}
-                        </button></li>
-                      {% endfor %}
-                    </ul>
-                  </div>
-                {% endif %}
               </div>
+              {% if needed %}
+                <footer class="card-footer cook-needed">
+                  <p class="cook-needed-label visually-hidden">{% translate "You need" %}</p>
+                  <ul>
+                    {% for chip in needed %}
+                      <li><button type="button" class="cook-needed-chip" data-cook-ingredient="{{ chip.index }}" aria-pressed="false">
+                        {% if chip.quantity %}<span class="cook-ingredient-quantity">{{ chip.quantity }}</span>{% endif %}
+                        <span>{{ chip.ingredient.name }}</span>
+                        {% if chip.partly %}<small class="cook-needed-partly">{% translate "partly" %}</small>{% endif %}
+                      </button></li>
+                    {% endfor %}
+                  </ul>
+                </footer>
+              {% endif %}
             </article>
             {% endwith %}
           {% endfor %}

@@ -511,8 +511,9 @@ textarea:not(.form-control) {
 .list-accent-house { --list-accent: #e2d4c6; }
 .list-accent-gift { --list-accent: #f0d0e0; }
 .list-accent-heart { --list-accent: #f3c9d0; }
-.recipe-picture, .recipe-card-picture { display: block; width: 100%; max-height: 18rem; object-fit: cover; background-color: #f3ece4; }
-.recipe-card-picture { height: 11rem; }
+.recipe-picture, .recipe-card-picture { display: block; width: 100%; object-fit: cover; background-color: #f3ece4; }
+.recipe-card-picture { aspect-ratio: 3 / 2; }
+.recipe-picture { aspect-ratio: 3 / 2; max-height: 18rem; }
 .recipe-picture { border-bottom-left-radius: var(--bs-border-radius); border-bottom-right-radius: var(--bs-border-radius); }
 #steps { counter-reset: step; }
 #steps .step-number::before { counter-increment: step; content: counter(step) "."; margin-inline-end: .35rem; }
@@ -591,6 +592,9 @@ textarea:not(.form-control) {
     padding: .35rem .25rem;
   }
   .action-bar > .btn .bi { font-size: 1.3rem; }
+  /* The recipe bar shows icons only; the labels stay for screen readers (like Bootstrap's visually-hidden). */
+  #recipe-actions > .btn > span { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  #recipe-actions > .btn { padding: .55rem .25rem; }
   .action-bar-spacer { height: calc(4.5rem + env(safe-area-inset-bottom)); }
 }
 
@@ -697,9 +701,9 @@ textarea:not(.form-control) {
 .cook-step-number { color: var(--ek-sage-dark); font-family: Fraunces, Georgia, serif; font-size: clamp(1.75rem, 1.5rem + 1vw, 2.25rem); font-weight: 560; letter-spacing: -0.03em; }
 .cook-step-total { color: var(--bs-secondary-color); font-size: .95rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 /* What the step needs, as chips below the text, so the text stays in view on phones; tap to strike through. */
-.cook-needed { margin-top: 1.25rem; padding-top: .9rem; border-top: 1px solid var(--ek-line); }
-.cook-needed-label { margin: 0 0 .5rem; color: var(--bs-secondary-color); font-size: .85rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
-.cook-needed ul { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; margin: 0; padding: 0; }
+.cook-needed { padding: .9rem 1.5rem 1.1rem; background: var(--bs-card-cap-bg); border-top: 1px solid var(--ek-line); text-align: right; }
+.cook-needed-label { margin: 0 0 .5rem; text-align: left; color: var(--bs-secondary-color); font-size: .85rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.cook-needed ul { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: flex-end; list-style: none; margin: 0; padding: 0; }
 .cook-needed-chip { display: inline-flex; gap: .4rem; align-items: baseline; padding: .3rem .75rem; border: 1px solid var(--ek-line); border-radius: 999px; background: var(--bs-body-bg); color: var(--ek-ink); font-size: 1.1rem; }
 .cook-needed-chip .cook-ingredient-quantity { min-width: 0; }
 .cook-needed-partly { color: var(--bs-secondary-color); font-size: .75rem; font-style: italic; }
@@ -714,6 +718,7 @@ textarea:not(.form-control) {
   .cook-track { flex: none; }
   .cook-card-header { padding: 1.25rem 3rem; }
   .cook-card-body { padding: 2rem 3rem 3rem; }
+  .cook-needed { padding: 1rem 3rem 1.25rem; }
   .cook-nav [data-cook-next].disabled { display: none; }
 }
 .cook-nav-button[hidden] { display: none; }
@@ -747,6 +752,17 @@ textarea:not(.form-control) {
 .app-footer .language-switch button[aria-current] { color: var(--ek-ink); font-weight: 600; text-decoration: none; }
 .app-footer .language-switch .bi-check2 { display: none; }
 body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
+/* Recipe page from md: the actions are a normal row under the header, not a floating pill. */
+@media (min-width: 768px) {
+  .action-bar.recipe-action-row { position: static; transform: none; background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; flex-wrap: wrap !important; margin: 0 0 1.5rem !important; }
+  .action-bar.recipe-action-row > .btn { border: var(--bs-btn-border-width) solid var(--bs-btn-border-color); }
+  body:has(.recipe-action-row) .app-footer { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+}
+/* Between md and lg only Cook keeps its label, so the row stays on one line; the others show icons with hidden labels and titles. */
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .action-bar.recipe-action-row { flex-wrap: nowrap !important; }
+  #recipe-actions > .btn:not(.btn-primary) > span { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+}
 
 /* Home: Today block, week strip, quieter sections below (forge). */
 .home-today-title { font-size: clamp(1.6rem, 4vw, 2.2rem); }
@@ -789,7 +805,11 @@ body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-in
 .home-week-day.is-today .home-week-plus { opacity: .9; }
 @media (max-width: 575.98px) { .home-week-thumbs img { width: 1.1rem; height: 1.1rem; border-width: 1px; } }
 .home-week-empty { padding: .9rem 1rem; border-radius: .6rem; background: var(--ek-blush); }
-.home-recipe-picture { height: 7rem; }
+.home-recipe-picture { aspect-ratio: 2 / 1; }
+.d-contents { display: contents; }
+.recipe-results { transition: opacity .15s ease; }
+/* Dim only slow searches: a quick one swaps before the delay, so the results do not blink. */
+.recipe-results.htmx-request { opacity: .55; transition-delay: .3s; }
 
 /* Ingredients in 2 columns from 768 px and 3 from 1200 px, read top to bottom per column. */
 @media (min-width: 768px) {
