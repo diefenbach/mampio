@@ -119,7 +119,7 @@ class StrictMCPServer(MCPServer):
 
 mcp = StrictMCPServer(
     "Mampio",
-    version="0.7.0",
+    version="0.8.0",
     instructions=(
         "Read and change shopping lists and recipes for the user authenticated by the request token. "
         "Do not invent a user id. Confirm the title, date, and items before creating a list. "
