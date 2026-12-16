@@ -511,8 +511,9 @@ textarea:not(.form-control) {
 .list-accent-house { --list-accent: #e2d4c6; }
 .list-accent-gift { --list-accent: #f0d0e0; }
 .list-accent-heart { --list-accent: #f3c9d0; }
-.recipe-picture, .recipe-card-picture { display: block; width: 100%; max-height: 18rem; object-fit: cover; background-color: #f3ece4; }
-.recipe-card-picture { height: 11rem; }
+.recipe-picture, .recipe-card-picture { display: block; width: 100%; object-fit: cover; background-color: #f3ece4; }
+.recipe-card-picture { aspect-ratio: 3 / 2; }
+.recipe-picture { aspect-ratio: 3 / 2; max-height: 18rem; }
 .recipe-picture { border-bottom-left-radius: var(--bs-border-radius); border-bottom-right-radius: var(--bs-border-radius); }
 #steps { counter-reset: step; }
 #steps .step-number::before { counter-increment: step; content: counter(step) "."; margin-inline-end: .35rem; }
@@ -789,7 +790,7 @@ body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-in
 .home-week-day.is-today .home-week-plus { opacity: .9; }
 @media (max-width: 575.98px) { .home-week-thumbs img { width: 1.1rem; height: 1.1rem; border-width: 1px; } }
 .home-week-empty { padding: .9rem 1rem; border-radius: .6rem; background: var(--ek-blush); }
-.home-recipe-picture { height: 7rem; }
+.home-recipe-picture { aspect-ratio: 2 / 1; }
 
 /* Ingredients in 2 columns from 768 px and 3 from 1200 px, read top to bottom per column. */
 @media (min-width: 768px) {

@@ -32,7 +32,7 @@
 {% if recipes %}
   <div id="recipes" class="row g-3" {% if not filters_active %}data-card-reorder="{% url 'mampio:recipe-reorder' %}" data-id-field="recipe_ids"{% endif %}>
     {% for recipe in recipes %}
-      <div class="col-12 col-lg-6 col-xxl-4" data-list-id="{{ recipe.pk }}">
+      <div class="col-12 col-md-6 col-xxl-4" data-list-id="{{ recipe.pk }}">
         <article class="card h-100 shadow-sm list-card position-relative">
           <img class="card-img-top recipe-card-picture" src="{% if recipe.picture_url %}{{ recipe.picture_url }}{% else %}{% static 'mampio/recipe-placeholder.svg' %}{% endif %}" alt="">
           <div class="recipe-card-actions" role="group" aria-label="{% translate 'Use recipe' %}: {{ recipe.title }}">
