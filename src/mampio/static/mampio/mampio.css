@@ -319,6 +319,7 @@ body.editing .btn-group.edit-actions > .btn.edit-only:last-child {
   background-color: #f3ece4;
 }
 .recipe-suggestion-title { min-width: 0; }
+.recipe-suggestion-ingredients { display: block; color: var(--bs-secondary-color); font-size: .8125rem; }
 .recipe-field [hidden] { display: none !important; }
 .planner-day a { overflow-wrap: anywhere; }
 .planner-recipe { display: flex; align-items: flex-start; gap: .75rem; min-width: 0; }

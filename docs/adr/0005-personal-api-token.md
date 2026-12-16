@@ -14,7 +14,8 @@ Both accept one personal DRF token per user as `Authorization: Bearer <token>`
 [`mampio/mcp_server.py`](https://github.com/diefenbach/mampio/blob/main/src/mampio/mcp_server.py)). Users create, replace and delete their token themselves on
 the settings page; the logic is in [`services.py`](https://github.com/diefenbach/mampio/blob/main/src/mampio/services.py) (`create_api_token`,
 `revoke_api_token`). The settings page and the Help page show per assistant how to connect with the token. OAuth
-is not built for now.
+is not built for now; connecting assistants without a token is on the public
+[roadmap](https://mampio.com/roadmap.html) under "Next".
 
 ## Alternatives considered
 

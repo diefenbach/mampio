@@ -1135,7 +1135,7 @@ def owned_recipe(
         raise ServiceError(_("Choose a recipe."))
     matches = [
         recipe
-        for recipe in user.recipes.all()
+        for recipe in user.recipes.prefetch_related("ingredients")
         if _normalized_name(recipe.title).casefold() == title.casefold()
     ]
     if not matches:
@@ -1355,11 +1355,29 @@ def recipe_export_data(recipe: Recipe) -> dict[str, Any]:
     return data
 
 
-def recipe_search_documents(user: User) -> dict[str, dict[str, str]]:
-    """Provide the user's recipe titles and pictures for planner autocomplete."""
+class RecipeSearchDocument(TypedDict):
+    """What the planner's recipe autocomplete needs to match and show one recipe."""
+
+    text: str
+    description: str
+    ingredients: list[str]
+    picture_url: str
+
+
+def recipe_search_documents(user: User) -> dict[str, RecipeSearchDocument]:
+    """Provide the user's recipe titles, descriptions, ingredient names and pictures for planner autocomplete.
+
+    planner.js matches them by the rule of search_recipes, the source of truth for recipe search.
+    Ingredients are prefetched in one query.
+    """
     return {
-        str(recipe.pk): {"text": recipe.title, "picture_url": recipe.picture_url}
-        for recipe in user.recipes.all()
+        str(recipe.pk): {
+            "text": recipe.title,
+            "description": recipe.description,
+            "ingredients": [ingredient.name for ingredient in recipe.ingredients.all()],
+            "picture_url": recipe.picture_url,
+        }
+        for recipe in user.recipes.prefetch_related("ingredients")
     }
 
 
