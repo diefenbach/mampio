@@ -10,6 +10,7 @@ import base64
 import binascii
 import os
 import json
+from math import ceil
 from datetime import date as Date
 from functools import wraps
 from collections.abc import Callable
@@ -31,10 +32,13 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StrictBool, StrictInt, create_model
+from django.http import HttpRequest
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from rest_framework.authentication import TokenAuthentication
 from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.request import Request
+from rest_framework.views import APIView
 from mampio.models import MealPlanEntry, ShoppingList
 from mampio.errors import ServiceError
 from mampio.validation import (
@@ -325,8 +329,24 @@ def _reorder_recipe_children(ctx, recipe_id, line_ids, kind):
     return _run_operation(ctx, operation)
 
 
+def _seconds_until_allowed(user: User) -> int | None:
+    """Count one call by `user` against the REST API's throttles (one rule for both, `mampio.api.throttling`).
+
+    Return None when the call is allowed, otherwise the whole seconds until the user may try again.
+    """
+    request = Request(HttpRequest())
+    request.user = user
+    view = APIView()
+    waits = [throttle.wait() or 0 for throttle in view.get_throttles() if not throttle.allow_request(request, view)]
+    return ceil(max(waits)) if waits else None
+
+
 def user_from_authorization(authorization: str | None) -> User:
-    """Resolve the Mampio user from an `Authorization: Bearer <token>` header."""
+    """Resolve the Mampio user from an `Authorization: Bearer <token>` header and count the call against the
+    user's API rate limits.
+
+    Raises ToolError when the header or token is wrong, or when the user is over a rate limit.
+    """
     message = "Send the user's Mampio token in the Authorization header: Bearer <token>."
     scheme, _, key = (authorization or "").partition(" ")
     if scheme.lower() != "bearer":
@@ -338,6 +358,9 @@ def user_from_authorization(authorization: str | None) -> User:
         user, _token = TokenAuthentication().authenticate_credentials(key)
     except AuthenticationFailed:
         raise ToolError("The Mampio token is invalid.") from None
+    wait = _seconds_until_allowed(user)
+    if wait is not None:
+        raise ToolError(f"Too many requests, try again in {wait} seconds.")
     return user
 
 

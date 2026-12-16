@@ -12,6 +12,10 @@ The REST and MCP adapters share business validation, partial recipe updates and 
 
 Record responses include positions and timestamps; recipe children include IDs and positions, and recipe responses expose only the selected `picture_url`. External `image_url` remains accepted as input for creation, editing and imports, but is not returned: Mampio downloads it once and stores it, and `picture_url` points to the stored file. When the download fails, the tool still succeeds and the recipe response carries `image_download_error`. Item responses use the same shape across listing, addition, update and checked-state tools. Business errors carry stable JSON `code` and `message` fields. Existing human-readable messages remain in those errors. Each registered MCP call closes its worker's database connections after returning or failing.
 
+## Rate limits
+
+Every tool call counts against the token owner's limits, the same as for the REST API: at most **120 calls per minute** and **5,000 per day**. A call over a limit fails with the tool error `Too many requests, try again in N seconds.` and changes nothing; wait that long, then retry. The MCP server counts on its own, separately from the REST API, and a restart resets the counts. See {doc}`api` for the HTTP behaviour.
+
 ## Collection queries
 
 `list_recipes`, `list_shopping_lists`, `list_shopping_items`, `list_articles` and `list_departments` accept `q`, `limit` and `offset`. They return a page of at most 50 records by default; `limit` can be 1–200. Request further pages by increasing offset until fewer than the requested limit are returned. The result remains an array. Existing clients that require the complete collection must now page through all results.

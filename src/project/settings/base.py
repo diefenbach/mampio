@@ -84,6 +84,10 @@ AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
     "allauth.account.auth_backends.AuthenticationBackend",
 ]
+# nginx is the one proxy in front of the app and appends the address it saw to X-Forwarded-For; the client IP is
+# that last entry, never what the client wrote itself. allauth's sign-in limits and the API's throttles key on it.
+TRUSTED_PROXY_COUNT = 1
+ALLAUTH_TRUSTED_PROXY_COUNT = TRUSTED_PROXY_COUNT
 ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_USER_MODEL_USERNAME_FIELD = None
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
@@ -128,6 +132,15 @@ REST_FRAMEWORK = {
         "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    # One budget per user, shared by the API and the MCP server (mampio.api.throttling); anonymous requests
+    # are limited per client IP. Counts live in the default cache (LocMemCache): per process, reset on restart.
+    "DEFAULT_THROTTLE_CLASSES": [
+        "mampio.api.throttling.BurstRateThrottle",
+        "mampio.api.throttling.SustainedRateThrottle",
+        "rest_framework.throttling.AnonRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {"burst": "120/min", "sustained": "5000/day", "anon": "30/min"},
+    "NUM_PROXIES": TRUSTED_PROXY_COUNT,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 SPECTACULAR_SETTINGS = {
