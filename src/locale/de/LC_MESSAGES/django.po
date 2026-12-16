@@ -1950,3 +1950,16 @@ msgstr "In Swagger ausprobieren"
 
 msgid "Base URL"
 msgstr "Basis-URL"
+
+msgid ""
+"Mampio is <a href=\"%(source_url)s\">open source</a>, built with <a href=\"%(django_url)s\">Django</a>, <span "
+"class=\"nowrap\"><span role=\"img\" aria-label=\"AI\">🤖</span> and <span role=\"img\" aria-label=\"love\">❤️</span>.</span>"
+msgstr ""
+"Mampio ist <a href=\"%(source_url)s\">Open Source</a>, gebaut mit <a href=\"%(django_url)s\">Django</a>, <span "
+"class=\"nowrap\"><span role=\"img\" aria-label=\"KI\">🤖</span> und <span role=\"img\" aria-label=\"Liebe\">❤️</span>.</span>"
+
+msgid "Footer"
+msgstr "Fußzeile"
+
+msgid "Documentation"
+msgstr "Dokumentation"
