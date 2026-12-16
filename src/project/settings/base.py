@@ -128,6 +128,17 @@ REST_FRAMEWORK = {
         "rest_framework.authentication.SessionAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    # One budget per user, shared by the API and the MCP server (mampio.api.throttling); anonymous requests
+    # are limited per client IP. Counts live in the default cache (LocMemCache): per process, reset on restart.
+    "DEFAULT_THROTTLE_CLASSES": [
+        "mampio.api.throttling.BurstRateThrottle",
+        "mampio.api.throttling.SustainedRateThrottle",
+        "rest_framework.throttling.AnonRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {"burst": "120/min", "sustained": "5000/day", "anon": "30/min"},
+    # nginx is the one proxy in front of the app and appends the address it saw to X-Forwarded-For; the client
+    # IP is that last entry, never what the client wrote itself.
+    "NUM_PROXIES": 1,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 SPECTACULAR_SETTINGS = {
