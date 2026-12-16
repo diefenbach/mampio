@@ -12,6 +12,16 @@ Swagger UI is public at `/api/v1/`. The OpenAPI document is at `/api/v1/schema/`
 
 All business actions listed here have MCP equivalents, including detail reads, root deletion, ordering, collection replacement and batch imports. See {doc}`mcp` for tool names and input examples. Automated tests check that every registered REST business action maps to an available MCP tool.
 
+## Rate limits
+
+Each user has one budget for all API requests: at most **120 requests per minute** and **5,000 requests per day**. Anonymous requests, which only the Swagger UI and the OpenAPI document accept, are limited to **30 per minute** per client IP. A request over a limit gets HTTP 429 with a `Retry-After` header giving the seconds to wait, and is not carried out:
+
+```json
+{"detail": "Request was throttled. Expected available in 45 seconds."}
+```
+
+The MCP server applies the same limits per user (see {doc}`mcp`). The counts are kept in memory by each process: the API and the MCP server count separately, and a restart resets them.
+
 ## Collection search and paging
 
 Collection GET routes return JSON arrays as before, with a bounded page of **50 records by default**. Pass `limit` (1–200) and `offset` (0–2,147,483,647) for explicit pages. To read all matches, increase offset by the requested limit until a page contains fewer records than the limit. Filtering happens before paging; results retain their normal stable ordering. An offset beyond the results returns `[]`.
