@@ -4,6 +4,7 @@
 import pytest
 from playwright.sync_api import expect
 
+from list_page import open_item_form
 from mampio.models import Article, Recipe, ShoppingItem, ShoppingList
 from mampio.services import create_recipe
 
@@ -43,6 +44,7 @@ def test_article_suggestions_limit_results_and_search_the_full_catalog(authentic
     shopping_list = ShoppingList.objects.create(user=user, title="Market")
     page = authenticated_page
     page.goto(f"{live_server.url}/lists/{shopping_list.pk}/")
+    open_item_form(page)
     search = page.get_by_role("combobox", name="Item", exact=True)
     search.focus()
     expect(page.locator(".article-suggestions").get_by_role("option")).to_have_count(0)

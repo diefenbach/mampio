@@ -433,6 +433,21 @@ body.editing .btn-group.edit-actions > .btn.edit-only:last-child {
   .planner-day:nth-child(n+5) .recipe-suggestions { inset-inline-start: auto; inset-inline-end: 0; }
 }
 .hide-completed .shopping-item.checked { display: none; }
+/* Add-item form: collapsed to a button; when open the same summary is a close button in the card's corner. */
+.item-form-panel { position: relative; }
+.item-form-toggle { list-style: none; display: inline-block; }
+.item-form-toggle::-webkit-details-marker { display: none; }
+.item-form-toggle:focus-visible { outline: 0; }
+.item-form-toggle:focus-visible > .btn { box-shadow: 0 0 0 .2rem rgba(125, 148, 116, .35); }
+.item-form-panel:not([open]) .item-form-toggle-close,
+.item-form-panel[open] .item-form-toggle-open { display: none; }
+.item-form-panel[open] > .item-form-toggle { position: absolute; top: .6rem; right: .6rem; z-index: 2; }
+/* With scripts, look collapsed from the first paint until list-detail.js has closed the panel (it then adds .is-ready). */
+.js .item-form-panel:not(.is-ready):not(:has(.errorlist)) > .card,
+.js .item-form-panel:not(.is-ready):not(:has(.errorlist)) .item-form-toggle-close { display: none; }
+.js .item-form-panel:not(.is-ready):not(:has(.errorlist)) .item-form-toggle-open { display: inline-block; }
+.js .item-form-panel:not(.is-ready):not(:has(.errorlist)) > .item-form-toggle { position: static; }
+.item-form-toggle-close { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; padding: 0; }
 .drag-handle { cursor: grab; font-size: 1.1rem; line-height: 1; }
 .checkmark { font-size: 1.3rem; }
 input:not([type="radio"]):not([type="checkbox"]):not(.form-control),
@@ -452,6 +467,34 @@ textarea:not(.form-control) {
   background-color: #fffdfb;
   color: var(--ek-ink);
   border-radius: .8rem;
+}
+/* Selects: the same rounded field as the inputs, with a sage chevron instead of the browser's arrow. */
+select:not([multiple]):not([size]),
+.form-select {
+  appearance: none;
+  height: auto;
+  padding: .375rem 2.25rem .375rem .75rem;
+  font-size: 1rem;
+  line-height: 1.5;
+  background-color: #fffdfb;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%235c7354' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m3.5 6 4.5 4.5L12.5 6'/%3E%3C/svg%3E");
+  background-position: right .8rem center;
+  background-repeat: no-repeat;
+  background-size: 14px 14px;
+  cursor: pointer;
+}
+/* An empty first choice ("no department", "choose a recipe") reads as a placeholder. */
+select:has(option[value=""]:checked) { color: var(--bs-secondary-color); }
+select option { color: var(--ek-ink); }
+/* One focus ring for every field: inputs, selects and text areas. */
+input:not([type="radio"]):not([type="checkbox"]):focus,
+select:focus,
+textarea:focus,
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--ek-sage);
+  box-shadow: 0 0 0 .2rem rgba(125, 148, 116, .25);
+  outline: 0;
 }
 .list-icon-choices { display: flex; flex-wrap: wrap; gap: .6rem; }
 .list-icon-choice { position: relative; margin: 0; cursor: pointer; }
@@ -560,8 +603,59 @@ textarea:not(.form-control) {
 .recipe-card-actions .bi { display: flex; line-height: 1; }
 .recipe-card-actions .bi::before { display: block; vertical-align: 0; }
 
-.article-editor-footer, .department-editor-footer { position: sticky; bottom: 1rem; z-index: 4; background: #fffdfb; }
 .editor-line[hidden] { display: none !important; }
+/* Editor side bar: from lg the column becomes a grid of the content and a 10.5 rem side bar column whose card
+   stays sticky while scrolling; narrower screens keep each page's own actions (row from md, phone bar, static buttons).
+   From xl the content keeps the width of col-xl-9 and the side bar is added next to it. */
+.editor-side-actions { display: none; }
+@media (min-width: 992px) {
+  .editor-with-side { display: grid; grid-template-columns: minmax(0, 1fr) 10.5rem; column-gap: 1.5rem; align-content: start; }
+  .editor-with-side > * { grid-column: 1; }
+  .editor-with-side > .list-back-button { justify-self: start; }
+  .editor-with-side .editor-static-actions { display: none !important; }
+  .editor-side-actions,
+  .editor-with-side > .editor-side-actions-slot { display: block; grid-column: 2; grid-row: 1 / span 50; }
+  .editor-side-actions-inner,
+  .editor-side-actions-slot > .action-bar {
+    background: #fffdfb; border: 1px solid var(--ek-line); border-radius: 1rem; box-shadow: 0 .35rem 1.1rem rgba(90, 62, 40, .08);
+    display: flex; flex-direction: column; gap: .5rem; padding: .6rem; position: sticky; top: 1.5rem; margin-top: 3.25rem;
+  }
+  .editor-side-actions-inner .btn,
+  .editor-side-actions-slot > .action-bar > .btn { text-align: left; white-space: nowrap; }
+  .editor-side-actions-inner .bi { margin-right: .35rem; }
+  .editor-side-actions-inner hr { margin: .15rem 0; border-color: var(--ek-line); opacity: 1; }
+  /* The recipe editor's floating pill gives way to the side bar. */
+  .editor-with-side #editor-actions, body:has(.editor-side-actions) .action-bar-spacer { display: none !important; }
+  body:has(.editor-side-actions):has(.action-bar) .app-footer { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+}
+/* Change pill: below lg, with JavaScript, the editors drop their static Save/Cancel and the bottom pill; this pill
+   slides in from the bottom once something changed. Without JavaScript the static buttons stay. */
+.editor-change-pill, .editor-delete-below { display: none; }
+@media (max-width: 991.98px) {
+  .js .editor-static-actions, .js .editor-with-side #editor-actions, .js body:has(.editor-side-actions) .action-bar-spacer { display: none !important; }
+  .js body:has(.editor-side-actions) .app-footer { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+  .js body:has(.has-changes) .app-footer { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
+  .js .editor-delete-below { display: block; margin-bottom: 1.5rem; }
+  .js .editor-change-pill {
+    background: #fffdfb; border-top: 1px solid var(--ek-line); bottom: 0; box-shadow: 0 -.35rem 1.1rem rgba(90, 62, 40, .1);
+    display: flex; gap: .5rem; justify-content: flex-end; left: 0; padding: .6rem .75rem calc(.6rem + env(safe-area-inset-bottom));
+    position: fixed; right: 0; transform: translateY(120%); transition: transform .2s ease, visibility 0s linear .2s; visibility: hidden; z-index: 1030;
+  }
+  .js .editor-change-pill > .btn { flex: 1 1 0; }
+  .js body:has(.has-changes) .editor-change-pill { transform: none; transition: transform .2s ease; visibility: visible; }
+}
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .js .editor-change-pill {
+    border: 1px solid var(--ek-line); border-radius: 999px; bottom: calc(1.25rem + env(safe-area-inset-bottom)); box-shadow: 0 .6rem 1.6rem rgba(90, 62, 40, .16);
+    left: 50%; padding: .4rem; right: auto; transform: translate(-50%, calc(100% + 2rem));
+  }
+  .js .editor-change-pill > .btn { flex: 0 0 auto; }
+  .js body:has(.has-changes) .editor-change-pill { transform: translate(-50%, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .js .editor-change-pill { transition: none !important; } }
+@media (min-width: 1200px) {
+  .row > .col-xl-9.editor-with-side { width: calc(75% + 12rem); }
+}
 .editor-line .editor-drag { cursor: grab; }
 .editor-line textarea { resize: vertical; }
 
@@ -764,6 +858,37 @@ body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-in
   .action-bar.recipe-action-row { flex-wrap: nowrap !important; }
   #recipe-actions > .btn:not(.btn-primary) > span { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 }
+/* Shopping list (mirrors .recipe-action-row): icons only on phones; from md a normal row under the header. */
+@media (max-width: 767.98px) {
+  #list-actions > .btn > span { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  #list-actions > .btn { padding: .55rem .25rem; }
+}
+@media (min-width: 768px) {
+  .action-bar.list-action-row { position: static; transform: none; background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; flex-wrap: nowrap !important; margin: 0 0 1rem !important; }
+  .action-bar.list-action-row > .btn { border: var(--bs-btn-border-width) solid var(--bs-btn-border-color); }
+  body:has(.list-action-row) .app-footer { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+}
+/* Between md and lg the list actions show icons with hidden labels and titles. */
+@media (min-width: 768px) and (max-width: 991.98px) {
+  #list-actions > .btn > span { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+}
+#list-actions > .list-side-add { display: none; }
+/* From lg the list and recipe actions are the editor side bar beside the content (shared rules above); undo the row layout. */
+@media (min-width: 992px) {
+  .editor-with-side > .editor-side-actions-slot > .action-bar {
+    flex-wrap: nowrap !important;
+    background: #fffdfb; border: 1px solid var(--ek-line); border-radius: 1rem; box-shadow: 0 .35rem 1.1rem rgba(90, 62, 40, .08);
+    flex-direction: column !important; gap: .5rem !important; margin: 3rem 0 0 !important; padding: .6rem; position: sticky; top: 1.5rem;
+  }
+  .editor-with-side > .editor-side-actions-slot > .action-bar > .btn-outline-danger { margin: .5rem 0 0 !important; }
+  .editor-with-side > .editor-side-actions-slot > .action-bar > .btn .bi { margin-right: .35rem; }
+  .js .editor-with-side > .editor-side-actions-slot > #list-actions > .list-side-add { display: block; margin-bottom: .5rem; }
+  #list-actions > .list-side-add.is-open { background: var(--ek-sage-dark); border-color: var(--ek-sage-dark); box-shadow: inset 0 .15rem .35rem rgba(0, 0, 0, .18); }
+  /* The side bar's "Add item" replaces the closed form's own button; the close button stays. */
+  .js .editor-with-side .item-form-panel:not([open]) > .item-form-toggle,
+  .js .editor-with-side .item-form-panel:not(.is-ready):not(:has(.errorlist)) > .item-form-toggle { display: none; }
+}
+
 
 /* Home: Today block, week strip, quieter sections below (forge). */
 .home-today-title { font-size: clamp(1.6rem, 4vw, 2.2rem); }

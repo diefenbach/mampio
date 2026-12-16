@@ -3,6 +3,7 @@
 import pytest
 from playwright.sync_api import expect
 
+from list_page import open_item_form
 from mampio.models import Article, ShoppingItem, ShoppingList
 
 
@@ -13,6 +14,7 @@ def open_list(page, user, live_server):
     shopping_list = ShoppingList.objects.create(user=user, title="Groceries")
     ShoppingItem.objects.create(shopping_list=shopping_list, name="Milk", checked=True)
     page.goto(f"{live_server.url}/lists/{shopping_list.pk}/")
+    open_item_form(page)
     return shopping_list
 
 
@@ -22,6 +24,7 @@ def test_first_item_replaces_the_empty_message(authenticated_page, user, live_se
     page.goto(f"{live_server.url}/lists/{shopping_list.pk}/")
     expect(page.get_by_text("No items yet.", exact=True)).to_be_visible()
 
+    open_item_form(page)
     name = page.get_by_role("combobox", name="Item")
     for article in ["Apple", "Bread"]:
         name.fill(article)
@@ -115,11 +118,11 @@ def test_item_validation_errors_are_swapped_into_the_form(authenticated_page, us
     form.evaluate("form => form.noValidate = true")
     form.get_by_label("Item", exact=True).fill("")
     form.get_by_label("Quantity", exact=True).fill("2 litres")
-    form.get_by_role("button", name="Save" if editing else "Add", exact=True).click()
+    page.get_by_role("button", name="Save" if editing else "Add", exact=True).click()
     expect(form).to_contain_text("This field is required.")
     expect(form.get_by_label("Quantity", exact=True)).to_have_value("2 litres")
     form.get_by_label("Item", exact=True).fill("Oat milk")
-    form.get_by_role("button", name="Save" if editing else "Add", exact=True).click()
+    page.get_by_role("button", name="Save" if editing else "Add", exact=True).click()
     expect(page.locator("#items")).to_contain_text("Oat milk")
     if not editing:
         expect(page.locator("#item-form form .errorlist")).to_have_count(0)

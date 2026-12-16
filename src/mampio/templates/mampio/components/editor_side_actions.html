@@ -1,0 +1,31 @@
+{% load i18n %}
+{% comment %} Editor actions: from lg a sticky side bar beside the editor, below lg (with JavaScript) a pill that slides in once
+   something changed; without JavaScript the editor's own Save and Cancel stay. Takes form_id and cancel_url, an optional
+   save_label (create pages say Create), optional add_prefix/add_label/add_title and add2_* for "Add" buttons that click
+   the editor's own add button of that formset prefix, and delete_modal/delete_title for a delete button. {% endcomment %}
+<aside class="editor-side-actions" aria-label="{% translate 'Actions' %}" data-editor-changes data-discard="{% translate 'Discard' %}">
+  <div class="editor-side-actions-inner">
+    <button type="submit" form="{{ form_id }}" class="btn btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i> {% if save_label %}{{ save_label }}{% else %}{% translate "Save" %}{% endif %}</button>
+    <a href="{{ cancel_url }}" class="btn btn-outline-secondary" data-editor-cancel><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Cancel" %}</a>
+    {% if add_prefix %}
+      <hr>
+      <button type="button" class="btn btn-outline-secondary" data-editor-add-proxy="{{ add_prefix }}" disabled aria-label="{{ add_title }}" title="{{ add_title }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{ add_label }}</button>
+      {% if add2_prefix %}<button type="button" class="btn btn-outline-secondary" data-editor-add-proxy="{{ add2_prefix }}" disabled aria-label="{{ add2_title }}" title="{{ add2_title }}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{ add2_label }}</button>{% endif %}
+    {% endif %}
+    {% if delete_modal %}
+      <hr>
+      <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#{{ delete_modal }}" aria-label="{{ delete_title }}" title="{{ delete_title }}"><i class="bi bi-trash" aria-hidden="true"></i> {% translate "Delete" %}</button>
+    {% endif %}
+  </div>
+</aside>
+{# Below lg, with JavaScript: no static Save/Cancel; this pill slides in at the bottom once something changed (editor-changes.js marks the form .has-changes). #}
+<div class="editor-change-pill" role="group" aria-label="{% translate 'Unsaved changes' %}">
+  <button type="button" class="btn btn-outline-secondary" data-editor-cancel data-editor-discard><i class="bi bi-x-lg" aria-hidden="true"></i> {% translate "Discard" %}</button>
+  <button type="submit" form="{{ form_id }}" class="btn btn-primary"><i class="bi bi-check-lg" aria-hidden="true"></i> {% if save_label %}{{ save_label }}{% else %}{% translate "Save" %}{% endif %}</button>
+</div>
+{% if delete_modal %}
+  {# Below lg the delete action that the bottom pill used to carry sits at the end of the page. #}
+  <div class="editor-delete-below">
+    <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#{{ delete_modal }}"><i class="bi bi-trash" aria-hidden="true"></i> {{ delete_title }}</button>
+  </div>
+{% endif %}

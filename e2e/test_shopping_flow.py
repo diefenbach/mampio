@@ -6,6 +6,8 @@ import re
 import pytest
 from playwright.sync_api import expect
 
+from list_page import open_item_form
+
 
 def show_edit_actions(page):
     page.get_by_role("button", name="Edit", exact=True).click()
@@ -35,10 +37,11 @@ def test_saved_articles_are_suggested_and_can_be_renamed(authenticated_page):
     page.get_by_role("link", name="New list").click()
     page.locator("input[name=title]").fill("Vorrat")
     page.locator("input[name=date]").fill("2026-11-01")
-    page.get_by_role("button", name="Save").click()
+    page.get_by_role("button", name="Create", exact=True).click()
     page.wait_for_load_state("domcontentloaded")
+    open_item_form(page)
     page.get_by_role("combobox", name="Item").fill("Naturtofu")
-    page.get_by_role("button", name="Add").click()
+    page.get_by_role("button", name="Add", exact=True).click()
     expect(page.locator(".shopping-item", has_text="Naturtofu")).to_be_visible()
 
     open_settings(page)
@@ -47,7 +50,7 @@ def test_saved_articles_are_suggested_and_can_be_renamed(authenticated_page):
     name = page.get_by_label("Article", exact=True)
     expect(name).to_have_value("Naturtofu")
     name.fill("Räuchertofu")
-    page.locator(".article-editor-footer").get_by_role("button", name="Save", exact=True).click()
+    page.locator(".editor-side-actions").get_by_role("button", name="Save", exact=True).click()
     expect(page.get_by_role("alert").filter(has_text="Articles updated.")).to_be_visible()
     expect(page.get_by_label("Article", exact=True)).to_have_value("Räuchertofu")
 
@@ -64,11 +67,12 @@ def test_article_suggestions_open_at_the_start_of_the_input(authenticated_page):
     page.get_by_role("link", name="New list").click()
     page.locator("input[name=title]").fill("Vorrat")
     page.locator("input[name=date]").fill("2026-11-01")
-    page.get_by_role("button", name="Save").click()
+    page.get_by_role("button", name="Create", exact=True).click()
     page.wait_for_load_state("domcontentloaded")
+    open_item_form(page)
     name = page.get_by_role("combobox", name="Item")
     name.fill("Avocado")
-    page.get_by_role("button", name="Add").click()
+    page.get_by_role("button", name="Add", exact=True).click()
     expect(page.locator('#articles option[value="Avocado"]')).to_have_count(1)
     expect(name).to_be_focused()
 
@@ -93,7 +97,7 @@ def test_articles_return_to_the_page_they_were_opened_from(authenticated_page):
     page.get_by_role("link", name="New list").click()
     page.locator("input[name=title]").fill("Vorrat")
     page.locator("input[name=date]").fill("2026-11-01")
-    page.get_by_role("button", name="Save").click()
+    page.get_by_role("button", name="Create", exact=True).click()
     page.wait_for_load_state("domcontentloaded")
     open_settings(page)
     page.get_by_role("link", name="Edit articles", exact=True).click()
@@ -109,18 +113,18 @@ def test_articles_return_to_the_page_they_were_opened_from(authenticated_page):
 
 @pytest.mark.e2e
 @pytest.mark.django_db(transaction=True)
-def test_article_editor_save_stays_at_the_bottom_on_a_phone(authenticated_page):
+def test_article_editor_saves_from_the_change_pill_on_a_phone(authenticated_page):
     page = authenticated_page
     page.set_viewport_size({"width": 390, "height": 844})
     open_settings(page)
     page.get_by_role("link", name="Edit articles", exact=True).click()
-    page.get_by_role("button", name="Add article", exact=True).click()
+    page.get_by_role("button", name="Add article", exact=True).first.click()
     page.get_by_label("Article", exact=True).fill("Apfel")
-    footer = page.locator(".article-editor-footer")
-    expect(footer).to_have_css("position", "sticky")
-    expect(footer.get_by_role("button", name="Save", exact=True)).to_be_visible()
+    pill = page.locator(".editor-change-pill")
+    expect(pill).to_have_css("position", "fixed")
+    expect(pill.get_by_role("button", name="Save", exact=True)).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-    footer.get_by_role("button", name="Save", exact=True).click()
+    pill.get_by_role("button", name="Save", exact=True).click()
     expect(page.get_by_role("alert").filter(has_text="Articles updated.")).to_be_visible()
     expect(page.get_by_label("Article", exact=True)).to_have_value("Apfel")
 
@@ -133,12 +137,13 @@ def test_user_can_create_and_check_an_item(authenticated_page):
     page.get_by_role("link", name="New list").click()
     page.locator("input[name=title]").fill("Asiatische Erdnuss-Tofu-Pfanne")
     page.locator("input[name=date]").fill("2026-10-30")
-    page.get_by_role("button", name="Save").click()
+    page.get_by_role("button", name="Create", exact=True).click()
     page.wait_for_load_state("domcontentloaded")
+    open_item_form(page)
 
     page.get_by_role("combobox", name="Item").fill("Naturtofu")
     page.get_by_label("Quantity").fill("400 g")
-    page.get_by_role("button", name="Add").click()
+    page.get_by_role("button", name="Add", exact=True).click()
 
     item = page.locator(".shopping-item", has_text="Naturtofu")
     item.wait_for()
@@ -154,17 +159,18 @@ def test_adding_the_same_item_again_shows_both_quantities(authenticated_page):
     page.get_by_role("link", name="New list").click()
     page.locator("input[name=title]").fill("Getränke")
     page.locator("input[name=date]").fill("2026-11-01")
-    page.get_by_role("button", name="Save").click()
+    page.get_by_role("button", name="Create", exact=True).click()
     page.wait_for_load_state("domcontentloaded")
+    open_item_form(page)
 
     page.get_by_role("combobox", name="Item").fill("Milch")
     page.get_by_role("textbox", name="Quantity").fill("1 l")
-    page.get_by_role("button", name="Add").click()
+    page.get_by_role("button", name="Add", exact=True).click()
     expect(page.locator(".shopping-item", has_text="Milch")).to_contain_text("1 l")
 
     page.get_by_role("combobox", name="Item").fill("Milch")
     page.get_by_role("textbox", name="Quantity").fill("500 ml")
-    page.get_by_role("button", name="Add").click()
+    page.get_by_role("button", name="Add", exact=True).click()
 
     items = page.locator(".shopping-item", has_text="Milch")
     expect(items).to_have_count(1)
@@ -173,7 +179,7 @@ def test_adding_the_same_item_again_shows_both_quantities(authenticated_page):
 
     page.get_by_role("combobox", name="Item").fill("Milch")
     page.get_by_role("textbox", name="Quantity").fill("1 l")
-    page.get_by_role("button", name="Add").click()
+    page.get_by_role("button", name="Add", exact=True).click()
     expect(items).to_contain_text("2 l, 500 ml")
 
 
@@ -186,6 +192,7 @@ def test_moving_to_quantity_right_after_adding_keeps_the_typed_quantity(authenti
     shopping_list = ShoppingList.objects.create(user=user, title="Getränke")
     page = authenticated_page
     page.goto(f"{live_server.url}/lists/{shopping_list.pk}/")
+    open_item_form(page)
     # A user who moves to Quantity before the next frame, as a slow machine lets them do.
     page.evaluate("""() => document.addEventListener("htmx:oobAfterSwap", (event) => {
         if (event.detail.target.id === "item-form") {
@@ -194,7 +201,7 @@ def test_moving_to_quantity_right_after_adding_keeps_the_typed_quantity(authenti
     })""")
 
     page.get_by_role("combobox", name="Item").fill("Milch")
-    page.get_by_role("button", name="Add").click()
+    page.get_by_role("button", name="Add", exact=True).click()
     expect(page.locator(".shopping-item", has_text="Milch")).to_be_visible()
     page.evaluate("() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))")
     page.keyboard.type("500 ml")
@@ -299,7 +306,8 @@ def test_edit_mode_starts_off_and_resets_when_the_page_reloads(authenticated_pag
     expect(item.get_by_role("button", name="Move", exact=True)).to_have_count(0)
     expect(item.get_by_role("button", name="Edit item")).to_have_count(0)
     expect(item.get_by_role("button", name="Toggle completed")).to_be_visible()
-    expect(page.get_by_role("button", name="Add")).to_be_visible()
+    open_item_form(page)
+    expect(page.get_by_role("button", name="Add", exact=True)).to_be_visible()
     expect(page.get_by_role("button", name="Edit", exact=True)).to_have_count(0)
     expect(page.get_by_role("link", name="Edit list")).to_be_visible()
 
@@ -514,7 +522,7 @@ def test_user_can_save_calories_protein_and_preparation_time(authenticated_page)
     page.get_by_label("Calories (kcal)").fill("450")
     page.get_by_label("Protein (g)").fill("12")
     page.get_by_label("Preparation time (min)").fill("25")
-    page.get_by_role("button", name="Save").click()
+    page.get_by_role("button", name="Create", exact=True).click()
     expect(page.get_by_role("heading", name="Pancakes")).to_be_visible()
     expect(page.get_by_text("450 kcal")).to_be_visible()
     expect(page.get_by_text("12 g protein")).to_be_visible()
@@ -580,14 +588,14 @@ def test_recipe_ingredients_can_be_added_to_a_new_list(authenticated_page):
     page.get_by_role("link", name="New recipe").click()
     page.get_by_label("Title").fill("Pancakes")
     page.get_by_label("Description").fill("Sunday breakfast")
-    page.get_by_role("button", name="Save").click()
+    page.get_by_role("button", name="Create", exact=True).click()
     expect(page.get_by_role("heading", name="Pancakes")).to_be_visible()
 
     page.get_by_role("link", name="Edit recipe", exact=True).click()
-    page.get_by_role("button", name="Add ingredient", exact=True).click()
+    page.get_by_role("button", name="Add ingredient", exact=True).first.click()
     page.get_by_label("Ingredient", exact=True).fill("Flour")
     page.get_by_label("Quantity", exact=True).fill("200 g")
-    page.get_by_role("button", name="Add step", exact=True).click()
+    page.get_by_role("button", name="Add step", exact=True).first.click()
     page.get_by_label("Step", exact=True).fill("Mix the batter")
     page.get_by_role("button", name="Save", exact=True).first.click()
     expect(page.locator("#ingredients")).to_contain_text("Flour")

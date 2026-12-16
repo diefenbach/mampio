@@ -4,6 +4,8 @@
 <html lang="{{ LANGUAGE_CODE }}">
 <head>
   <meta charset="utf-8">
+  {# Marks a browser that runs scripts before the first paint, so CSS can start enhanced widgets in their scripted state. #}
+  <script>document.documentElement.classList.add("js");</script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Mampio{% endblock %}</title>
   <link rel="icon" href="{% static 'mampio/logo.png' %}" type="image/png">

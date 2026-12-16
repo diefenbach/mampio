@@ -49,7 +49,7 @@ def test_a_dropped_image_is_previewed_and_uploaded_with_the_new_recipe(authentic
     expect(zone.locator("[data-image-preview-name]")).to_have_text("dropped.png")
     expect(zone.get_by_text("Drag an image here or choose one")).to_be_hidden()
     page.get_by_label("Title", exact=True).fill("Dropped soup")
-    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("button", name="Create", exact=True).click()
     expect(page.get_by_role("heading", name="Dropped soup", exact=True)).to_be_visible()
     recipe = Recipe.objects.get(user=user, title="Dropped soup")
     assert recipe.image.name.startswith("recipes/dropped")
@@ -82,7 +82,7 @@ def test_a_chosen_image_can_be_removed_before_saving(authenticated_page, user, l
     expect(field).to_be_focused()
     assert field.evaluate("input => input.files.length") == 0
     page.get_by_label("Title", exact=True).fill("Plain soup")
-    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("button", name="Create", exact=True).click()
     expect(page.get_by_role("heading", name="Plain soup", exact=True)).to_be_visible()
     assert not Recipe.objects.get(user=user, title="Plain soup").image
 

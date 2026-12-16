@@ -5,7 +5,7 @@ let activeEditor = null;
 
 function bindCollectionEditor() {
   const editor = document.querySelector(
-    "#recipe-editor-form, #list-editor-form, #article-editor-form, #department-editor-form",
+    "#recipe-editor-form, #list-editor-form, #article-editor-form, #department-editor-form, #recipe-create-form, #list-create-form",
   );
   if (!editor) {
     activeEditor = null;
@@ -99,6 +99,7 @@ function bindCollectionEditor() {
           onEnd() {
             reorder();
             state.dirty = true;
+            editor.dispatchEvent(new CustomEvent("mampio:reordered"));
           },
         })
       : null;
@@ -107,6 +108,18 @@ function bindCollectionEditor() {
     });
     reorder();
   }
+}
+
+/** Forget the unsaved state of `editor`, so leaving or reloading it asks nothing. */
+export function markEditorClean(editor) {
+  const state = boundEditors.get(editor);
+  if (state) state.dirty = false;
+}
+
+/** Set whether `editor` holds unsaved changes (editor-changes.js compares with the loaded state). */
+export function setEditorDirty(editor, dirty) {
+  const state = boundEditors.get(editor);
+  if (state) state.dirty = dirty;
 }
 
 function hasUnsavedChanges() {

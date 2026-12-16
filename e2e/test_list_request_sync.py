@@ -4,6 +4,7 @@
 import pytest
 from playwright.sync_api import expect
 
+from list_page import open_item_form
 from mampio.models import ShoppingItem, ShoppingList
 
 
@@ -15,6 +16,7 @@ def test_pending_add_does_not_overwrite_a_later_toggle(authenticated_page, user,
     milk = ShoppingItem.objects.create(shopping_list=shopping_list, name="Milk")
     page = authenticated_page
     page.goto(f"{live_server.url}/lists/{shopping_list.pk}/")
+    open_item_form(page)
     held = []
     page.route(f"**/lists/{shopping_list.pk}/items/", lambda route: held.append(route))
 
@@ -43,6 +45,7 @@ def test_add_during_a_pending_toggle_is_sent_after_it(authenticated_page, user, 
     milk = ShoppingItem.objects.create(shopping_list=shopping_list, name="Milk")
     page = authenticated_page
     page.goto(f"{live_server.url}/lists/{shopping_list.pk}/")
+    open_item_form(page)
     held = []
     page.route(f"**/lists/{shopping_list.pk}/items/{milk.pk}/**", lambda route: held.append(route))
 
