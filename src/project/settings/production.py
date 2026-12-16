@@ -4,7 +4,9 @@ missing.
 
 import os
 
+import sentry_sdk
 from django.core.exceptions import ImproperlyConfigured
+from sentry_sdk.integrations.django import DjangoIntegration
 
 from .base import *  # noqa: F403
 from .base import SRC_DIR, postgres_database_from_environment
@@ -61,3 +63,15 @@ LOGGING = {
     # Django's default config sets its logger to INFO; keep it at WARNING like the rest.
     "loggers": {"django": {"level": "WARNING"}},
 }
+
+# Error monitoring, only when a DSN is set. The MCP server loads these settings too, so it reports to the same
+# project. Sentry's logging integration only adds to the handlers above: errors still reach stderr.
+SENTRY_DSN = os.environ.get("SENTRY_DSN", "").strip()
+if SENTRY_DSN:
+    sentry_sdk.init(
+        dsn=SENTRY_DSN,
+        environment=os.environ.get("SENTRY_ENVIRONMENT", "").strip() or "production",
+        integrations=[DjangoIntegration()],
+        send_default_pii=False,
+        traces_sample_rate=0.05,
+    )
