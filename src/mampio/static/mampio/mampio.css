@@ -27,6 +27,7 @@
 
 :root {
   --ek-cream: #fbf6ef;
+  --ek-paper: #fffdfb;
   --ek-ink: #3e4a38;
   --ek-sage: #7d9474;
   --ek-sage-dark: #5c7354;
@@ -37,6 +38,10 @@ body {
   background: var(--ek-cream);
   color: var(--ek-ink);
   font-family: Nunito, system-ui, sans-serif;
+  /* A column at least as tall as the window, so the footer below sits at the bottom of short pages. */
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
 }
 h1, h2, .navbar-brand { color: var(--ek-sage-dark); font-family: Fraunces, Georgia, serif; font-weight: 560; }
 .navbar {
@@ -726,7 +731,7 @@ textarea:not(.form-control) {
   .cook-nav-button .bi, .cook-nav-button .bi::before { display: block; line-height: 1; vertical-align: 0; }
 }
 /* Footer on every app page: the website and its legal notice. Pages with the fixed action bar keep it clear of the bar. */
-.app-footer { padding: 1.5rem 0 calc(1.5rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--ek-line); font-size: .875rem; }
+.app-footer { margin-top: auto; padding: 1.5rem 0 calc(1.5rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--ek-line); background: var(--ek-paper); font-size: .875rem; }
 .app-footer a { color: var(--bs-secondary-color); }
 .app-footer a:hover { color: var(--ek-ink); }
 .app-footer .language-switch { display: flex; gap: 1rem; }

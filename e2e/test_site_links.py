@@ -56,3 +56,16 @@ def test_form_error_alert_has_even_padding(page, live_server, user):
     top_gap = errors_box["y"] - alert_box["y"]
     bottom_gap = alert_box["y"] + alert_box["height"] - (errors_box["y"] + errors_box["height"])
     assert abs(top_gap - bottom_gap) <= 1
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_footer_is_set_off_on_paper_down_to_the_bottom_of_a_short_page(page, live_server, width):
+    page.set_viewport_size({"width": width, "height": 1200})
+    page.goto(f"{live_server.url}/accounts/password/reset/")
+
+    footer = page.locator("footer.app-footer")
+    expect(footer).to_have_css("background-color", "rgb(255, 253, 251)")
+    box = footer.bounding_box()
+    assert box is not None
+    assert box["x"] == 0 and box["width"] == width
+    assert box["y"] + box["height"] == pytest.approx(1200, abs=1)
