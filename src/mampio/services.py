@@ -26,6 +26,7 @@ from django.db.models import CharField, Exists, F, Manager, Max, Model, OuterRef
 from django.utils import timezone
 from django.utils.text import slugify
 from django.utils.translation import gettext as _, override
+from rest_framework.authtoken.models import Token
 
 from accounts.models import User
 
@@ -607,6 +608,23 @@ def unshare_recipe(user: User, *, recipe_id: int) -> Recipe:
         recipe.share_token = None
         recipe.save(update_fields=["share_token"])
     return recipe
+
+
+def api_token(user: User) -> Token | None:
+    """Return the user's personal token for the API and the MCP server, or None when there is none."""
+    return Token.objects.filter(user=user).first()
+
+
+@transaction.atomic
+def create_api_token(user: User) -> Token:
+    """Give the user a new personal token; an existing one is deleted and stops working at once."""
+    Token.objects.filter(user=user).delete()
+    return Token.objects.create(user=user)
+
+
+def revoke_api_token(user: User) -> None:
+    """Delete the user's personal token, so the API and the MCP server no longer accept it."""
+    Token.objects.filter(user=user).delete()
 
 
 @transaction.atomic

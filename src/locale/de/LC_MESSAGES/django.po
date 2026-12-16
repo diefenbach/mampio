@@ -1842,3 +1842,39 @@ msgstr "Website"
 
 msgid "Feedback"
 msgstr "Feedback"
+
+msgid "API & assistants"
+msgstr "API & Assistenten"
+
+msgid "Connect an AI assistant such as Claude or ChatGPT, or your own scripts, to your lists, recipes and meal plan. They sign in with your personal token."
+msgstr "Verbinde einen KI-Assistenten wie Claude oder ChatGPT oder deine eigenen Skripte mit deinen Listen, Rezepten und deinem Essensplan. Sie melden sich mit deinem persönlichen Token an."
+
+msgid "Personal token"
+msgstr "Persönliches Token"
+
+msgid "Show"
+msgstr "Anzeigen"
+
+msgid "Hide"
+msgstr "Verbergen"
+
+msgid "Copy"
+msgstr "Kopieren"
+
+msgid "Created on %(created)s."
+msgstr "Erstellt am %(created)s."
+
+msgid "A new token replaces this one, and this one stops working at once. Update every assistant and script that uses it."
+msgstr "Ein neues Token ersetzt dieses, und dieses funktioniert sofort nicht mehr. Aktualisiere jeden Assistenten und jedes Skript, das es verwendet."
+
+msgid "Create new token"
+msgstr "Neues Token erstellen"
+
+msgid "Delete token"
+msgstr "Token löschen"
+
+msgid "You have no token yet. Create one to connect an assistant or a script; you can delete it at any time."
+msgstr "Du hast noch kein Token. Erstelle eins, um einen Assistenten oder ein Skript zu verbinden; du kannst es jederzeit löschen."
+
+msgid "Create token"
+msgstr "Token erstellen"

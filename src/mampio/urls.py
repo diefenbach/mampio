@@ -23,6 +23,7 @@ urlpatterns = [
     path("recipes/reorder/", recipe_views.RecipeReorderView.as_view(), name="recipe-reorder"),
     path("recipes/new/", recipe_views.RecipeCreateView.as_view(), name="recipe-create"),
     path("settings/", settings_views.SettingsView.as_view(), name="settings"),
+    path("settings/api-token/", settings_views.ApiTokenView.as_view(), name="settings-api-token"),
     path("account/delete/", account_views.AccountDeleteView.as_view(), name="account-delete"),
     path("import/", views.ImportView.as_view(), name="import-json"),
     path("export/", views.ExportView.as_view(), name="export-json"),

@@ -1,5 +1,5 @@
 {% extends "mampio/base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% block title %}{% translate "Settings" %} · Mampio{% endblock %}
 {% block content %}
 <h1 class="home-today-title mb-4">{% translate "Settings" %}</h1>
@@ -58,6 +58,47 @@
     </div>
   </section>
 
+  {% partialdef api_card inline %}
+  <section class="card settings-card settings-card-wide" id="settings-api" aria-labelledby="settings-api-title" data-api-card{% if api_token_revealed %} data-revealed{% endif %}>
+    <div class="card-body">
+      <h2 id="settings-api-title" class="settings-card-title"><i class="bi bi-plug" aria-hidden="true"></i> {% translate "API & assistants" %}</h2>
+      <p class="text-secondary small">{% translate "Connect an AI assistant such as Claude or ChatGPT, or your own scripts, to your lists, recipes and meal plan. They sign in with your personal token." %}</p>
+
+      <h3 class="settings-subtitle">{% translate "Personal token" %}</h3>
+      {% if api_token %}
+        <div class="api-token-row">
+          <code class="api-token" data-api-token="{{ api_token.key }}" data-api-token-value>••••••••••••••••••••</code>
+          <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-sm btn-outline-secondary" type="button" data-api-token-toggle data-show-label="{% translate 'Show' %}" data-hide-label="{% translate 'Hide' %}">
+              <i class="bi bi-eye" aria-hidden="true"></i> <span data-api-token-toggle-label>{% translate "Show" %}</span>
+            </button>
+            <button class="btn btn-sm btn-outline-secondary" type="button" data-api-copy="{{ api_token.key }}" data-copied-label="{% translate 'Copied' %}">
+              <i class="bi bi-clipboard" aria-hidden="true"></i> <span data-api-copy-label>{% translate "Copy" %}</span>
+            </button>
+          </div>
+        </div>
+        <p class="text-secondary small mt-2 mb-3">{% blocktranslate with created=api_token.created|date:"DATE_FORMAT" %}Created on {{ created }}.{% endblocktranslate %}</p>
+        <div class="alert alert-warning small py-2" role="note">
+          <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+          {% translate "A new token replaces this one, and this one stops working at once. Update every assistant and script that uses it." %}
+        </div>
+        <form class="d-flex flex-wrap gap-2" method="post" action="{% url 'mampio:settings-api-token' %}" hx-post="{% url 'mampio:settings-api-token' %}" hx-target="#settings-api" hx-swap="outerHTML">
+          {% csrf_token %}
+          <button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="create"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> {% translate "Create new token" %}</button>
+          <button class="btn btn-sm btn-outline-danger" type="submit" name="action" value="revoke"><i class="bi bi-trash" aria-hidden="true"></i> {% translate "Delete token" %}</button>
+        </form>
+      {% else %}
+        <p class="small">{% translate "You have no token yet. Create one to connect an assistant or a script; you can delete it at any time." %}</p>
+        <form method="post" action="{% url 'mampio:settings-api-token' %}" hx-post="{% url 'mampio:settings-api-token' %}" hx-target="#settings-api" hx-swap="outerHTML">
+          {% csrf_token %}
+          <button class="btn btn-sm btn-primary" type="submit" name="action" value="create"><i class="bi bi-key" aria-hidden="true"></i> {% translate "Create token" %}</button>
+        </form>
+      {% endif %}
+
+    </div>
+  </section>
+  {% endpartialdef %}
+
   <section class="card settings-card" aria-labelledby="settings-account-title">
     <div class="card-body">
       <h2 id="settings-account-title" class="settings-card-title"><i class="bi bi-person" aria-hidden="true"></i> {% translate "Account" %}</h2>
@@ -73,3 +114,4 @@
   </section>
 </div>
 {% endblock %}
+{% block scripts %}<script type="module" src="{% static 'mampio/api-token.js' %}"></script>{% endblock %}

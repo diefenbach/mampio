@@ -1,0 +1,44 @@
+"""Browser tests of the API card on the settings page: creating, revealing, copying, replacing and deleting the
+personal token."""
+
+import pytest
+from playwright.sync_api import expect
+from rest_framework.authtoken.models import Token
+
+pytestmark = [pytest.mark.e2e, pytest.mark.django_db(transaction=True)]
+
+
+def test_new_token_is_shown_hidden_again_and_copied(authenticated_page, live_server, user):
+    page = authenticated_page
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=live_server.url)
+    page.goto(f"{live_server.url}/settings/")
+    card = page.locator("#settings-api")
+
+    card.get_by_role("button", name="Create token").click()
+    expect(card.get_by_role("button", name="Delete token")).to_be_visible()
+    key = Token.objects.get(user=user).key
+    expect(card.locator("[data-api-token]")).to_have_text(key)
+
+    card.get_by_role("button", name="Hide").click()
+    expect(card.locator("[data-api-token]")).not_to_contain_text(key)
+    expect(card.get_by_role("button", name="Show")).to_be_visible()
+
+    card.get_by_role("button", name="Copy", exact=True).first.click()
+    expect(card.get_by_role("button", name="Copied")).to_be_visible()
+    assert page.evaluate("navigator.clipboard.readText()") == key
+
+
+def test_a_new_token_replaces_the_old_one_and_delete_removes_it(authenticated_page, live_server, user):
+    old = Token.objects.create(user=user).key
+    page = authenticated_page
+    page.goto(f"{live_server.url}/settings/")
+    card = page.locator("#settings-api")
+    expect(card).to_contain_text("stops working at once")
+
+    card.get_by_role("button", name="Create new token").click()
+    expect(card.locator("[data-api-token]")).not_to_have_text(old)
+    expect(card.locator("[data-api-token]")).to_have_text(Token.objects.get(user=user).key)
+
+    card.get_by_role("button", name="Delete token").click()
+    expect(card.get_by_role("button", name="Create token")).to_be_visible()
+    assert not Token.objects.filter(user=user).exists()
