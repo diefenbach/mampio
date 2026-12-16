@@ -1,4 +1,5 @@
-"""Rate limits: per user on the REST API and the MCP server, per client IP for anonymous API requests."""
+"""Rate limits: per user on the REST API and the MCP server, per client IP for anonymous API requests and for
+failed sign-ins."""
 
 from types import SimpleNamespace
 
@@ -93,3 +94,20 @@ def test_the_mcp_call_after_the_limit_fails_and_other_users_go_on(user, other_us
         list_shopping_lists(ctx=ctx)
 
     assert list_shopping_lists(ctx=mcp_context(other_user)) == []
+
+
+def failed_login(client, email, forwarded_for):
+    response = client.post(
+        reverse("account_login"), {"login": email, "password": "wrong-password"}, HTTP_X_FORWARDED_FOR=forwarded_for,
+    )
+    return "Too many failed login attempts" in response.content.decode()
+
+
+def test_failed_logins_are_limited_per_forwarded_client_ip(client):
+    # allauth allows 10 failed logins a minute per IP; a new email each time keeps its per-email limit out of the way.
+    for n in range(10):
+        assert not failed_login(client, f"guess{n}@example.com", "203.0.113.1")
+
+    assert failed_login(client, "guess10@example.com", "203.0.113.1")
+    assert failed_login(client, "guess11@example.com", "198.51.100.7, 203.0.113.1")
+    assert not failed_login(client, "guess12@example.com", "203.0.113.2")
