@@ -84,6 +84,8 @@ The user menu holds **Settings**, **Help** and **Log out**. The settings page ha
 
 Open **Help** in the user menu. Its first section, **Connect an AI assistant**, shows in one tab per client how to connect Mampio: **Claude Code**, **Claude Desktop**, **Codex**, **ChatGPT** (a private custom GPT with an action), **Other MCP client**, and the **REST API**. The examples contain the real addresses of this installation and show `<your-token>` in place of the token. With a token, **Show** puts it into the examples (and **Hide** takes it out again); without one, a link leads to the settings to create it. The page remembers the last tab in the browser. See {doc}`mcp` and {doc}`api`.
 
+The second section, **Keyboard shortcuts**, lists the keys of the recipe page and the [cooking mode](#cooking-mode) in the interface language (**C** and **D** in English, **K** and **F** in German, the same letters the buttons show), and the arrow keys, Enter and Esc for the suggestions while you type an article on a shopping list or a recipe in the meal planner.
+
 ## Deleting your account
 
 Open **Settings** in the user menu and choose **Delete account**. The page lists what is removed for good: shopping lists and their items, articles, departments, recipes with uploaded images, the meal plan, API tokens and MCP access, and the account itself. It cannot be undone, so export your lists and recipes as JSON first if you want to keep them.

@@ -872,4 +872,9 @@ body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-in
 .api-client-tabs .nav-link.active { background: var(--ek-sage-dark); border-color: var(--ek-sage-dark); color: #fff; }
 .api-steps { padding-left: 1.2rem; margin-bottom: .75rem; }
 .api-steps li { margin-bottom: .25rem; }
+.shortcut-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem 2rem; }
+.shortcut-list { display: grid; grid-template-columns: max-content 1fr; align-items: baseline; gap: .4rem .75rem; margin: 0; }
+.shortcut-list dt { font-weight: 400; white-space: nowrap; }
+.shortcut-list dd { margin: 0; }
+.shortcut-list kbd { display: inline-block; min-width: 1.6rem; padding: .1rem .4rem; border: 1px solid var(--ek-line); border-bottom-width: 2px; border-radius: .35rem; background: #fff; color: var(--ek-ink); font-family: var(--bs-font-monospace); font-size: .8rem; text-align: center; box-shadow: none; }
 .public-recipe-cta { background-color: #fffdfb; border-top: .35rem solid var(--ek-blush) !important; }
