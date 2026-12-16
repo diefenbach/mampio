@@ -312,7 +312,7 @@ def test_planner_uses_german_translations(client, user):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("uploaded_picture", [False, True])
-def test_planner_search_data_only_includes_owned_titles_and_pictures(
+def test_planner_search_data_includes_owned_titles_descriptions_ingredients_and_pictures(
     client, user, other_user, uploaded_picture
 ):
     recipe = create_recipe(
@@ -349,10 +349,12 @@ def test_planner_search_data_only_includes_owned_titles_and_pictures(
     # The image URL could not be downloaded (no network in tests), so only an upload is shown.
     assert document["picture_url"] == ("/media/recipes/uploaded-soup.png" if uploaded_picture else "")
     assert "https://example.com/soup.jpg" not in content
-    text = document["text"]
-    assert text == recipe.title
-    for term in (recipe.description, "Onion", "200 g", "Simmer slowly."):
-        assert term not in text
+    assert document["text"] == recipe.title
+    # The picker matches the same fields as the recipe list search, but not quantities or steps.
+    assert document["description"] == "Fresh vegetables"
+    assert document["ingredients"] == ["Onion"]
+    for term in ("200 g", "Simmer slowly."):
+        assert term not in data.group(1)
     for term in ("Private recipe", "Private description", "Private ingredient", "Private instructions"):
         assert term not in content
     assert "https://example.com/private-recipe.jpg" not in content
@@ -396,16 +398,24 @@ def test_planner_week_loads_the_recipe_catalog_once_for_all_day_forms(client, us
 
     def recipe_queries(count):
         user.recipes.all().delete()
-        recipes = [create_recipe(user, title=f"Recipe {index}") for index in range(count)]
+        recipes = [
+            create_recipe(user, title=f"Recipe {index}", ingredients=[{"name": "Salt"}, {"name": "Pepper"}])
+            for index in range(count)
+        ]
         with CaptureQueriesContext(connection) as queries:
             content = client.get(reverse("mampio:planner"), {"week": week.isoformat()}).content.decode()
         assert content.count(f'<option value="{recipes[-1].pk}">') == 21
-        return [query["sql"] for query in queries if 'FROM "shopping_recipe"' in query["sql"]]
+        assert content.count('"Pepper"') == count
+        return [
+            query["sql"]
+            for query in queries
+            if 'FROM "shopping_recipe"' in query["sql"] or 'FROM "shopping_recipeingredient"' in query["sql"]
+        ]
 
     one, five = recipe_queries(1), recipe_queries(5)
     assert len(one) == len(five)
-    # One query for the 21 meal selects, one for the autocomplete data.
-    assert len(five) == 2
+    # One query for the 21 meal selects, one for the autocomplete data and one for its ingredients.
+    assert len(five) == 3
 
 
 @pytest.mark.django_db

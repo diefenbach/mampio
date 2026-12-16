@@ -227,12 +227,12 @@ def test_duplicate_titles_select_the_chosen_recipe_id(authenticated_page, user):
 
 @pytest.mark.e2e
 @pytest.mark.django_db(transaction=True)
-def test_planner_searches_only_titles_and_combines_terms(authenticated_page, user, other_user):
+def test_planner_searches_titles_descriptions_and_ingredients(authenticated_page, user, other_user):
     recipe = create_recipe(
         user,
         title="Weeknight bowl",
         description="Cremiges Sommergericht",
-        ingredients=[{"name": "Kichererbsen", "quantity": "200 g"}],
+        ingredients=[{"name": "Kichererbsen", "quantity": "200 g"}, {"name": "Räuchertofu"}],
         steps=[{"text": "Zuerst rösten, danach pürieren."}],
     )
     create_recipe(user, title="Kichererbsen Suppe")
@@ -241,17 +241,32 @@ def test_planner_searches_only_titles_and_combines_terms(authenticated_page, use
     page.get_by_role("navigation").get_by_role("link", name="Meal planner", exact=True).click()
     dinner = meal(page, 0, "dinner")
     search = open_search(dinner)
+    bowl = dinner.get_by_role("option").filter(has_text=recipe.title)
+    soup = dinner.get_by_role("option").filter(has_text="Kichererbsen Suppe")
+    matched_ingredients = bowl.locator(".recipe-suggestion-ingredients")
 
-    for query in ("BOWL", "weeknight", "  BOWL   weekNIGHT  "):
+    # Matches by title or description show no ingredient line.
+    for query in ("BOWL", "  BOWL   weekNIGHT  ", "sommer"):
         search.fill(query)
-        expect(dinner.get_by_role("option", name=recipe.title, exact=True)).to_be_visible()
+        expect(bowl).to_be_visible()
+        expect(matched_ingredients).to_have_count(0)
+        expect(soup).to_have_count(0)
 
-    expect(dinner.get_by_role("option", name="Kichererbsen Suppe", exact=True)).to_have_count(0)
-    for query in ("Sommer", "pÜrieren", "200", "bowl Kichererbsen", "bowl Erdbeeren", "Geheime Zutat"):
+    # A match by ingredient names the matched ingredient below the title; the title match shows none.
+    search.fill("KICHERERBSEN")
+    expect(matched_ingredients).to_have_text("Kichererbsen")
+    expect(soup).to_be_visible()
+    expect(soup.locator(".recipe-suggestion-ingredients")).to_have_count(0)
+    search.fill("bowl räuchertofu")
+    expect(matched_ingredients).to_have_text("Räuchertofu")
+    expect(soup).to_have_count(0)
+
+    # Steps, quantities, other users' recipes, and words found nowhere do not match.
+    for query in ("pÜrieren", "200", "bowl Erdbeeren", "Geheime Zutat"):
         search.fill(query)
         expect(dinner.get_by_role("option")).to_have_count(0)
 
-    search.fill("bowl weeknight")
+    search.fill("weeknight räuchertofu")
     search.press("ArrowDown")
     search.press("Enter")
     expect(dinner.get_by_role("link", name=recipe.title, exact=True)).to_be_visible()
