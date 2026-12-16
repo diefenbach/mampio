@@ -105,3 +105,59 @@ def test_help_page_in_german(client, user):
     assert ">Hilfe</h1>" in content
     assert "KI-Assistenten verbinden" in content
     assert "Erstelle oder zeige dein Token in den Einstellungen" in content
+
+
+def _shortcuts(content: str) -> dict[str, list[tuple[list[str], str]]]:
+    """The shortcuts section as {group heading: [(keys, what they do), ...]}."""
+    section = content.split('id="shortcuts"', 1)[1].split("</section>", 1)[0]
+    groups = {}
+    for heading, rows in re.findall(r"<h3[^>]*>(.*?)</h3>.*?<dl[^>]*>(.*?)</dl>", section, re.S):
+        groups[heading] = [
+            (re.findall(r"<kbd>(.*?)</kbd>", keys), text)
+            for keys, text in re.findall(r"<dt>(.*?)</dt><dd>(.*?)</dd>", rows, re.S)
+        ]
+    return groups
+
+
+def test_shortcuts_section_lists_the_keys_of_each_page(client, user):
+    client.force_login(user)
+
+    content = client.get(HELP).content.decode()
+
+    assert "Keyboard shortcuts</h2>" in content
+    assert _shortcuts(content) == {
+        "Recipe": [(["C"], "Open the cooking mode")],
+        "Cooking mode": [
+            (["&larr;", "&rarr;"], "Previous or next step"),
+            (["D"], "Done, on the last step: back to the recipe"),
+            (["Esc"], "Leave the cooking mode"),
+        ],
+        "Shopping list and meal planner": [
+            (["&uarr;", "&darr;"], "Move through the suggestions"),
+            (["Enter"], "Pick the highlighted suggestion"),
+            (["Esc"], "Close the suggestions"),
+        ],
+    }
+
+
+def test_shortcuts_section_shows_the_german_keys_of_the_buttons(client, user):
+    """The letters come from the same translations as the Cook and Done buttons, so German shows K and F."""
+    client.force_login(user)
+
+    with browser_language(client, "de"):
+        content = client.get(HELP).content.decode()
+
+    assert "Tastenkürzel</h2>" in content
+    assert _shortcuts(content) == {
+        "Rezept": [(["K"], "Kochmodus öffnen")],
+        "Kochmodus": [
+            (["&larr;", "&rarr;"], "Vorheriger oder nächster Schritt"),
+            (["F"], "Fertig, im letzten Schritt: zurück zum Rezept"),
+            (["Esc"], "Kochmodus verlassen"),
+        ],
+        "Einkaufsliste und Wochenplaner": [
+            (["&uarr;", "&darr;"], "Durch die Vorschläge blättern"),
+            (["Enter"], "Markierten Vorschlag übernehmen"),
+            (["Esc"], "Vorschläge schließen"),
+        ],
+    }
