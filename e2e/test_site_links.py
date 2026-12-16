@@ -34,7 +34,7 @@ def test_footer_is_not_hidden_behind_the_action_bar(authenticated_page, user, li
 
     bar_box = page.locator("#recipe-actions").bounding_box()
     assert bar_box is not None
-    for name in ("mampio.com", "Legal notice & privacy", "Blog"):
+    for name in ("mampio.com", "Imprint", "Privacy", "Blog"):
         link = page.locator("footer").get_by_role("link", name=name, exact=True)
         expect(link).to_be_in_viewport()
         link_box = link.bounding_box()
