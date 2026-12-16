@@ -1991,3 +1991,36 @@ msgstr "Die Sprache von Menüs, Schaltflächen und Meldungen."
 
 msgid "Roadmap"
 msgstr "Roadmap"
+
+msgid "Keyboard shortcuts"
+msgstr "Tastenkürzel"
+
+msgid "Open the cooking mode"
+msgstr "Kochmodus öffnen"
+
+msgid "Cooking mode"
+msgstr "Kochmodus"
+
+msgid "Previous or next step"
+msgstr "Vorheriger oder nächster Schritt"
+
+msgid "Done, on the last step: back to the recipe"
+msgstr "Fertig, im letzten Schritt: zurück zum Rezept"
+
+msgid "Leave the cooking mode"
+msgstr "Kochmodus verlassen"
+
+msgid "Shopping list and meal planner"
+msgstr "Einkaufsliste und Wochenplaner"
+
+msgid "While you type an article or a recipe name:"
+msgstr "Während du einen Artikel oder ein Rezept eintippst:"
+
+msgid "Move through the suggestions"
+msgstr "Durch die Vorschläge blättern"
+
+msgid "Pick the highlighted suggestion"
+msgstr "Markierten Vorschlag übernehmen"
+
+msgid "Close the suggestions"
+msgstr "Vorschläge schließen"
