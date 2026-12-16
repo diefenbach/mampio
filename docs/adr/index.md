@@ -1,0 +1,18 @@
+# Architecture decision records
+
+An architecture decision record (ADR) states one decision that shapes Mampio: its context, what was decided, the
+alternatives, and the consequences, good and bad. Each record is short and links to the code or pull request that
+implements it. See [0001](0001-record-architecture-decisions.md) for how records are written and changed.
+
+```{toctree}
+:maxdepth: 1
+
+0001-record-architecture-decisions
+0002-django-first-server-rendered-htmx
+0003-rate-limits-drf-throttling-locmem
+0004-error-tracking-sentry-eu
+0005-personal-api-token
+0006-public-recipe-share-token
+0007-shared-business-operations-in-services
+0008-recipe-images-on-media-volume
+```

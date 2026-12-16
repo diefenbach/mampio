@@ -2,6 +2,8 @@
 
 Work on a feature or bug-fix branch. Open a pull request and merge to `main` only when CI is green. Documentation-only updates may go straight to `main` without a pull request; CI still runs there, and deploy is skipped when no runtime paths changed (see below).
 
+Architecture decisions are recorded in [Architecture decision records](adr/index.md) (`docs/adr/`); write a new one when a change makes or reverses a decision that shapes the app.
+
 Shared writes belong in `mampio/services.py`. Scope every query to the current user. Do not add a PWA, SPA, or dependency without a clear product need.
 
 ## Tests

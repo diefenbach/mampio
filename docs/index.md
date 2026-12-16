@@ -14,6 +14,7 @@ json
 api
 mcp
 development
+adr/index
 ```
 
 ## What you can do
