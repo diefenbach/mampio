@@ -13,7 +13,6 @@ from django import forms
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
-from django.db.models import Q
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
@@ -38,6 +37,7 @@ from .services import (
     match_step_ingredients,
     recipe_servings,
     scaled_ingredients,
+    search_recipes,
     ServiceError,
     reorder_recipes,
     set_meal_plan_recipe,
@@ -63,24 +63,28 @@ class RecipeListView(LoginRequiredMixin, View):
     """Show every recipe of the signed-in user."""
 
     def get(self, request):
-        """Show the user's recipes, filtered by every word of ?q= in title or description and by
+        """Show the user's recipes, filtered by every word of ?q= in title, description, or an ingredient and by
         ?favorites=1.
         """
         search_query = request.GET.get("q", "").strip()
         favorites_only = request.GET.get("favorites") == "1"
         recipes = Recipe.objects.filter(user=request.user).prefetch_related("ingredients")
-        for term in search_query.split():
-            recipes = recipes.filter(Q(title__icontains=term) | Q(description__icontains=term))
+        recipes = search_recipes(recipes, search_query)
         if favorites_only:
             recipes = recipes.filter(is_favorite=True)
+        # Only the live search swaps the results alone; other HTMX requests (such as the editor's redirect
+        # after saving) and history restores need the whole page.
+        live_search = (request.headers.get("HX-Target") == "recipe-results"
+                       and request.headers.get("HX-History-Restore-Request") != "true")
         return render(
             request,
-            "mampio/recipes/overview.html",
+            "mampio/recipes/overview.html#results" if live_search else "mampio/recipes/overview.html",
             {
                 "recipes": recipes,
                 "search_query": search_query,
                 "favorites_only": favorites_only,
                 "filters_active": bool(search_query or favorites_only),
+                "live_search": live_search,
                 "add_to_list_form": AddRecipeToListForm(user=request.user),
                 "add_to_planner_form": AddRecipeToPlannerForm(auto_id="planner_%s"),
             },

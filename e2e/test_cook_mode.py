@@ -107,8 +107,10 @@ def test_tapping_what_a_step_needs_strikes_that_ingredient_everywhere(authentica
     page = authenticated_page
     page.goto(f"{live_server.url}/recipes/{recipe.pk}/cook/")
     first_card = page.locator("#step-1")
-    expect(first_card.get_by_text("You need")).to_be_visible()
-    chip = first_card.get_by_role("button", name="½ EL Sojasoße", exact=True)
+    # The chips sit in the step card's footer; "You need" is only for screen readers there.
+    needed = first_card.locator("footer.cook-needed")
+    expect(needed).to_contain_text("You need")
+    chip = needed.get_by_role("button", name="½ EL Sojasoße", exact=True)
 
     chip.click()
 

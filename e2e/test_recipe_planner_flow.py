@@ -153,5 +153,6 @@ def test_the_last_step_is_not_hidden_behind_the_actions(authenticated_page, user
     expect(last).to_be_in_viewport()
     actions = page.locator("#recipe-actions").bounding_box()
     step = last.bounding_box()
-    assert step["y"] + step["height"] <= actions["y"]
+    # Below md the actions are fixed at the bottom; from md they are a row that scrolled away above.
+    assert step["y"] + step["height"] <= actions["y"] or actions["y"] + actions["height"] <= step["y"]
 

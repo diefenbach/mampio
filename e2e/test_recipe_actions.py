@@ -1,5 +1,7 @@
 """Browser tests of editing and deleting a recipe from the action bar on its detail page."""
 
+import re
+
 import pytest
 from playwright.sync_api import expect
 
@@ -26,7 +28,7 @@ def test_recipe_action_bar_holds_edit_and_delete(authenticated_page, user, live_
         buttons.remove(pdf)
     for button in buttons:
         expect(button).to_be_visible()
-        expect(button.locator("span:visible")).to_have_count(1)
+        expect(button).to_have_attribute("title", re.compile(".+"))
     # Left to right in that order, Delete last; all in one row that fits the screen.
     boxes = [button.bounding_box() for button in buttons]
     assert [box["x"] for box in boxes] == sorted(box["x"] for box in boxes)
@@ -52,9 +54,14 @@ def test_recipe_action_bar_holds_edit_and_delete(authenticated_page, user, live_
 
 @pytest.mark.e2e
 @pytest.mark.django_db(transaction=True)
-@pytest.mark.parametrize("width", [1280, 768, 390])
-def test_recipe_action_bar_fits_with_german_labels(authenticated_page, user, live_server, settings, width):
-    """German labels are the longest; the bar must still fit on one line inside the screen."""
+@pytest.mark.parametrize(("width", "labels"), [
+    (1280, ["Kochen", "Planen", "Zur Liste", "Teilen", "PDF", "Bearbeiten", "Löschen"]),
+    (768, ["Kochen"]),
+    (390, []),
+])
+def test_recipe_action_bar_fits_with_german_labels(authenticated_page, user, live_server, settings, width, labels):
+    """German labels are the longest: phones show icons only, small tablets only label Cook, and the bar
+    stays on one line inside the screen."""
     settings.LANGUAGE_CODE = "de"
     recipe = create_recipe(user, title="Suppe")
     page = authenticated_page
@@ -62,17 +69,50 @@ def test_recipe_action_bar_fits_with_german_labels(authenticated_page, user, liv
     page.goto(f"{live_server.url}/recipes/{recipe.pk}/")
     actions = page.locator("#recipe-actions")
     expect(actions.get_by_role("button", name="Rezept löschen", exact=True)).to_be_visible()
-    # The short labels on every screen width, also on wide screens; phones have no PDF action.
-    pdf = ["PDF"] if width >= 768 else []
-    expected = ["Kochen", "Planen", "Zur Liste", "Teilen", *pdf, "Bearbeiten", "Löschen"]
-    expect(actions.locator(".btn span:visible")).to_have_text(expected)
+    assert shown_labels(actions) == labels
     assert_actions_fit(page, actions, width)
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(("width", "fixed"), [(390, True), (768, False), (1280, False)])
+def test_recipe_actions_are_a_bottom_bar_on_phones_and_a_row_under_the_header_above(authenticated_page, user, live_server, width, fixed):
+    """Phones keep the actions at the bottom of the screen; wider screens show them under the header,
+    where they scroll away with the page and never cover the footer."""
+    recipe = create_recipe(user, title="Soup", ingredients=[{"name": "Water"}], steps=[f"Step {n}" for n in range(1, 13)])
+    page = authenticated_page
+    page.set_viewport_size({"width": width, "height": 600})
+    page.goto(f"{live_server.url}/recipes/{recipe.pk}/")
+    actions = page.locator("#recipe-actions")
+    if not fixed:
+        header = page.locator("header.list-detail-header").bounding_box()
+        ingredients = page.locator("#ingredients-section").bounding_box()
+        bar = actions.bounding_box()
+        assert header["y"] + header["height"] <= bar["y"] and bar["y"] + bar["height"] <= ingredients["y"]
+
+    page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+
+    bar = actions.bounding_box()
+    if fixed:
+        assert round(bar["y"] + bar["height"]) == 600
+    else:
+        assert bar["y"] + bar["height"] <= 0
+    footer = page.locator(".app-footer").get_by_role("link").last.bounding_box()
+    assert footer["y"] + footer["height"] <= bar["y"] or bar["y"] + bar["height"] <= footer["y"]
+
+
+def shown_labels(actions):
+    """The labels a sighted user reads; visually hidden ones stay for screen readers only."""
+    return actions.locator(".btn span:visible").evaluate_all(
+        "spans => spans.filter(span => span.getBoundingClientRect().width > 1).map(span => span.textContent.trim())")
 
 
 def assert_actions_fit(page, actions, width):
     """The bar lies fully inside the screen and no label wraps onto a second line."""
     box = actions.bounding_box()
     assert box["x"] >= 0 and box["x"] + box["width"] <= width
+    buttons = actions.locator(".btn:visible").all()
+    assert len({round(button.bounding_box()["y"]) for button in buttons}) == 1
     for label in actions.locator(".btn span:visible").all():
         assert label.evaluate("span => span.getClientRects().length") == 1
 
