@@ -12,6 +12,7 @@ The home page starts with **Today**: today's meals from the meal planner (breakf
 
 A list has a title, a date, an icon, and ordered items. An item has a name, a quantity, and a completed state.
 
+- **Add item** opens the form for a new item and puts the cursor in its name. The form stays open while you add one item after another; × closes it again. Without JavaScript the form is always open.
 - Drag the handle to reorder items or lists.
 - Check an item off with the checkbox or by tapping its name. The name and quantity are then struck through.
 - Items are grouped by department, in the order of your departments. Each department is one card with its item count; within it, open items come first and completed ones move to the end. A department whose items are all completed is marked done and disappears when completed items are hidden.
@@ -20,6 +21,8 @@ A list has a title, a date, an icon, and ordered items. An item has a name, a qu
 - Quantities with the same unit are added. `1 l` plus `2 l` becomes `3 l`, and `6` plus `2` becomes `8`. A decimal comma is accepted, so `1,5 kg` plus `0,5 kg` becomes `2 kg`.
 - A different unit stays beside the others. `1 l` plus `500 ml` stays `1 l, 500 ml`, and `2 packs` plus `2` stays `2 packs, 2`.
 - Adding the item again clears its completed state, so it returns to the open list.
+
+A list's actions are **Hide completed**, **Delete completed**, **Edit list**, and **Delete list**. On phones they are icons in a bar across the bottom of the screen; from 768 px a row of icons under the list's header, with **Delete list** on the right. Holding or hovering an icon shows its name. From 992 px they are a labelled side bar beside the list that stays in view while you scroll, with **Add item** at the top.
 
 ## Articles
 
@@ -55,13 +58,19 @@ The dialog shows the link with **Copy link**, a **Share…** button for the phon
 
 **Stop sharing** in the same dialog removes the link at once: the old link answers "not found", also where it was already posted. **Create link** afterwards makes a new, different link. Changes to the recipe show on its public page right away. Deleting the recipe also ends sharing.
 
+## Editing
+
+The editors (a recipe, a shopping list, articles, departments) and the pages for a new recipe or list share their actions. From 992 px they are a side bar beside the form that stays in view while you scroll: **Save** (**Create** on the pages for a new recipe or list), the editor's add buttons (such as **Ingredient** and **Step**), and in the recipe and list editors **Delete**. Below 992 px, a bar with **Discard** and **Save** slides in at the bottom of the screen once you change something; **Delete** then sits below the form.
+
+**Save** stays grey until something has changed. **Discard** appears with the first change and puts the form back as it was, without leaving the page. The back link above the form leaves the editor; with unsaved changes it asks first, and so do reloading and closing the page. Without JavaScript the editors keep plain **Save** and **Cancel** buttons.
+
 ## Meal planner
 
 The recipe overview shows the recipes as cards, one column on phones, two from 768 px and three from 1400 px. Its search updates the cards while you type, without reloading the page: every word must occur in the title, the description, or an ingredient name, in any order and capitalization; cooking steps are not searched. **Favorites only** narrows the cards the same way, **Reset filters** clears both, and the page address keeps the search (`?q=tofu`), so the back button and a reload show the same cards. Without JavaScript, **Search** reloads the page with the results.
 
 The recipe overview also offers cart and calendar buttons in the top-right corner of each recipe picture. They open the shopping-list and planner dialogs for that recipe.
 
-On a recipe’s detail page, **Cook**, **Plan recipe**, **Add to a shopping list**, **Share**, **Download PDF**, **Edit recipe**, and **Delete recipe** are on one line. On phones they are icons in a bar across the bottom of the screen that stays while you scroll, without **Download PDF**; holding or hovering an icon shows its name. From 768 px they are a row of buttons under the recipe's picture, with **Delete recipe** on the right; up to 992 px only **Cook** keeps its label next to the icon. **Plan recipe** opens a modal with the same native datepicker used for shopping lists. Select a date and a meal (**Dinner** unless you choose **Breakfast** or **Lunch**), then **Add to planner**. The selected week opens with the recipe planned for that meal. An existing recipe for that meal is replaced; the modal explains this before saving. The other meals of the day stay as they are. **Cancel** leaves the plan unchanged.
+On a recipe’s detail page, **Cook**, **Plan recipe**, **Add to a shopping list**, **Share**, **Download PDF**, **Edit recipe**, and **Delete recipe** are on one line. On phones they are icons in a bar across the bottom of the screen that stays while you scroll, without **Download PDF**; holding or hovering an icon shows its name. From 768 px they are a row of buttons under the recipe's picture, with **Delete recipe** on the right; up to 992 px only **Cook** keeps its label next to the icon. From 992 px they are a labelled side bar beside the recipe that stays in view while you scroll. **Plan recipe** opens a modal with the same native datepicker used for shopping lists. Select a date and a meal (**Dinner** unless you choose **Breakfast** or **Lunch**), then **Add to planner**. The selected week opens with the recipe planned for that meal. An existing recipe for that meal is replaced; the modal explains this before saving. The other meals of the day stay as they are. **Cancel** leaves the plan unchanged.
 
 Open **Meal planner** in the navigation to plan breakfast, lunch, and dinner for each day from Monday through Sunday. Each meal holds one recipe, and the top of the page counts the planned meals of the week. The planner shows only the meals chosen in the [settings](#settings). The arrows switch weeks; **Current week** returns to this week. Empty meals and days are allowed. Plans made before a day had three meals are shown as dinner.
 
