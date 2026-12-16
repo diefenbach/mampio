@@ -1,9 +1,16 @@
-"""Rate limits: per user on the REST API, per client IP for anonymous API requests."""
+"""Rate limits: per user on the REST API and the MCP server, per client IP for anonymous API requests."""
+
+from types import SimpleNamespace
 
 import pytest
 from django.urls import reverse
+from mcp.server.context import ServerRequestContext
+from mcp.server.mcpserver import Context
+from mcp.server.mcpserver.exceptions import ToolError
 from rest_framework.authtoken.models import Token
 from rest_framework.throttling import SimpleRateThrottle
+
+from mampio.mcp_server import list_shopping_lists, mcp
 
 pytestmark = pytest.mark.django_db
 
@@ -19,6 +26,17 @@ def clock(mocker):
 
 def bearer(user):
     return {"HTTP_AUTHORIZATION": f"Bearer {Token.objects.create(user=user).key}"}
+
+
+def mcp_context(user):
+    token = Token.objects.create(user=user)
+    request = SimpleNamespace(headers={"authorization": f"Bearer {token.key}"})
+    return Context(
+        mcp_server=mcp,
+        request_context=ServerRequestContext(
+            session=None, lifespan_context={}, protocol_version="2025-06-18", method="tools/call", request=request,
+        ),
+    )
 
 
 def test_the_121st_api_request_in_a_minute_is_refused_with_retry_after(client, user, other_user, clock):
@@ -64,3 +82,14 @@ def test_anonymous_api_requests_are_limited_per_forwarded_client_ip(client, cloc
     assert client.get(reverse("swagger-ui"), HTTP_X_FORWARDED_FOR="198.51.100.8, 203.0.113.1").status_code == 429
     assert client.get(reverse("swagger-ui"), HTTP_X_FORWARDED_FOR="203.0.113.2").status_code == 200
 
+
+def test_the_mcp_call_after_the_limit_fails_and_other_users_go_on(user, other_user, clock):
+    ctx = mcp_context(user)
+    for _ in range(120):
+        list_shopping_lists(ctx=ctx)
+
+    clock.return_value = START + 15
+    with pytest.raises(ToolError, match=r"^Too many requests, try again in 45 seconds\.$"):
+        list_shopping_lists(ctx=ctx)
+
+    assert list_shopping_lists(ctx=mcp_context(other_user)) == []
