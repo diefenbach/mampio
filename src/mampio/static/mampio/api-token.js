@@ -1,31 +1,25 @@
-// Settings page, API card: show or hide the personal token (also inside the connection snippets), copy it,
-// and remember which client's connection instructions were open last.
-const MASK = "••••••••••••••••••••";
+// Settings API card and help page: show or hide the personal token (also inside the connection snippets), copy
+// it, and remember which client's connection instructions were open last. Button labels swap through CSS
+// (data-revealed on the card, data-copied on the button), so no button changes its width.
 const CLIENT_KEY = "mampio.apiClient";
 
 function setRevealed(card, revealed) {
   const value = card.querySelector("[data-api-token]");
   if (!value) return;
   const token = value.dataset.apiToken;
-  value.textContent = revealed ? token : MASK;
+  value.textContent = revealed ? token : "•".repeat(token.length);
   for (const slot of card.querySelectorAll("[data-api-token-slot]"))
     slot.textContent = revealed ? token : "<your-token>";
-  const toggle = card.querySelector("[data-api-token-toggle]");
-  toggle.querySelector("[data-api-token-toggle-label]").textContent = revealed
-    ? toggle.dataset.hideLabel
-    : toggle.dataset.showLabel;
-  toggle.querySelector(".bi").className = revealed ? "bi bi-eye-slash" : "bi bi-eye";
+  card.querySelector("[data-api-token-toggle] .bi").className = revealed
+    ? "bi bi-eye-slash"
+    : "bi bi-eye";
   card.toggleAttribute("data-revealed", revealed);
 }
 
 async function copy(button, text) {
   await navigator.clipboard.writeText(text);
-  const label = button.querySelector("[data-api-copy-label]");
-  const original = label.textContent;
-  label.textContent = button.dataset.copiedLabel;
-  setTimeout(() => {
-    label.textContent = original;
-  }, 1500);
+  button.setAttribute("data-copied", "");
+  setTimeout(() => button.removeAttribute("data-copied"), 1500);
 }
 
 document.addEventListener("click", async (event) => {

@@ -18,7 +18,7 @@ Swagger UI is public at `/api/v1/`. The OpenAPI document is at `/api/v1/schema/`
 - It leaves out `PUT` wherever `PATCH` does the same (the meal planner's `PUT` stays), the reorder endpoints, the JSON imports and the recipe picture endpoints: 29 operations remain.
 - Every operation has a unique `operationId` and a short summary, which ChatGPT uses to choose an action.
 
-**Settings → API & assistants → ChatGPT** in the web app walks through the setup; `docs/chatgpt/README.md` in the repository has the same steps.
+**Help → Connect an AI assistant → ChatGPT** in the web app walks through the setup; `docs/chatgpt/README.md` in the repository has the same steps.
 
 All business actions listed here have MCP equivalents, including detail reads, root deletion, ordering, collection replacement and batch imports. See {doc}`mcp` for tool names and input examples. Automated tests check that every registered REST business action maps to an available MCP tool.
 

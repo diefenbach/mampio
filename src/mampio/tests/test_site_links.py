@@ -1,5 +1,5 @@
-"""Links from the app to the mampio.com website: the footer on every page, with the blog, the imprint and the
-privacy policy and terms of use, the feedback link to GitHub, and the notice on the sign-up form."""
+"""Links from the app to the mampio.com website: the footer on every page, with the blog, the roadmap, the imprint
+and the privacy policy and terms of use, the feedback link to GitHub, and the notice on the sign-up form."""
 
 import re
 
@@ -13,6 +13,7 @@ from mampio.tests.language import browser_language
 ENGLISH_FOOTER = (
     'href="https://mampio.com/"',
     'href="https://mampio.com/blog/"',
+    '<a href="https://mampio.com/roadmap.html">Roadmap</a>',
     '<a href="https://mampio.com/imprint.html">Imprint</a>',
     '<a href="https://mampio.com/privacy.html">Privacy</a>',
     '<a href="https://mampio.com/terms.html">Terms of use</a>',
@@ -20,6 +21,7 @@ ENGLISH_FOOTER = (
 GERMAN_FOOTER = (
     'href="https://mampio.com/de/"',
     'href="https://mampio.com/de/blog/"',
+    '<a href="https://mampio.com/de/roadmap.html">Roadmap</a>',
     '<a href="https://mampio.com/de/impressum.html">Impressum</a>',
     '<a href="https://mampio.com/de/datenschutz.html">Datenschutz</a>',
     '<a href="https://mampio.com/de/nutzungsbedingungen.html">Nutzungsbedingungen</a>',
@@ -50,8 +52,8 @@ CREDIT = {
     'und <span role="img" aria-label="Liebe">❤️</span>.</span>',
 }
 LINK_ORDER = {
-    "en": ["Website", "Blog", "Documentation", "Imprint", "Privacy", "Terms of use", "Feedback"],
-    "de": ["Website", "Blog", "Dokumentation", "Impressum", "Datenschutz", "Nutzungsbedingungen", "Feedback"],
+    "en": ["Website", "Blog", "Documentation", "Roadmap", "Imprint", "Privacy", "Terms of use", "Feedback"],
+    "de": ["Website", "Blog", "Dokumentation", "Roadmap", "Impressum", "Datenschutz", "Nutzungsbedingungen", "Feedback"],
 }
 LANGUAGES = [("en", ENGLISH_FOOTER, GERMAN_FOOTER), ("de", GERMAN_FOOTER, ENGLISH_FOOTER)]
 

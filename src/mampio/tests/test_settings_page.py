@@ -156,13 +156,14 @@ def test_settings_keeps_the_list_to_return_to_for_articles_and_departments(clien
 
 
 @pytest.mark.django_db
-def test_user_menu_offers_only_settings_and_log_out(client, user):
+def test_user_menu_offers_only_settings_help_and_log_out(client, user):
     client.force_login(user)
 
     menu = _account_menu(client.get(reverse("mampio:recipes")).content.decode())
 
     assert f'href="{SETTINGS}"' in menu
     assert ">Settings</span>" in menu
+    assert f'href="{reverse("mampio:help")}"' in menu
     assert f'action="{reverse("account_logout")}"' in menu
     for name in ("articles", "departments", "import-json", "export-json", "account-delete"):
         assert reverse(f"mampio:{name}") not in menu

@@ -2,11 +2,11 @@
 
 A second process of the same image serves streamable HTTP at `/mcp` on port `8001`. It uses the shared database and `mampio/services.py`. It does not call the HTTP API.
 
-Tools have no user argument. Records belong to the owner of the DRF token in `Authorization: Bearer <token>`. Users create the token themselves under **Settings → API & assistants** (see {doc}`usage`).
+Tools have no user argument. Records belong to the owner of the DRF token in `Authorization: Bearer <token>`. Users create the token themselves under **Settings → API & assistants**; **Help → Connect an AI assistant** shows how to connect each client (see {doc}`usage`).
 
 ## Connecting a client
 
-The settings page shows each of these with the real server URL and, once revealed, the token filled in. In production the URL is `https://app.mampio.com/mcp`.
+The help page of the web app shows each of these with the real server URL and, once revealed, the token filled in. In production the URL is `https://app.mampio.com/mcp`.
 
 **Claude Code**, once in a terminal:
 
