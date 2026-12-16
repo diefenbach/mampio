@@ -701,9 +701,9 @@ textarea:not(.form-control) {
 .cook-step-number { color: var(--ek-sage-dark); font-family: Fraunces, Georgia, serif; font-size: clamp(1.75rem, 1.5rem + 1vw, 2.25rem); font-weight: 560; letter-spacing: -0.03em; }
 .cook-step-total { color: var(--bs-secondary-color); font-size: .95rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 /* What the step needs, as chips below the text, so the text stays in view on phones; tap to strike through. */
-.cook-needed { margin-top: 1.25rem; padding-top: .9rem; border-top: 1px solid var(--ek-line); }
-.cook-needed-label { margin: 0 0 .5rem; color: var(--bs-secondary-color); font-size: .85rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
-.cook-needed ul { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; margin: 0; padding: 0; }
+.cook-needed { padding: .9rem 1.5rem 1.1rem; background: var(--bs-card-cap-bg); border-top: 1px solid var(--ek-line); text-align: right; }
+.cook-needed-label { margin: 0 0 .5rem; text-align: left; color: var(--bs-secondary-color); font-size: .85rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.cook-needed ul { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: flex-end; list-style: none; margin: 0; padding: 0; }
 .cook-needed-chip { display: inline-flex; gap: .4rem; align-items: baseline; padding: .3rem .75rem; border: 1px solid var(--ek-line); border-radius: 999px; background: var(--bs-body-bg); color: var(--ek-ink); font-size: 1.1rem; }
 .cook-needed-chip .cook-ingredient-quantity { min-width: 0; }
 .cook-needed-partly { color: var(--bs-secondary-color); font-size: .75rem; font-style: italic; }
@@ -718,6 +718,7 @@ textarea:not(.form-control) {
   .cook-track { flex: none; }
   .cook-card-header { padding: 1.25rem 3rem; }
   .cook-card-body { padding: 2rem 3rem 3rem; }
+  .cook-needed { padding: 1rem 3rem 1.25rem; }
   .cook-nav [data-cook-next].disabled { display: none; }
 }
 .cook-nav-button[hidden] { display: none; }
