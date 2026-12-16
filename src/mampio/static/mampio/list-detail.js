@@ -141,6 +141,38 @@ document.addEventListener("keydown", (event) => {
   input.setAttribute("aria-activedescendant", options[next].id);
   options[next].scrollIntoView({ block: "nearest" });
 });
+// The side bar's "Add item" opens the add-item form like its own toggle, brings it into view and focuses the name.
+document.addEventListener("click", (event) => {
+  if (!event.target.closest?.("[data-open-item-form]")) return;
+  const panel = document.querySelector(".item-form-panel");
+  if (!panel) return;
+  if (panel.open && panel.classList.contains("is-ready")) {
+    panel.open = false;
+    return;
+  }
+  panel.open = true;
+  panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  panel.querySelector('input[name="name"]')?.focus({ preventScroll: true });
+});
+// The side bar button mirrors the form's state (also when its X closes it): expanded, and a minus instead of the plus.
+function syncSideAdd() {
+  const panel = document.querySelector(".item-form-panel");
+  const button = document.querySelector("[data-open-item-form]");
+  if (!panel || !button) return;
+  const open = panel.open && panel.classList.contains("is-ready");
+  button.setAttribute("aria-expanded", String(open));
+  button.classList.toggle("is-open", open);
+  const icon = button.querySelector(".bi");
+  icon?.classList.toggle("bi-plus-lg", !open);
+  icon?.classList.toggle("bi-dash-lg", open);
+}
+document.addEventListener(
+  "toggle",
+  (event) => {
+    if (event.target.matches?.(".item-form-panel")) syncSideAdd();
+  },
+  true,
+);
 document.addEventListener("htmx:oobAfterSwap", (event) => {
   if (event.detail.target.id === "item-form") {
     // Leave focus alone when the user already moved into the new form before this frame.
@@ -199,6 +231,10 @@ function bindShoppingList() {
         : checkedItemsToggle.dataset.shortLabelHide;
     }
     checkedItemsToggle.setAttribute("aria-label", text);
+    checkedItemsToggle.setAttribute("title", text);
+    const icon = checkedItemsToggle.querySelector(".bi");
+    icon?.classList.toggle("bi-eye", hidden);
+    icon?.classList.toggle("bi-eye-slash", !hidden);
     checkedItemsToggle.setAttribute("aria-pressed", hidden ? "true" : "false");
   }
 

@@ -81,6 +81,8 @@
 {% partialdef servings_input %}<input type="hidden" name="servings" value="{{ servings }}" id="id_servings" hx-swap-oob="true">{% endpartialdef %}
 {% block title %}{{ recipe.title }} · Mampio{% endblock %}
 {% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-xl-9 editor-with-side">
 <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
 <a class="btn btn-outline-secondary btn-sm list-back-button" href="{% url 'mampio:recipes' %}" aria-label="{% translate 'Recipes' %}">
   <i class="bi bi-arrow-left" aria-hidden="true"></i>
@@ -102,6 +104,8 @@
   </div>
   {% include "mampio/components/recipe_facts.html" with facts_class="card-body pt-3" %}
 </header>
+{# From lg this slot is the editor side bar beside the column (see .editor-side-actions in mampio.css). #}
+<div class="editor-side-actions-slot">
 {# On phones a full-width bar of icons fixed to the bottom of the screen; from md a row of labelled buttons under the header. The full action names are the aria-labels. #}
 <div id="recipe-actions" class="action-bar recipe-action-row d-flex flex-row flex-wrap gap-2" role="group" aria-label="{% translate 'Recipe actions' %}">
   {% translate "C" context "keyboard shortcut for Cook" as cook_key %}<a href="{% url 'mampio:recipe-cook' recipe.pk %}" class="btn btn-primary" aria-label="{% translate 'Cook' %}" data-cook-shortcut="{{ cook_key }}" aria-keyshortcuts="{{ cook_key }}" title="{% blocktranslate %}Cook ({{ cook_key }}){% endblocktranslate %}">
@@ -132,6 +136,7 @@
     <i class="bi bi-trash" aria-hidden="true"></i>
     <span>{% translate "Delete" %}</span>
   </button>
+</div>
 </div>
 
 {% partialdef ingredients inline %}
@@ -167,6 +172,8 @@
   </div>
 </section>
 
+</div>
+</div>
 <div class="action-bar-spacer d-md-none" aria-hidden="true"></div>
 
 {% url 'mampio:recipe-add-to-list' recipe.pk as list_modal_action %}

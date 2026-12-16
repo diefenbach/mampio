@@ -857,6 +857,37 @@ body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-in
   .action-bar.recipe-action-row { flex-wrap: nowrap !important; }
   #recipe-actions > .btn:not(.btn-primary) > span { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 }
+/* Shopping list (mirrors .recipe-action-row): icons only on phones; from md a normal row under the header. */
+@media (max-width: 767.98px) {
+  #list-actions > .btn > span { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  #list-actions > .btn { padding: .55rem .25rem; }
+}
+@media (min-width: 768px) {
+  .action-bar.list-action-row { position: static; transform: none; background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; flex-wrap: nowrap !important; margin: 0 0 1rem !important; }
+  .action-bar.list-action-row > .btn { border: var(--bs-btn-border-width) solid var(--bs-btn-border-color); }
+  body:has(.list-action-row) .app-footer { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+}
+/* Between md and lg the list actions show icons with hidden labels and titles. */
+@media (min-width: 768px) and (max-width: 991.98px) {
+  #list-actions > .btn > span { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+}
+#list-actions > .list-side-add { display: none; }
+/* From lg the list and recipe actions are the editor side bar beside the content (shared rules above); undo the row layout. */
+@media (min-width: 992px) {
+  .editor-with-side > .editor-side-actions-slot > .action-bar {
+    flex-wrap: nowrap !important;
+    background: #fffdfb; border: 1px solid var(--ek-line); border-radius: 1rem; box-shadow: 0 .35rem 1.1rem rgba(90, 62, 40, .08);
+    flex-direction: column !important; gap: .5rem !important; margin: 3rem 0 0 !important; padding: .6rem; position: sticky; top: 1.5rem;
+  }
+  .editor-with-side > .editor-side-actions-slot > .action-bar > .btn-outline-danger { margin: .5rem 0 0 !important; }
+  .editor-with-side > .editor-side-actions-slot > .action-bar > .btn .bi { margin-right: .35rem; }
+  .js .editor-with-side > .editor-side-actions-slot > #list-actions > .list-side-add { display: block; margin-bottom: .5rem; }
+  #list-actions > .list-side-add.is-open { background: var(--ek-sage-dark); border-color: var(--ek-sage-dark); box-shadow: inset 0 .15rem .35rem rgba(0, 0, 0, .18); }
+  /* The side bar's "Add item" replaces the closed form's own button; the close button stays. */
+  .js .editor-with-side .item-form-panel:not([open]) > .item-form-toggle,
+  .js .editor-with-side .item-form-panel:not(.is-ready):not(:has(.errorlist)) > .item-form-toggle { display: none; }
+}
+
 
 /* Home: Today block, week strip, quieter sections below (forge). */
 .home-today-title { font-size: clamp(1.6rem, 4vw, 2.2rem); }
