@@ -821,6 +821,8 @@ body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-in
 .settings-card .language-switch { display: flex; flex-wrap: wrap; gap: .5rem; }
 .settings-card .language-switch .bi-check2.invisible { display: none; }
 .settings-card-wide { grid-column: 1 / -1; }
+.help-sections { display: grid; gap: 1rem; }
+.help-sections > section { scroll-margin-top: 5rem; }
 .settings-subtitle { font-size: 1.05rem; font-weight: 700; margin-bottom: .5rem; }
 .api-token-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .api-token { padding: .3rem .6rem; border: 1px solid var(--ek-line); border-radius: .5rem; background: #fff; word-break: break-all; }

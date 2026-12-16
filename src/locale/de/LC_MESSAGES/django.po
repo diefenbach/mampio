@@ -1879,9 +1879,6 @@ msgstr "Du hast noch kein Token. Erstelle eins, um einen Assistenten oder ein Sk
 msgid "Create token"
 msgstr "Token erstellen"
 
-msgid "How to connect"
-msgstr "So verbindest du"
-
 msgid "Replace <your-token> with your token once you have created one."
 msgstr "Ersetze <your-token> durch dein Token, sobald du eins erstellt hast."
 
@@ -1963,3 +1960,34 @@ msgstr "Fußzeile"
 
 msgid "Documentation"
 msgstr "Dokumentation"
+
+msgid "Help"
+msgstr "Hilfe"
+
+msgid "Connect an AI assistant"
+msgstr "KI-Assistenten verbinden"
+
+msgid ""
+"Connect an assistant such as Claude or ChatGPT to Mampio and ask it in plain "
+"words to fill a shopping list, save a recipe or plan your week. Assistants "
+"use MCP; your own scripts can use the REST API."
+msgstr ""
+"Verbinde einen Assistenten wie Claude oder ChatGPT mit Mampio und bitte ihn "
+"in ganz normalen Worten, eine Einkaufsliste zu füllen, ein Rezept zu "
+"speichern oder deine Woche zu planen. Assistenten nutzen MCP; deine eigenen "
+"Skripte können die REST-API nutzen."
+
+msgid "Your token:"
+msgstr "Dein Token:"
+
+msgid "Manage it in Settings"
+msgstr "In den Einstellungen verwalten"
+
+msgid "Show the token to put it into the instructions below."
+msgstr "Zeige das Token an, um es in die Anleitungen unten einzusetzen."
+
+msgid "Create or show your token in Settings"
+msgstr "Erstelle oder zeige dein Token in den Einstellungen"
+
+msgid "How to connect Claude, ChatGPT and others:"
+msgstr "So verbindest du Claude, ChatGPT und andere:"

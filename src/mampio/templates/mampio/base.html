@@ -55,6 +55,12 @@
                 </a>
               </li>
               <li>
+                <a class="dropdown-item" href="{% url 'mampio:help' %}">
+                  <i class="bi bi-question-circle" aria-hidden="true"></i>
+                  <span>{% translate "Help" %}</span>
+                </a>
+              </li>
+              <li>
                 <form method="post" action="{% url 'account_logout' %}" data-logout>
                   {% csrf_token %}
                   <button class="dropdown-item" type="submit" aria-label="{% translate 'Log out' %}">

@@ -1,4 +1,4 @@
-// Settings page, API card: show or hide the personal token (also inside the connection snippets), copy it,
+// Settings API card and help page: show or hide the personal token (also inside the connection snippets), copy it,
 // and remember which client's connection instructions were open last.
 const MASK = "••••••••••••••••••••";
 const CLIENT_KEY = "mampio.apiClient";
