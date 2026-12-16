@@ -1836,3 +1836,6 @@ msgstr "Auf Pinterest teilen"
 
 msgid "Share on a social network"
 msgstr "In einem sozialen Netzwerk teilen"
+
+msgid "Website"
+msgstr "Website"

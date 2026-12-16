@@ -84,7 +84,7 @@
   </main>
   <footer class="app-footer">
     <div class="container d-flex flex-wrap justify-content-center gap-3">
-      <a href="{% if LANGUAGE_CODE == 'de' %}https://mampio.com/de/{% else %}https://mampio.com/{% endif %}">mampio.com</a>
+      <a href="{% if LANGUAGE_CODE == 'de' %}https://mampio.com/de/{% else %}https://mampio.com/{% endif %}">{% translate "Website" %}</a>
       <a href="{% if LANGUAGE_CODE == 'de' %}https://mampio.com/de/blog/{% else %}https://mampio.com/blog/{% endif %}">{% translate "Blog" %}</a>
       <a href="{{ imprint_url }}">{% translate "Imprint" %}</a>
       <a href="{{ privacy_url }}">{% translate "Privacy" %}</a>
