@@ -12,10 +12,7 @@
       {% if api_token %}
         <div class="api-token-row mb-3">
           <span class="small">{% translate "Your token:" %}</span>
-          <code class="api-token" data-api-token="{{ api_token.key }}" data-api-token-value>••••••••••••••••••••</code>
-          <button class="btn btn-sm btn-outline-secondary" type="button" data-api-token-toggle data-show-label="{% translate 'Show' %}" data-hide-label="{% translate 'Hide' %}">
-            <i class="bi bi-eye" aria-hidden="true"></i> <span data-api-token-toggle-label>{% translate "Show" %}</span>
-          </button>
+          {% include "mampio/components/api_token_value.html" %}
           <a class="small" href="{% url 'mampio:settings' %}#settings-api">{% translate "Manage it in Settings" %}</a>
         </div>
         <p class="text-secondary small">{% translate "Show the token to put it into the instructions below." %}</p>
@@ -24,7 +21,7 @@
         <p class="text-secondary small">{{ token_hint|force_escape }} <a href="{% url 'mampio:settings' %}#settings-api">{% translate "Create or show your token in Settings" %}</a></p>
       {% endif %}
 
-      {% partialdef copy_button %}<button class="btn btn-sm btn-outline-secondary api-snippet-copy" type="button" data-api-copy-target="{{ snippet_id }}" data-copied-label="{% translate 'Copied' %}" aria-label="{% translate 'Copy' %}"><i class="bi bi-clipboard" aria-hidden="true"></i> <span data-api-copy-label>{% translate "Copy" %}</span></button>{% endpartialdef %}
+      {% partialdef copy_button %}<button class="btn btn-sm btn-outline-secondary api-snippet-copy" type="button" data-api-copy-target="{{ snippet_id }}" aria-label="{% translate 'Copy' %}"><i class="bi bi-clipboard" aria-hidden="true"></i> <span class="api-swap"><span data-label-copy>{% translate "Copy" %}</span><span data-label-copied>{% translate "Copied" %}</span></span></button>{% endpartialdef %}
       <ul class="nav nav-pills api-client-tabs mb-3" role="tablist">
         <li class="nav-item" role="presentation"><button class="nav-link active" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-claude-code" data-api-client="claude-code" aria-controls="api-client-claude-code" aria-selected="true">Claude Code</button></li>
         <li class="nav-item" role="presentation"><button class="nav-link" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-claude-desktop" data-api-client="claude-desktop" aria-controls="api-client-claude-desktop" aria-selected="false">Claude Desktop</button></li>
