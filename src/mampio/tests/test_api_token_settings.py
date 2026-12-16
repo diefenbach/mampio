@@ -38,15 +38,36 @@ def test_anonymous_users_are_sent_to_sign_in_and_get_no_token(client, user):
     assert not Token.objects.exists()
 
 
+def _card(content: str) -> str:
+    return content.split('id="settings-api"', 1)[1].split("</section>", 1)[0]
+
+
 def test_a_user_without_token_is_offered_to_create_one(client, user):
     client.force_login(user)
 
-    content = client.get(SETTINGS).content.decode()
+    card = _card(client.get(SETTINGS).content.decode())
 
-    assert "API & assistants" in content
-    assert "You have no token yet." in content
-    assert "Create token" in content
-    assert "Delete token" not in content
+    assert "API & assistants" in card
+    assert "Create a personal token to connect an AI assistant or your own scripts." in card
+    assert 'name="action" value="create"' in card
+    assert "Delete token" not in card
+    assert "stops working at once" not in card
+
+
+def test_a_token_is_shown_with_its_actions_and_the_warning_only(client, user):
+    """The card stays short: the masked token, Show and Copy, the two actions and the warning, nothing else."""
+    token = Token.objects.create(user=user)
+    client.force_login(user)
+
+    card = _card(client.get(SETTINGS).content.decode())
+
+    assert f'data-api-token="{token.key}"' in card
+    assert 'name="action" value="create"' in card and "Create new token" in card
+    assert 'name="action" value="revoke"' in card and "Delete token" in card
+    assert "A new token replaces this one, and this one stops working at once." in card
+    assert "Created on" not in card
+    assert "Personal token" not in card
+    assert "They sign in with your personal token." not in card
 
 
 def test_creating_a_token_without_javascript_reloads_the_settings_page(client, user, other_user):
@@ -107,7 +128,7 @@ def test_deleting_the_token_stops_it_for_the_api_and_mcp(client, user, other_use
     assert not _mcp_accepts(old)
     assert _api_accepts(Client(), other)
     if headers:
-        assert "You have no token yet." in response.content.decode()
+        assert "Create a personal token" in response.content.decode()
 
 
 def test_an_unknown_action_leaves_the_token_alone(client, user):
@@ -149,3 +170,4 @@ def test_settings_page_shows_the_card_in_german(client, user):
 
     assert "API & Assistenten" in content
     assert "Token erstellen" in content
+    assert "Erstelle ein persönliches Token, um einen KI-Assistenten oder deine eigenen Skripte zu verbinden." in content
