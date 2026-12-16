@@ -69,14 +69,18 @@ Under **Create shopping list from plan**, choose an existing shopping list or en
 
 ## Settings
 
-The user menu holds **Settings** and **Log out**. The settings page has one card per topic:
+The user menu holds **Settings**, **Help** and **Log out**. The settings page has one card per topic, in two columns of equally tall cards on wide screens and one column on tablets and phones:
 
 - **Meals**: choose which of breakfast, lunch, and dinner you plan. The meal planner, its count of planned meals, the home page, and the shopping list created from a week use only these meals. Each change is saved at once (without JavaScript, with **Save**). At least one meal stays selected. Switching a meal off keeps its planned recipes; they come back when you switch it on again. The API and MCP keep reading and writing all three meals.
 - **Language**: choose **Deutsch** or **English**.
 - **Shopping**: **Edit articles** and **Edit departments**. Opened from a shopping list, both return to that list.
 - **Data**: **Import JSON** and **Export JSON**.
-- **API & assistants**: your personal token for the REST API and the MCP server, and how to connect. **Create token** makes one; it is shown masked with **Show** and **Copy** and the date it was created. **Create new token** replaces it: the old token stops working at once, so every assistant and script that used it needs the new one. **Delete token** removes it. Below, one tab per client shows how to connect: **Claude Code**, **Claude Desktop**, **Codex**, **ChatGPT** (a private custom GPT with an action), **Other MCP client**, and the **REST API**. The examples contain the real addresses of this installation; they show `<your-token>` until the token is revealed with **Show**. The page remembers the last tab in the browser. See {doc}`mcp` and {doc}`api`.
+- **API & assistants**: your personal token for the REST API and the MCP server. **Create token** makes one; it is shown masked with **Show** and **Copy**. **Create new token** replaces it: as the card warns, the old token stops working at once, so every assistant and script that used it needs the new one. **Delete token** removes it. A link leads to the [help page](#help), which shows how to connect each client.
 - **Account**: your email address, **Log out**, and **Delete account**.
+
+## Help
+
+Open **Help** in the user menu. Its first section, **Connect an AI assistant**, shows in one tab per client how to connect Mampio: **Claude Code**, **Claude Desktop**, **Codex**, **ChatGPT** (a private custom GPT with an action), **Other MCP client**, and the **REST API**. The examples contain the real addresses of this installation and show `<your-token>` in place of the token. With a token, **Show** puts it into the examples (and **Hide** takes it out again); without one, a link leads to the settings to create it. The page remembers the last tab in the browser. See {doc}`mcp` and {doc}`api`.
 
 ## Deleting your account
 
@@ -91,5 +95,5 @@ Confirm with your current password. An account without a password (signed up wit
 - Supported browsers: current versions of Chrome, Edge, Firefox, and Safari (macOS and iOS). New code uses only web features that are [Baseline Widely available](https://web.dev/baseline).
 - English source strings. The interface follows the browser language: English when the browser prefers English, German otherwise. A language chosen in the app wins over the browser language and is kept in a cookie: signed in, the **Language** card of the settings lists **Deutsch** and **English** and marks the current one; signed out (sign-in, sign-up, and password pages), the footer has the same choice. Choosing reloads the current page in that language. English dates are day-first ("14 Dec 2026", "1 November 2026"); German dates use the German format ("14.12.2026", "1. November 2026").
 - Django accounts, login, logout, and the Django admin.
-- Links to the website in the active language (the chosen one, if any): every page, signed in or not, ends with the same footer as the website: a sentence that Mampio is open source and built with Django, and links to the mampio.com **Website**, its **Blog**, the **Documentation**, **Imprint**, **Privacy** policy and **Terms of use**, and **Feedback**, which opens the issue forms on GitHub (issues there are public); the shared recipe page has the same footer. The sign-up form notes that signing up accepts the terms of use and links the privacy policy.
+- Links to the website in the active language (the chosen one, if any): every page, signed in or not, ends with the same footer as the website: a sentence that Mampio is open source and built with Django, and links to the mampio.com **Website**, its **Blog**, the **Documentation**, the **Roadmap**, **Imprint**, **Privacy** policy and **Terms of use**, and **Feedback**, which opens the issue forms on GitHub (issues there are public); the shared recipe page has the same footer. The sign-up form notes that signing up accepts the terms of use and links the privacy policy.
 - JSON import at `/import/` and `/recipes/import/`. JSON export at `/export/`. See {doc}`json`.

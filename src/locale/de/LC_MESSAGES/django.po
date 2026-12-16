@@ -1846,12 +1846,6 @@ msgstr "Feedback"
 msgid "API & assistants"
 msgstr "API & Assistenten"
 
-msgid "Connect an AI assistant such as Claude or ChatGPT, or your own scripts, to your lists, recipes and meal plan. They sign in with your personal token."
-msgstr "Verbinde einen KI-Assistenten wie Claude oder ChatGPT oder deine eigenen Skripte mit deinen Listen, Rezepten und deinem Essensplan. Sie melden sich mit deinem persönlichen Token an."
-
-msgid "Personal token"
-msgstr "Persönliches Token"
-
 msgid "Show"
 msgstr "Anzeigen"
 
@@ -1860,9 +1854,6 @@ msgstr "Verbergen"
 
 msgid "Copy"
 msgstr "Kopieren"
-
-msgid "Created on %(created)s."
-msgstr "Erstellt am %(created)s."
 
 msgid "A new token replaces this one, and this one stops working at once. Update every assistant and script that uses it."
 msgstr "Ein neues Token ersetzt dieses, und dieses funktioniert sofort nicht mehr. Aktualisiere jeden Assistenten und jedes Skript, das es verwendet."
@@ -1873,14 +1864,8 @@ msgstr "Neues Token erstellen"
 msgid "Delete token"
 msgstr "Token löschen"
 
-msgid "You have no token yet. Create one to connect an assistant or a script; you can delete it at any time."
-msgstr "Du hast noch kein Token. Erstelle eins, um einen Assistenten oder ein Skript zu verbinden; du kannst es jederzeit löschen."
-
 msgid "Create token"
 msgstr "Token erstellen"
-
-msgid "How to connect"
-msgstr "So verbindest du"
 
 msgid "Replace <your-token> with your token once you have created one."
 msgstr "Ersetze <your-token> durch dein Token, sobald du eins erstellt hast."
@@ -1963,3 +1948,46 @@ msgstr "Fußzeile"
 
 msgid "Documentation"
 msgstr "Dokumentation"
+
+msgid "Help"
+msgstr "Hilfe"
+
+msgid "Connect an AI assistant"
+msgstr "KI-Assistenten verbinden"
+
+msgid ""
+"Connect an assistant such as Claude or ChatGPT to Mampio and ask it in plain "
+"words to fill a shopping list, save a recipe or plan your week. Assistants "
+"use MCP; your own scripts can use the REST API."
+msgstr ""
+"Verbinde einen Assistenten wie Claude oder ChatGPT mit Mampio und bitte ihn "
+"in ganz normalen Worten, eine Einkaufsliste zu füllen, ein Rezept zu "
+"speichern oder deine Woche zu planen. Assistenten nutzen MCP; deine eigenen "
+"Skripte können die REST-API nutzen."
+
+msgid "Your token:"
+msgstr "Dein Token:"
+
+msgid "Manage it in Settings"
+msgstr "In den Einstellungen verwalten"
+
+msgid "Show the token to put it into the instructions below."
+msgstr "Zeige das Token an, um es in die Anleitungen unten einzusetzen."
+
+msgid "Create or show your token in Settings"
+msgstr "Erstelle oder zeige dein Token in den Einstellungen"
+
+msgid "How to connect Claude, ChatGPT and others:"
+msgstr "So verbindest du Claude, ChatGPT und andere:"
+
+msgid ""
+"Create a personal token to connect an AI assistant or your own scripts."
+msgstr ""
+"Erstelle ein persönliches Token, um einen KI-Assistenten oder deine eigenen "
+"Skripte zu verbinden."
+
+msgid "The language of menus, buttons and messages."
+msgstr "Die Sprache von Menüs, Schaltflächen und Meldungen."
+
+msgid "Roadmap"
+msgstr "Roadmap"

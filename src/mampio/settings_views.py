@@ -1,4 +1,5 @@
-"""The settings page of the web UI: planned meals, language, shopping setup, data, API access and account."""
+"""The settings and help pages of the web UI: planned meals, language, shopping setup, data, API access,
+account, and how to connect an assistant."""
 
 from typing import Any
 
@@ -8,6 +9,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views import View
+from django.views.generic import TemplateView
 
 from accounts.models import User
 
@@ -51,22 +53,34 @@ class SettingsView(LoginRequiredMixin, View):
             "meals_saved": saved,
             "meals_errors": errors or [],
             "return_list": return_list_for(request),
-            **api_context(request, user),
+            **api_context(user),
         }
 
 
-def api_context(request: HttpRequest, user: User, *, revealed: bool = False) -> dict[str, Any]:
-    """The user's token and the addresses an API client or an MCP assistant connects to.
+def api_context(user: User, *, revealed: bool = False) -> dict[str, Any]:
+    """The user's personal token for the API card; `revealed` shows it right away, as after creating it."""
+    return {"api_token": api_token(user), "api_token_revealed": revealed}
 
-    `revealed` shows the token right away, as after creating it.
+
+class HelpView(LoginRequiredMixin, TemplateView):
+    """The help page; its first section shows how to connect an AI assistant or a script.
+
+    The connection snippets hold the user's token only once the user reveals it on the page; without a token
+    they show a placeholder and point to the settings, where the token is managed.
     """
-    return {
-        "api_token": api_token(user),
-        "api_token_revealed": revealed,
-        "api_base_url": request.build_absolute_uri(reverse("swagger-ui")),
-        "chatgpt_schema_url": request.build_absolute_uri(reverse("api-schema-chatgpt")),
-        "mcp_url": request.build_absolute_uri("/mcp"),
-    }
+
+    template_name = "mampio/help.html"
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        """Add the user's token and the addresses an API client or an MCP assistant connects to."""
+        request = self.request
+        return {
+            **super().get_context_data(**kwargs),
+            "api_token": api_token(signed_in_user(request)),
+            "api_base_url": request.build_absolute_uri(reverse("swagger-ui")),
+            "chatgpt_schema_url": request.build_absolute_uri(reverse("api-schema-chatgpt")),
+            "mcp_url": request.build_absolute_uri("/mcp"),
+        }
 
 
 class ApiTokenView(LoginRequiredMixin, View):
@@ -85,6 +99,6 @@ class ApiTokenView(LoginRequiredMixin, View):
         elif action == "revoke":
             revoke_api_token(user)
         if request.headers.get("HX-Request") == "true":
-            context = api_context(request, user, revealed=action == "create")
+            context = api_context(user, revealed=action == "create")
             return render(request, "mampio/settings.html#api_card", context)
         return redirect(f"{reverse('mampio:settings')}#settings-api")
