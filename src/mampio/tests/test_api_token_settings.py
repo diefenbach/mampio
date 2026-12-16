@@ -1,4 +1,7 @@
-"""The personal API and MCP token on the settings page: create, replace and delete it."""
+"""The personal API and MCP token on the settings page: create, replace and delete it, and the connection
+instructions that show it only once revealed."""
+
+import re
 
 import pytest
 from django.test import Client
@@ -14,6 +17,7 @@ pytestmark = pytest.mark.django_db
 SETTINGS = reverse_lazy("mampio:settings")
 TOKEN_URL = reverse_lazy("mampio:settings-api-token")
 HTMX = {"HTTP_HX_REQUEST": "true"}
+PLACEHOLDER = "&lt;your-token&gt;"
 
 
 def _api_accepts(client: Client, key: str) -> bool:
@@ -27,6 +31,10 @@ def _mcp_accepts(key: str) -> bool:
     except ToolError:
         return False
     return True
+
+
+def _snippets(content: str) -> list[str]:
+    return re.findall(r"<pre[^>]*>(.*?)</pre>", content, re.S)
 
 
 def test_anonymous_users_are_sent_to_sign_in_and_get_no_token(client, user):
@@ -126,6 +134,39 @@ def test_token_actions_need_the_csrf_token(user):
 
     assert response.status_code == 403
     assert not Token.objects.exists()
+
+
+def test_snippets_show_a_placeholder_and_never_the_token_until_it_is_revealed(client, user):
+    key = Token.objects.create(user=user).key
+    client.force_login(user)
+
+    content = client.get(SETTINGS).content.decode()
+
+    snippets = _snippets(content)
+    assert len(snippets) >= 6
+    assert all(key not in snippet for snippet in snippets)
+    assert all(PLACEHOLDER in snippet for snippet in snippets if "Authorization" in snippet or "TOKEN=" in snippet)
+    assert "data-revealed" not in content
+
+
+def test_without_a_token_the_hint_names_the_placeholder(client, user):
+    client.force_login(user)
+
+    content = client.get(SETTINGS).content.decode()
+
+    assert "Replace &lt;your-token&gt; with your token once you have created one." in content
+
+
+def test_connection_instructions_name_the_real_addresses(client, user):
+    client.force_login(user)
+
+    content = client.get(SETTINGS, secure=True).content.decode()
+
+    assert "claude mcp add --transport http mampio https://testserver/mcp" in content
+    assert "codex mcp add mampio --url https://testserver/mcp --bearer-token-env-var MAMPIO_TOKEN" in content
+    assert '"mcp-remote",\n        "https://testserver/mcp"' in content
+    assert "https://testserver/api/v1/schema/chatgpt/" in content
+    assert "https://testserver/api/v1/" in content
 
 
 def test_settings_page_shows_the_card_in_german(client, user):

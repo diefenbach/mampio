@@ -812,4 +812,15 @@ body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-in
 .settings-subtitle { font-size: 1.05rem; font-weight: 700; margin-bottom: .5rem; }
 .api-token-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .api-token { padding: .3rem .6rem; border: 1px solid var(--ek-line); border-radius: .5rem; background: #fff; word-break: break-all; }
+.api-facts { display: grid; grid-template-columns: max-content 1fr; gap: .25rem .75rem; margin-bottom: .75rem; }
+.api-facts dt { font-weight: 600; }
+.api-facts dd { margin: 0; min-width: 0; word-break: break-all; }
+.api-snippet { position: relative; }
+.api-snippet pre { margin: 0; padding: .75rem 5.5rem .75rem .75rem; border: 1px solid var(--ek-line); border-radius: .5rem; background: #fff; font-size: .8rem; white-space: pre-wrap; word-break: break-all; }
+.api-snippet-copy { position: absolute; top: .4rem; right: .4rem; }
+.api-client-tabs { gap: .35rem; flex-wrap: wrap; }
+.api-client-tabs .nav-link { padding: .3rem .75rem; border: 1px solid var(--ek-line); border-radius: 999px; font-size: .875rem; font-weight: 600; color: var(--ek-ink); }
+.api-client-tabs .nav-link.active { background: var(--ek-sage-dark); border-color: var(--ek-sage-dark); color: #fff; }
+.api-steps { padding-left: 1.2rem; margin-bottom: .75rem; }
+.api-steps li { margin-bottom: .25rem; }
 .public-recipe-cta { background-color: #fffdfb; border-top: .35rem solid var(--ek-blush) !important; }

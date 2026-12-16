@@ -56,13 +56,16 @@ class SettingsView(LoginRequiredMixin, View):
 
 
 def api_context(request: HttpRequest, user: User, *, revealed: bool = False) -> dict[str, Any]:
-    """The user's personal token for the API card.
+    """The user's token and the addresses an API client or an MCP assistant connects to.
 
     `revealed` shows the token right away, as after creating it.
     """
     return {
         "api_token": api_token(user),
         "api_token_revealed": revealed,
+        "api_base_url": request.build_absolute_uri(reverse("swagger-ui")),
+        "chatgpt_schema_url": request.build_absolute_uri(reverse("api-schema-chatgpt")),
+        "mcp_url": request.build_absolute_uri("/mcp"),
     }
 
 
