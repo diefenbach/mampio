@@ -1839,3 +1839,6 @@ msgstr "In einem sozialen Netzwerk teilen"
 
 msgid "Website"
 msgstr "Website"
+
+msgid "Feedback"
+msgstr "Feedback"

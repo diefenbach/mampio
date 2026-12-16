@@ -1,5 +1,5 @@
 """Links from the app to the mampio.com website: the footer on every page, with the blog, the imprint and the
-privacy policy and terms of use, and the notice on the sign-up form."""
+privacy policy and terms of use, the feedback link to GitHub, and the notice on the sign-up form."""
 
 import pytest
 from django.urls import reverse
@@ -37,6 +37,8 @@ def assert_footer(content: str, expected: tuple[str, ...], other: tuple[str, ...
         assert snippet not in links
 
 
+# German uses the same word.
+FEEDBACK_LINK = '<a href="https://github.com/diefenbach/mampio/issues/new/choose">Feedback</a>'
 LANGUAGES = [("en", ENGLISH_FOOTER, GERMAN_FOOTER), ("de", GERMAN_FOOTER, ENGLISH_FOOTER)]
 
 
@@ -70,6 +72,18 @@ def test_signed_in_pages_link_to_the_legal_pages(
         with browser_language(client, language):
             content = client.get(url).content.decode()
         assert_footer(content, expected, other)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_footer_offers_feedback_on_github_signed_out_and_signed_in(client, user, language):
+    with browser_language(client, language):
+        signed_out = client.get(reverse("account_login")).content.decode()
+        client.force_login(user)
+        signed_in = client.get(reverse("mampio:home")).content.decode()
+
+    assert FEEDBACK_LINK in footer(signed_out)
+    assert FEEDBACK_LINK in footer(signed_in)
 
 
 @pytest.mark.django_db

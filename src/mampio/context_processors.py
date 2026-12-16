@@ -17,8 +17,11 @@ LEGAL_URLS = {
         "terms_url": "https://mampio.com/terms.html",
     },
 }
+# Feedback goes to the GitHub issue forms of the repository, in English for every language.
+FEEDBACK_URL = "https://github.com/diefenbach/mampio/issues/new/choose"
 
 
 def legal_links(request: HttpRequest) -> dict[str, str]:
-    """Return `imprint_url`, `privacy_url` and `terms_url` on mampio.com for the active language."""
-    return LEGAL_URLS.get(get_language() or "", LEGAL_URLS["en"])
+    """Return `imprint_url`, `privacy_url` and `terms_url` on mampio.com for the active language, and
+    `feedback_url`."""
+    return {**LEGAL_URLS.get(get_language() or "", LEGAL_URLS["en"]), "feedback_url": FEEDBACK_URL}

@@ -89,6 +89,7 @@
       <a href="{{ imprint_url }}">{% translate "Imprint" %}</a>
       <a href="{{ privacy_url }}">{% translate "Privacy" %}</a>
       <a href="{{ terms_url }}">{% translate "Terms of use" %}</a>
+      <a href="{{ feedback_url }}">{% translate "Feedback" %}</a>
       {% if not user.is_authenticated %}
         {% include "mampio/components/language_switch.html" with button_class="" %}
       {% endif %}
