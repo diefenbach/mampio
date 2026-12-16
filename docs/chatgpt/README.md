@@ -2,7 +2,7 @@
 
 ChatGPT's MCP connectors cannot send a Bearer token, so Mampio connects to ChatGPT as an **action** of a private
 custom GPT on the REST API. Creating a GPT needs a paid ChatGPT plan. The web app shows the same steps with the
-real addresses under **Settings → API & assistants → ChatGPT**.
+real addresses under **Help → Connect an AI assistant → ChatGPT**.
 
 ## Configure the GPT
 
