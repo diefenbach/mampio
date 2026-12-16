@@ -452,6 +452,34 @@ textarea:not(.form-control) {
   color: var(--ek-ink);
   border-radius: .8rem;
 }
+/* Selects: the same rounded field as the inputs, with a sage chevron instead of the browser's arrow. */
+select:not([multiple]):not([size]),
+.form-select {
+  appearance: none;
+  height: auto;
+  padding: .375rem 2.25rem .375rem .75rem;
+  font-size: 1rem;
+  line-height: 1.5;
+  background-color: #fffdfb;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%235c7354' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m3.5 6 4.5 4.5L12.5 6'/%3E%3C/svg%3E");
+  background-position: right .8rem center;
+  background-repeat: no-repeat;
+  background-size: 14px 14px;
+  cursor: pointer;
+}
+/* An empty first choice ("no department", "choose a recipe") reads as a placeholder. */
+select:has(option[value=""]:checked) { color: var(--bs-secondary-color); }
+select option { color: var(--ek-ink); }
+/* One focus ring for every field: inputs, selects and text areas. */
+input:not([type="radio"]):not([type="checkbox"]):focus,
+select:focus,
+textarea:focus,
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--ek-sage);
+  box-shadow: 0 0 0 .2rem rgba(125, 148, 116, .25);
+  outline: 0;
+}
 .list-icon-choices { display: flex; flex-wrap: wrap; gap: .6rem; }
 .list-icon-choice { position: relative; margin: 0; cursor: pointer; }
 .list-icon-choice input {
