@@ -72,9 +72,14 @@ GOOGLE_CLIENT_ID=<client-id>
 GOOGLE_CLIENT_SECRET=<client-secret>
 # Optional: enables generate_recipe_image.
 GEMINI_API_KEY=<ai-studio-key>
+# Optional: reports errors to Sentry.
+SENTRY_DSN=<dsn>
+SENTRY_ENVIRONMENT=production
 ```
 
 Production refuses to start without `DJANGO_DEFAULT_FROM_EMAIL` and `EMAIL_HOST`, because sign-up needs confirmation mail. Use `EMAIL_USE_SSL=true` with `EMAIL_USE_TLS=false` for port 465.
+
+With `SENTRY_DSN` set, the web app and the MCP server (both load the production settings) report unhandled errors and error log records to Sentry, without personal data (`send_default_pii=False`), and send 5 % of requests as traces. `SENTRY_ENVIRONMENT` names the environment (default `production`). Without `SENTRY_DSN`, Sentry stays off. Errors still go to the container log either way.
 
 The deploy script runs migrations and `collectstatic`. Static files go to a shared Nginx volume at `/static/`. Production stores them with a content hash in the name (`project.storage.HashedStaticFilesStorage`, Django's `ManifestStaticFilesStorage` that also rewrites ES module imports), so Nginx can let browsers cache `/static/` for good and a deploy still reaches every browser at once. A `{% static %}` path that is not collected makes that page fail with a server error, because hashed names are looked up in the manifest. `collectstatic` does not read templates, so a test (`test_every_static_path_in_the_templates_is_collected`) checks every `{% static %}` path in the templates against the manifest; it requires literal paths so it can see all of them. A CSS `url()` to a missing file makes `collectstatic` fail in the CI image probe. Uploaded recipe pictures go to `/media/`. Do not commit `src/staticfiles/` or `src/media/`.
 
