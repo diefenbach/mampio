@@ -1,7 +1,5 @@
-"""The personal API and MCP token on the settings page: create, replace and delete it, and the connection
-instructions that show it only once revealed."""
-
-import re
+"""The personal API and MCP token on the settings page: create, replace and delete it. The connection
+instructions are on the help page (test_help_page.py)."""
 
 import pytest
 from django.test import Client
@@ -17,7 +15,6 @@ pytestmark = pytest.mark.django_db
 SETTINGS = reverse_lazy("mampio:settings")
 TOKEN_URL = reverse_lazy("mampio:settings-api-token")
 HTMX = {"HTTP_HX_REQUEST": "true"}
-PLACEHOLDER = "&lt;your-token&gt;"
 
 
 def _api_accepts(client: Client, key: str) -> bool:
@@ -33,10 +30,6 @@ def _mcp_accepts(key: str) -> bool:
     return True
 
 
-def _snippets(content: str) -> list[str]:
-    return re.findall(r"<pre[^>]*>(.*?)</pre>", content, re.S)
-
-
 def test_anonymous_users_are_sent_to_sign_in_and_get_no_token(client, user):
     response = client.post(TOKEN_URL, {"action": "create"})
 
@@ -45,15 +38,36 @@ def test_anonymous_users_are_sent_to_sign_in_and_get_no_token(client, user):
     assert not Token.objects.exists()
 
 
+def _card(content: str) -> str:
+    return content.split('id="settings-api"', 1)[1].split("</section>", 1)[0]
+
+
 def test_a_user_without_token_is_offered_to_create_one(client, user):
     client.force_login(user)
 
-    content = client.get(SETTINGS).content.decode()
+    card = _card(client.get(SETTINGS).content.decode())
 
-    assert "API & assistants" in content
-    assert "You have no token yet." in content
-    assert "Create token" in content
-    assert "Delete token" not in content
+    assert "API & assistants" in card
+    assert "Create a personal token to connect an AI assistant or your own scripts." in card
+    assert 'name="action" value="create"' in card
+    assert "Delete token" not in card
+    assert "stops working at once" not in card
+
+
+def test_a_token_is_shown_with_its_actions_and_the_warning_only(client, user):
+    """The card stays short: the masked token, Show and Copy, the two actions and the warning, nothing else."""
+    token = Token.objects.create(user=user)
+    client.force_login(user)
+
+    card = _card(client.get(SETTINGS).content.decode())
+
+    assert f'data-api-token="{token.key}"' in card
+    assert 'name="action" value="create"' in card and "Create new token" in card
+    assert 'name="action" value="revoke"' in card and "Delete token" in card
+    assert "A new token replaces this one, and this one stops working at once." in card
+    assert "Created on" not in card
+    assert "Personal token" not in card
+    assert "They sign in with your personal token." not in card
 
 
 def test_creating_a_token_without_javascript_reloads_the_settings_page(client, user, other_user):
@@ -114,7 +128,7 @@ def test_deleting_the_token_stops_it_for_the_api_and_mcp(client, user, other_use
     assert not _mcp_accepts(old)
     assert _api_accepts(Client(), other)
     if headers:
-        assert "You have no token yet." in response.content.decode()
+        assert "Create a personal token" in response.content.decode()
 
 
 def test_an_unknown_action_leaves_the_token_alone(client, user):
@@ -136,37 +150,16 @@ def test_token_actions_need_the_csrf_token(user):
     assert not Token.objects.exists()
 
 
-def test_snippets_show_a_placeholder_and_never_the_token_until_it_is_revealed(client, user):
-    key = Token.objects.create(user=user).key
+def test_settings_point_to_the_help_page_instead_of_showing_the_instructions(client, user):
+    Token.objects.create(user=user)
     client.force_login(user)
 
     content = client.get(SETTINGS).content.decode()
 
-    snippets = _snippets(content)
-    assert len(snippets) >= 6
-    assert all(key not in snippet for snippet in snippets)
-    assert all(PLACEHOLDER in snippet for snippet in snippets if "Authorization" in snippet or "TOKEN=" in snippet)
-    assert "data-revealed" not in content
-
-
-def test_without_a_token_the_hint_names_the_placeholder(client, user):
-    client.force_login(user)
-
-    content = client.get(SETTINGS).content.decode()
-
-    assert "Replace &lt;your-token&gt; with your token once you have created one." in content
-
-
-def test_connection_instructions_name_the_real_addresses(client, user):
-    client.force_login(user)
-
-    content = client.get(SETTINGS, secure=True).content.decode()
-
-    assert "claude mcp add --transport http mampio https://testserver/mcp" in content
-    assert "codex mcp add mampio --url https://testserver/mcp --bearer-token-env-var MAMPIO_TOKEN" in content
-    assert '"mcp-remote",\n        "https://testserver/mcp"' in content
-    assert "https://testserver/api/v1/schema/chatgpt/" in content
-    assert "https://testserver/api/v1/" in content
+    assert f'<a href="{reverse("mampio:help")}#assistants">Help</a>' in content
+    assert 'role="tab"' not in content
+    assert "<pre" not in content
+    assert "claude mcp add" not in content
 
 
 def test_settings_page_shows_the_card_in_german(client, user):
@@ -177,3 +170,4 @@ def test_settings_page_shows_the_card_in_german(client, user):
 
     assert "API & Assistenten" in content
     assert "Token erstellen" in content
+    assert "Erstelle ein persönliches Token, um einen KI-Assistenten oder deine eigenen Skripte zu verbinden." in content
