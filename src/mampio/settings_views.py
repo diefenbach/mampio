@@ -1,8 +1,10 @@
 """The settings and help pages of the web UI: planned meals, language, shopping setup, data, API access,
-account, and how to connect an assistant."""
+sign-in, account, and how to connect an assistant."""
 
 from typing import Any
 
+from allauth.mfa.models import Authenticator
+from allauth.socialaccount.models import SocialAccount
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.forms.utils import ErrorList
 from django.http import HttpRequest, HttpResponse
@@ -54,7 +56,16 @@ class SettingsView(LoginRequiredMixin, View):
             "meals_errors": errors or [],
             "return_list": return_list_for(request),
             **api_context(user),
+            **sign_in_context(user),
         }
+
+
+def sign_in_context(user: User) -> dict[str, Any]:
+    """The user's connected Google and Apple accounts and passkeys, for the sign-in card."""
+    return {
+        "social_accounts": SocialAccount.objects.filter(user=user).order_by("provider", "pk"),
+        "passkeys": Authenticator.objects.filter(user=user, type=Authenticator.Type.WEBAUTHN).order_by("pk"),
+    }
 
 
 def api_context(user: User, *, revealed: bool = False) -> dict[str, Any]:
