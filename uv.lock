@@ -299,6 +299,10 @@ wheels = [
 ]
 
 [package.optional-dependencies]
+mfa = [
+    { name = "fido2" },
+    { name = "qrcode" },
+]
 socialaccount = [
     { name = "oauthlib" },
     { name = "pyjwt", extra = ["crypto"] },
@@ -409,6 +413,18 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/bf/89/780e11f9588d9e7128a3f87788354c7946a9cbb1401ad38a48c4db9a4f07/execnet-2.1.2.tar.gz", hash = "sha256:63d83bfdd9a23e35b9c6a3261412324f964c2ec8dcd8d3c6916ee9373e0befcd", size = 166622, upload-time = "2025-11-12T09:56:37.75Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ab/84/02fc1827e8cdded4aa65baef11296a9bbe595c474f0d6d758af082d849fd/execnet-2.1.2-py3-none-any.whl", hash = "sha256:67fba928dd5a544b783f6056f449e5e3931a5c378b128bc18501f7ea79e296ec", size = 40708, upload-time = "2025-11-12T09:56:36.333Z" },
+]
+
+[[package]]
+name = "fido2"
+version = "2.3.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "cryptography" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/c8/1e/e6e7aaa9845e1353e529b415a63728f905554d4b2a63bd2ce1e8d2403f6a/fido2-2.3.0.tar.gz", hash = "sha256:59e49df81d8f471966648e694be02f21a7ca2e4eb2fac3a03da6db8c54aa56d8", size = 348657, upload-time = "2026-12-08T10:31:09.904Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5d/3e/98772a7e5f38bf7047997d12709e308d42d492b284b66f922827505122bf/fido2-2.3.0-py3-none-any.whl", hash = "sha256:5fccd1751dcee50a27c2d437c5469b92eaaabc85611a7b63eb51e605247014ad", size = 242288, upload-time = "2026-12-08T10:31:08.465Z" },
 ]
 
 [[package]]
@@ -576,7 +592,7 @@ version = "0.8.0"
 source = { virtual = "." }
 dependencies = [
     { name = "django" },
-    { name = "django-allauth", extra = ["socialaccount"] },
+    { name = "django-allauth", extra = ["mfa", "socialaccount"] },
     { name = "djangorestframework" },
     { name = "drf-spectacular", extra = ["sidecar"] },
     { name = "gunicorn" },
@@ -609,7 +625,7 @@ docs = [
 [package.metadata]
 requires-dist = [
     { name = "django", specifier = ">=6.1,<6.2" },
-    { name = "django-allauth", extras = ["socialaccount"], specifier = ">=65.23,<66" },
+    { name = "django-allauth", extras = ["socialaccount", "mfa"], specifier = ">=65.23,<66" },
     { name = "djangorestframework", specifier = ">=3.18.3,<3.19" },
     { name = "drf-spectacular", extras = ["sidecar"], specifier = ">=0.30,<0.31" },
     { name = "gunicorn", specifier = ">=27.0.1,<28" },
@@ -1131,6 +1147,18 @@ name = "pyyaml"
 version = "6.0.3"
 source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/05/8e/961c0007c59b8dd7729d542c61a4d537767a59645b82a0b521206e1e25c2/pyyaml-6.0.3.tar.gz", hash = "sha256:d76623373421df22fb4cf8817020cbb7ef15c725b9d5e45f17e189bfc384190f", size = 130960, upload-time = "2025-09-25T21:33:16.546Z" }
+
+[[package]]
+name = "qrcode"
+version = "8.3.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "colorama", marker = "sys_platform == 'win32'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/36/c6/bc72f854906221b32dabed4c1b4b8647870356aeb62b54e3d00758abbd72/qrcode-8.3.1.tar.gz", hash = "sha256:1cfeaea9b4412af65ed8a9975473e892d00e6e2fee81fa1ba2d4c6e75a103760", size = 61293, upload-time = "2026-12-16T22:31:55.918Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/cb/3b/1d8a6af6db744ba52478a23957c081691a16276bd81543abf99635b64ad1/qrcode-8.3.1-py3-none-any.whl", hash = "sha256:2676ce398e63997f1b56398940dd7371188de4953c6443f42f4d039f17a0f905", size = 68622, upload-time = "2026-12-16T22:31:54.3Z" },
+]
 
 [[package]]
 name = "referencing"

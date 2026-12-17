@@ -1,0 +1,20 @@
+{% extends "account/base_reauthenticate.html" %}
+{% load i18n allauth %}
+{% block reauthenticate_content %}
+<form method="post" action="{% url 'account_request_reauthentication_code' %}">
+  {% csrf_token %}
+  {% if form.recipient.field.choices|length == 1 %}
+    {% with recipient=form.recipient.field.choices.0.0 %}
+      <input type="hidden" name="{{ form.recipient.html_name }}" value="{{ recipient }}">
+      <p>{% blocktranslate %}We send a sign-in code to {{ recipient }}.{% endblocktranslate %}</p>
+    {% endwith %}
+  {% else %}
+    {% element fields form=form %}{% endelement %}
+  {% endif %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  {{ redirect_field }}
+  <div class="d-grid mb-3">
+    <button class="btn btn-primary" type="submit">{% translate "Send code" %}</button>
+  </div>
+</form>
+{% endblock reauthenticate_content %}

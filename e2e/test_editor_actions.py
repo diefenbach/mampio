@@ -60,7 +60,7 @@ def test_without_javascript_the_editor_saves_and_cancels(browser, live_server, u
     page.goto(f"{live_server.url}/accounts/login/")
     page.get_by_label("Email").fill(user.email)
     page.get_by_label("Password").fill("test-password")
-    page.get_by_role("button", name="Sign in").click()
+    page.get_by_role("button", name="Sign in", exact=True).click()
     editor = live_server.url + editor_url.format(pk=obj.pk)
     page.goto(editor)
     # From 992 px the side bar, below that the editor's own bar at the bottom.

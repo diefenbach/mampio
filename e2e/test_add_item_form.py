@@ -39,7 +39,7 @@ def test_add_item_form_is_open_without_javascript(browser, live_server, user):
     page.goto(f"{live_server.url}/accounts/login/")
     page.get_by_label("Email").fill(user.email)
     page.get_by_label("Password").fill("test-password")
-    page.get_by_role("button", name="Sign in").click()
+    page.get_by_role("button", name="Sign in", exact=True).click()
     page.goto(f"{live_server.url}/lists/{shopping_list.pk}/")
     expect(page.get_by_label("Item", exact=True)).to_be_visible()
     expect(page.get_by_role("button", name="Add", exact=True)).to_be_visible()

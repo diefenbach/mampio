@@ -1,0 +1,13 @@
+{% extends "mfa/webauthn/base.html" %}
+{% load i18n %}
+{% block content %}
+<h1 class="h3 mb-2">{% translate "Remove passkey" %}</h1>
+<p class="mb-4">{% blocktranslate with name=authenticator %}Remove the passkey “{{ name }}”? You can no longer sign in with it.{% endblocktranslate %}</p>
+<form method="post" action="{% url 'mfa_remove_webauthn' pk=authenticator.pk %}">
+  {% csrf_token %}
+  <div class="d-grid gap-2">
+    <button class="btn btn-danger" type="submit">{% translate "Remove" %}</button>
+    <a class="btn btn-link" href="{% url 'mfa_list_webauthn' %}">{% translate "Cancel" %}</a>
+  </div>
+</form>
+{% endblock content %}

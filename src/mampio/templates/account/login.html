@@ -1,5 +1,5 @@
 {% extends "account/base_entrance.html" %}
-{% load i18n allauth %}
+{% load i18n allauth static %}
 {% block head_title %}{% translate "Sign in" %}{% endblock head_title %}
 {% block content %}
 <h1 class="h3 mb-4">{% translate "Sign in" %}</h1>
@@ -12,9 +12,15 @@
     <span>{% translate "Sign in" %}</span>
   </button>
 </form>
-{% include "account/snippets/social_login.html" %}
+{% include "account/snippets/social_login.html" with passkey_login=PASSKEY_LOGIN_ENABLED %}
 <p class="text-center mt-4 mb-0">
   {% translate "New to Mampio?" %}
   <a href="{{ signup_url }}">{% translate "Create an account" %}</a>
 </p>
 {% endblock content %}
+{% block extra_body %}
+  {% if PASSKEY_LOGIN_ENABLED %}
+    {% include "mfa/webauthn/snippets/login_script.html" with button_id="passkey_login" %}
+    <script type="module" src="{% static 'mampio/passkey-autofill.js' %}"></script>
+  {% endif %}
+{% endblock extra_body %}
