@@ -54,7 +54,7 @@ When a sign-in cannot finish yet (for example the email address is not confirmed
 
 ### Email and password
 
-```http
+```text
 POST /_allauth/app/v1/auth/login
 X-Device-Name: Anna's iPhone
 
@@ -72,7 +72,7 @@ the link opens the web page that sets the new password.
 The app signs in with the native SDK (`ASAuthorizationAppleIDProvider`, Google Sign-In) and hands the ID token to the
 server:
 
-```http
+```text
 POST /_allauth/app/v1/auth/provider/token
 X-Device-Name: Anna's iPhone
 
@@ -94,7 +94,7 @@ Passkeys sign in on their own, as on the web (ADR 0011). The relying party ID is
    as JSON) and a session token in `meta.session_token`.
 2. The app asks the system for an assertion and posts it with that session token:
 
-```http
+```text
 POST /_allauth/app/v1/auth/webauthn/login
 X-Session-Token: <session token from step 1>
 X-Device-Name: Anna's iPhone
@@ -114,7 +114,7 @@ web. Passkey sign-up is not offered: create the account first.
 
 ### Deleting the account
 
-```http
+```text
 POST /api/v1/account/delete/
 Authorization: Bearer mpa_...
 
@@ -126,7 +126,7 @@ of the account stops working. A wrong confirmation answers 400 with `code` `inva
 
 ## Reading changes
 
-```http
+```text
 GET /api/v1/sync/changes/
 GET /api/v1/sync/changes/?since=<cursor>
 Authorization: Bearer mpa_...
@@ -222,7 +222,7 @@ Every write the app may retry (`POST`, `PUT`, `PATCH`, `DELETE` under `/api/v1/`
 `Idempotency-Key` header: a new random UUID per queued write, created when the write is queued and kept for all its
 retries.
 
-```http
+```text
 POST /api/v1/shopping-lists/12/add-item/
 Authorization: Bearer mpa_...
 Idempotency-Key: 6f1c7a52-3f4e-4a51-9a0e-6d0c1b9e2a11
