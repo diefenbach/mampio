@@ -5,7 +5,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.permissions import AllowAny
 from rest_framework.routers import DefaultRouter
 
-from .app_views import DeviceTokenView
+from .app_views import AccountDeleteView, DeviceTokenView
 from .chatgpt_schema import ChatGPTSchemaView
 from .views import ArticleViewSet, DepartmentViewSet, MealPlanViewSet, RecipeViewSet, ShoppingItemViewSet, ShoppingListViewSet
 
@@ -22,5 +22,6 @@ urlpatterns = [
     path("schema/", SpectacularAPIView.as_view(permission_classes=[AllowAny]), name="api-schema"),
     path("", SpectacularSwaggerView.as_view(url_name="api-schema", permission_classes=[AllowAny]), name="swagger-ui"),
     path("auth/token/", DeviceTokenView.as_view(), name="device-token"),
+    path("account/delete/", AccountDeleteView.as_view(), name="account-delete"),
     *resource_urls,
 ]
