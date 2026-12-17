@@ -393,3 +393,28 @@ class Tombstone(models.Model):
     def __str__(self):
         """Return the type and id of the deleted record."""
         return f"{self.type} {self.object_id}"
+
+
+class IdempotencyRecord(models.Model):
+    """The first response to an API write sent with an `Idempotency-Key`, so a retry gets it again (docs/sync.md).
+
+    `status_code` is empty while the first request is still running. Written and read by mampio.api.idempotency;
+    records older than its RETENTION are removed when the user sends the next key.
+    """
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="idempotency_records")
+    key = models.CharField(max_length=255)
+    # SHA-256 of method, path and body: the same key for another request is refused.
+    fingerprint = models.CharField(max_length=64)
+    status_code = models.PositiveSmallIntegerField(null=True)
+    body = models.JSONField(null=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("user", "key"), name="mampio_idempotency_unique_key_per_user"),
+        ]
+
+    def __str__(self):
+        """Return the key."""
+        return self.key

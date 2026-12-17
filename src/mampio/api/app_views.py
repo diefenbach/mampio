@@ -18,10 +18,11 @@ from mampio.services import (
     sync_changes,
 )
 
+from .idempotency import IdempotencyMixin
 from .views import ServiceErrorsMixin
 
 
-class DeviceTokenView(ServiceErrorsMixin):
+class DeviceTokenView(IdempotencyMixin, ServiceErrorsMixin):
     """The access token of the app device that sends the request."""
 
     @extend_schema(summary="Revoke this device's access token", request=None, responses={204: None})
@@ -34,7 +35,7 @@ class DeviceTokenView(ServiceErrorsMixin):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class AccountDeleteView(ServiceErrorsMixin):
+class AccountDeleteView(IdempotencyMixin, ServiceErrorsMixin):
     """Delete the signed-in account, as Settings → Delete account does on the web."""
 
     @extend_schema(
@@ -57,7 +58,7 @@ class AccountDeleteView(ServiceErrorsMixin):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class SyncChangesView(ServiceErrorsMixin):
+class SyncChangesView(IdempotencyMixin, ServiceErrorsMixin):
     """The app's change feed (docs/sync.md)."""
 
     @extend_schema(
