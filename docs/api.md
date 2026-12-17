@@ -8,6 +8,8 @@ Each user creates, replaces and deletes their own token under **Settings → API
 uv run --env-file .env python src/manage.py drf_create_token <email>
 ```
 
+The native app does not use this token. Each device that signs in through the app gets its own access token (starting with `mpa_`), sent the same way; it works only for the REST API, not for MCP. Writes accept an `Idempotency-Key` header so a retry is not carried out twice, and `GET /api/v1/sync/changes/` returns what changed since the last sync. {doc}`sync` describes the sign-in, the tokens, the change feed and the idempotency keys.
+
 Swagger UI is public at `/api/v1/`. The OpenAPI document is at `/api/v1/schema/`. List and recipe operations stay authenticated.
 
 ## ChatGPT actions
