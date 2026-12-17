@@ -29,6 +29,7 @@ conventions (`~/Development/agents/AGENTS.md`); where they disagree, this file w
 - Keep Django model, service, API, permission, and view tests under `src/mampio/tests/`. Put browser journeys in `e2e/`, using Playwright through pytest-playwright. Browser tests run with `uv run pytest`; install Chromium once with `uv run playwright install chromium`.
 - For HTMX state-changing requests outside a form, send Django's CSRF token explicitly. Cover the browser interaction with an E2E test when it is user-visible.
 - pytest-xdist runs `uv run pytest` in parallel (`-n auto`).
+- The browser tests (`e2e/`) run only locally with `bin/test`, not in CI: they are out of CI for now because they were flaky there, and come back once they are stabilised (ADR 0013, flaky e2e todo in `private/todos/todos.md`). Run them before asking for a merge.
 - Do not add a PWA or SPA.
 
 ## Engineering principles

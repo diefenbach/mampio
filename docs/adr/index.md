@@ -18,4 +18,5 @@ implements it. See [0001](0001-record-architecture-decisions.md) for how records
 0009-editor-actions-side-bar-and-change-state
 0010-sign-in-with-apple
 0011-passkeys
+0013-browser-tests-only-locally-for-now
 ```
