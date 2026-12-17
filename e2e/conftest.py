@@ -46,7 +46,8 @@ class SerializedWSGIServer(ThreadedWSGIServer):
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     """Keep only one shard of the browser tests when `E2E_SHARD` is set, e.g. `1/2`.
 
-    CI runs the shards as parallel jobs. Tests are dealt round-robin in node ID order, so the shards
+    CI ran the shards as parallel jobs; the browser tests are out of CI for now (flaky) and will come
+    back sharded. Tests are dealt round-robin in node ID order, so the shards
     are disjoint, together cover every test, and get about the same number of tests.
     """
     shard = os.getenv("E2E_SHARD")
