@@ -217,8 +217,8 @@ class ShoppingItemSerializer(CompleteChildSerializer):
 
     class Meta:
         model = ShoppingItem
-        fields = ("id", "name", "quantity", "department", "checked", "position")
-        read_only_fields = ("id",)
+        fields = ("id", "name", "quantity", "department", "checked", "position", "created_at", "updated_at")
+        read_only_fields = ("id", "created_at", "updated_at")
 
 
 class ShoppingItemUpdateSerializer(StrictUpdateSerializer):
@@ -231,8 +231,8 @@ class ShoppingItemUpdateSerializer(StrictUpdateSerializer):
 
     class Meta:
         model = ShoppingItem
-        fields = ("id", "list_id", "name", "quantity", "department", "checked", "position")
-        read_only_fields = ("id", "list_id", "position")
+        fields = ("id", "list_id", "name", "quantity", "department", "checked", "position", "created_at", "updated_at")
+        read_only_fields = ("id", "list_id", "position", "created_at", "updated_at")
 
     def validate(self, attrs):
         """Hand the resolved department on under the model's field name."""
