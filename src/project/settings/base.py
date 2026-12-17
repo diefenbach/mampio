@@ -188,6 +188,17 @@ def apple_provider_from_environment() -> dict[str, dict[str, object]]:
 
 SOCIALACCOUNT_PROVIDERS = google_provider_from_environment() | apple_provider_from_environment()
 
+
+def apple_app_id_from_environment() -> str:
+    """Return the iPhone app's App ID (`<APPLE_TEAM_ID>.<APPLE_APP_CLIENT_ID>`), or "" when either is missing."""
+    team_id = os.environ.get("APPLE_TEAM_ID", "").strip()
+    bundle_id = os.environ.get("APPLE_APP_CLIENT_ID", "").strip()
+    return f"{team_id}.{bundle_id}" if team_id and bundle_id else ""
+
+
+# Named in /.well-known/apple-app-site-association, so the app may use the site's passkeys.
+APPLE_APP_ID = apple_app_id_from_environment()
+
 # Google AI Studio key for generate_recipe_image; empty means the command refuses to run.
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 REST_FRAMEWORK = {

@@ -1,4 +1,5 @@
-"""Root URLs: admin, allauth accounts, allauth's headless API for the native app under /_allauth/, the language switch under /i18n/, the REST API under /api/v1/, and the
+"""Root URLs: admin, allauth accounts, allauth's headless API for the native app under /_allauth/ and its
+apple-app-site-association file, the language switch under /i18n/, the REST API under /api/v1/, and the
 app. Media is served here only with DEBUG.
 """
 
@@ -8,6 +9,7 @@ from django.contrib import admin
 from django.urls import include, path
 from django.views.generic import RedirectView
 
+from mampio.account_views import apple_app_site_association
 from mampio.recipe_views import RecipePublicView
 
 urlpatterns = [
@@ -16,6 +18,7 @@ urlpatterns = [
     path("accounts/2fa/", RedirectView.as_view(pattern_name="mfa_list_webauthn")),
     path("accounts/", include("allauth.urls")),
     path("_allauth/", include("allauth.headless.urls")),
+    path(".well-known/apple-app-site-association", apple_app_site_association, name="apple-app-site-association"),
     path("i18n/", include("django.conf.urls.i18n")),
     path("api/v1/", include("mampio.api.urls")),
     # Public, outside the app namespace: a shared recipe, found only by its secret token.

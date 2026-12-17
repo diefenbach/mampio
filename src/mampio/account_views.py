@@ -1,9 +1,11 @@
-"""Account management views of the web UI: deleting the signed-in user's own account."""
+"""Account management views of the web UI: deleting the signed-in user's own account; and the
+apple-app-site-association file that lets the iPhone app use the site's passkeys."""
 
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.http import HttpRequest, HttpResponse
+from django.conf import settings
+from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.utils.translation import gettext as _
 from django.views import View
@@ -33,3 +35,13 @@ class AccountDeleteView(LoginRequiredMixin, View):
         delete_account(user)
         messages.success(request, _("Your account has been deleted."))
         return redirect("account_login")
+
+
+def apple_app_site_association(request: HttpRequest) -> JsonResponse:
+    """Name the iPhone app (settings.APPLE_APP_ID) as allowed to use this site's passkeys; 404 without an app.
+
+    iOS fetches this file without cookies and follows no redirects; it must be JSON.
+    """
+    if not settings.APPLE_APP_ID:
+        raise Http404
+    return JsonResponse({"webcredentials": {"apps": [settings.APPLE_APP_ID]}})
