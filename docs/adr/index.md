@@ -16,4 +16,5 @@ implements it. See [0001](0001-record-architecture-decisions.md) for how records
 0007-shared-business-operations-in-services
 0008-recipe-images-on-media-volume
 0009-editor-actions-side-bar-and-change-state
+0010-sign-in-with-apple
 ```
