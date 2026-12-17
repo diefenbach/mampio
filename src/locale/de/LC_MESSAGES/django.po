@@ -2218,3 +2218,21 @@ msgstr "Geräte-Token"
 
 msgid "device tokens"
 msgstr "Geräte-Tokens"
+
+msgid "Device not found."
+msgstr "Gerät nicht gefunden."
+
+msgid "Signed-in apps"
+msgstr "Angemeldete Apps"
+
+msgid "Unnamed device"
+msgstr "Unbenanntes Gerät"
+
+msgid "since %(date)s"
+msgstr "seit %(date)s"
+
+msgid "Sign out %(name)s"
+msgstr "%(name)s abmelden"
+
+msgid "No app signed in."
+msgstr "Keine App angemeldet."

@@ -115,7 +115,23 @@
           <li class="text-secondary">{% translate "No Google or Apple account connected." %}</li>
         {% endfor %}
       </ul>
-      <p class="small mb-0"><a href="{% url 'socialaccount_connections' %}">{% translate "Manage connected accounts" %}</a></p>
+      <p class="small mb-3"><a href="{% url 'socialaccount_connections' %}">{% translate "Manage connected accounts" %}</a></p>
+      <h3 class="settings-subtitle small mb-1">{% translate "Signed-in apps" %}</h3>
+      <ul class="list-unstyled small mb-0">
+        {% for device in devices %}
+          {% translate "Unnamed device" as unnamed %}
+          <li class="d-flex align-items-center gap-2">
+            <i class="bi bi-phone" aria-hidden="true"></i>
+            <span class="flex-grow-1">{{ device.name|default:unnamed }} · <span class="text-secondary">{% blocktranslate with date=device.created_at|date:"SHORT_DATE_FORMAT" %}since {{ date }}{% endblocktranslate %}</span></span>
+            <form method="post" action="{% url 'mampio:settings-device-sign-out' pk=device.pk %}">
+              {% csrf_token %}
+              <button class="btn btn-link btn-sm link-danger p-0" type="submit" aria-label="{% blocktranslate with name=device.name|default:unnamed %}Sign out {{ name }}{% endblocktranslate %}"><i class="bi bi-box-arrow-right" aria-hidden="true"></i></button>
+            </form>
+          </li>
+        {% empty %}
+          <li class="text-secondary">{% translate "No app signed in." %}</li>
+        {% endfor %}
+      </ul>
     </div>
   </section>
 

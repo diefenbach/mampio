@@ -638,6 +638,16 @@ def revoke_api_token(user: User) -> None:
     Token.objects.filter(user=user).delete()
 
 
+def sign_out_device(user: User, device_id: int) -> None:
+    """Delete one of the user's app device tokens by its id, so that device is signed out of the API.
+
+    Raises ObjectNotFoundError for an unknown id or another user's device.
+    """
+    count, _details = user.device_tokens.filter(pk=device_id).delete()
+    if not count:
+        raise ObjectNotFoundError(_("Device not found."))
+
+
 def revoke_device_token(user: User, key: str) -> None:
     """Delete the user's app device token `key`, so the API no longer accepts it.
 
