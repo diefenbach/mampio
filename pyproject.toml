@@ -44,6 +44,7 @@ testpaths = ["src", "e2e"]
 addopts = ["-n", "auto"]
 markers = [
   "e2e: browser-based end-to-end tests",
+  "quiet_passkey_upgrade: let the browser test keep the quiet passkey upgrade after a password sign-in",
 ]
 
 [tool.coverage.run]

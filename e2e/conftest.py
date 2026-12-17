@@ -100,6 +100,21 @@ def other_user(db):
     return verified_user(email="e2e-other@example.com")
 
 
+@pytest.fixture(autouse=True)
+def without_quiet_passkey_upgrade(request):
+    """Switch off the quiet passkey upgrade after a password sign-in (passkeys.js) in the browser tests.
+
+    Chromium would fetch passkey options in the background right after every sign-in; on the tests' SQLite file
+    that write races the test's own and fails with "database table is locked". Tests of the upgrade opt back in
+    with @pytest.mark.quiet_passkey_upgrade.
+    """
+    if "page" not in request.fixturenames or request.node.get_closest_marker("quiet_passkey_upgrade"):
+        return
+    request.getfixturevalue("page").add_init_script(
+        "if (window.PublicKeyCredential) PublicKeyCredential.getClientCapabilities = async () => ({})"
+    )
+
+
 @pytest.fixture
 def authenticated_page(page, live_server, user):
     page.goto(f"{live_server.url}/accounts/login/")

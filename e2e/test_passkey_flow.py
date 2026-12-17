@@ -7,9 +7,8 @@ import pytest
 from playwright.sync_api import Page, expect
 
 
-@pytest.fixture
-def virtual_authenticator(page):
-    """A platform authenticator that confirms every request with user verification, like Touch ID.
+def add_virtual_authenticator(page: Page):
+    """Give the page a platform authenticator that confirms every request with user verification, like Touch ID.
 
     It also answers the sign-in page's waiting autofill request at once, as if the user picked the passkey.
     """
@@ -31,11 +30,15 @@ def virtual_authenticator(page):
     return session
 
 
+@pytest.fixture
+def virtual_authenticator(page):
+    return add_virtual_authenticator(page)
+
+
 def add_passkey(page: Page, base_url: str) -> None:
     page.goto(f"{base_url}/accounts/2fa/webauthn/")
+    # Right after signing in, adding a passkey does not ask for the password again.
     page.get_by_role("link", name="Add a passkey", exact=True).click()
-    page.get_by_label("Password").fill("test-password")
-    page.get_by_role("button", name="Confirm").click()
     page.get_by_label("Name").fill("Test laptop")
     page.get_by_role("button", name="Create passkey", exact=True).click()
     expect(page.get_by_role("heading", name="Passkeys", exact=True)).to_be_visible()

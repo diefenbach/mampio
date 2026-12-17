@@ -53,6 +53,7 @@ TEMPLATES = [{
         "django.contrib.auth.context_processors.auth",
         "django.contrib.messages.context_processors.messages",
         "mampio.context_processors.legal_links",
+        "mampio.context_processors.passkey_upgrade",
     ]},
 }]
 WSGI_APPLICATION = "project.wsgi.application"

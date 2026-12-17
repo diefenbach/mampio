@@ -4,7 +4,7 @@
 {% if show_passkey_hint %}
   <div class="alert alert-light border d-flex align-items-center gap-2 py-2 mb-3" id="passkey-hint" role="status">
     <i class="bi bi-person-lock" aria-hidden="true"></i>
-    <span class="flex-grow-1">{% translate "Sign in faster with Face ID?" %} <a href="{% url 'mfa_add_webauthn' %}">{% translate "Add a passkey" %}</a></span>
+    <span class="flex-grow-1">{% translate "Sign in faster with Face ID?" %} <a href="{% url 'mfa_add_webauthn' %}" data-passkey-add="{% url 'mampio:passkey-create' %}" data-csrf="{{ csrf_token }}">{% translate "Add a passkey" %}</a></span>
     <form method="post" action="{% url 'mampio:passkey-hint-dismiss' %}" hx-post="{% url 'mampio:passkey-hint-dismiss' %}" hx-target="#passkey-hint" hx-swap="delete">
       {% csrf_token %}
       <button class="btn-close" type="submit" aria-label="{% translate 'Dismiss' %}"></button>
