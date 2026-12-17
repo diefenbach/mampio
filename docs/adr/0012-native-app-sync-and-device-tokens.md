@@ -26,7 +26,8 @@ retried `POST` after a lost response added an item twice.
   completed sign-in a `DeviceToken` (prefix `mpa_`, stored only as a SHA-256 hash, no expiry), which the REST API
   accepts as `Authorization: Bearer` next to the personal token
   ([`authentication.py`](https://github.com/diefenbach/mampio/blob/main/src/mampio/authentication.py)). The device
-  revokes it on sign-out (`DELETE /api/v1/auth/token/`); deleting the account removes all. The personal token of
+  revokes it on sign-out (`DELETE /api/v1/auth/token/`), the user can sign out any device in the settings, and
+  deleting the account removes all. The personal token of
   0005 stays as it is, one per user, for assistants.
 - **Change feed with tombstones.** `GET /api/v1/sync/changes/?since=<cursor>` returns every record changed since the
   cursor and the deletions since then ([`services.sync_changes`](https://github.com/diefenbach/mampio/blob/main/src/mampio/services.py)).
@@ -71,8 +72,8 @@ The protocol is documented for app developers in [`docs/sync.md`](../sync.md).
 - Good: assistants and any number of devices are signed in side by side; a lost phone is cut off by signing out
   there or by deleting the account.
 - Good: syncing costs one request for the changes plus one per queued write, and retries are safe.
-- Bad: device tokens do not expire, and there is no page yet that lists them; a lost device stays signed in until
-  the user deletes the account or a staff member removes its token in the database.
+- Bad: device tokens do not expire. A lost device stays signed in until the user signs it out under Settings →
+  Sign-in → Signed-in apps, or deletes the account; changing the password does not sign devices out.
 - Bad: two writes to the same field from different devices: the one that arrives last wins, even if it was made
   earlier offline.
 - Bad: no paging in the feed; the first sync of a large account is one big response.
