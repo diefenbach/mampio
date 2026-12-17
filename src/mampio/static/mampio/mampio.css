@@ -906,6 +906,15 @@ body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-in
 .home-meal-add { opacity: .75; }
 .home-list-progress { height: .55rem; background-color: var(--ek-blush); }
 .home-list-progress .progress-bar { background-color: var(--ek-sage); }
+/* On desktop the recipe cards set the row height: the list card adds no height of its own and fills the row. */
+@media (min-width: 992px) {
+  .home-today-list { height: 0; min-height: max(100%, 13rem); overflow: hidden; }
+  .home-today-list .card-body { min-height: 0; }
+}
+/* Items that do not fit wrap into a second, clipped column, so no item is cut in half. */
+.home-list-preview { min-height: 0; overflow: hidden; flex: 0 1 auto; flex-direction: column; flex-wrap: wrap; display: flex; }
+.home-list-preview li { width: 100%; }
+.home-list-go { flex-shrink: 0; margin-top: auto; }
 .home-today-list-empty { border: 2px dashed var(--ek-line); background: rgba(255, 253, 251, .6); }
 @media (max-width: 767.98px) {
   .home-meals .home-meal-card { flex-direction: row; }
