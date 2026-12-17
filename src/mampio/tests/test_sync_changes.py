@@ -390,3 +390,28 @@ def test_the_personal_token_and_the_web_session_may_sync_too(client, user, accou
     client.force_login(user)
 
     assert client.get(URL).status_code == 200
+
+
+# The conflict rule (docs/sync.md): field by field, the last write to arrive wins; deleting wins.
+
+
+def test_two_devices_changing_different_fields_both_keep_their_change(client, user, token, account):
+    web = DeviceToken.issue(user, "Browser")
+    path = f"/api/v1/shopping-items/{account['milk'].pk}/"
+
+    client.patch(path, json.dumps({"quantity": "2 l"}), content_type="application/json", headers=auth(web))
+    client.patch(path, json.dumps({"checked": True}), content_type="application/json", headers=auth(token))
+
+    account["milk"].refresh_from_db()
+    assert (account["milk"].quantity, account["milk"].checked) == ("2 l", True)
+
+
+def test_a_change_to_a_deleted_item_answers_404_and_changes_nothing(client, user, token, account):
+    path = f"/api/v1/shopping-items/{account['milk'].pk}/"
+    client.delete(path, headers=auth(token))
+
+    response = client.patch(path, json.dumps({"checked": True}), content_type="application/json", headers=auth(token))
+
+    assert response.status_code == 404
+    assert response.json()["code"] == "not_found"
+    assert not ShoppingItem.objects.filter(pk=account["milk"].pk).exists()
