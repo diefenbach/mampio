@@ -99,7 +99,7 @@ The second section, **Keyboard shortcuts**, lists the keys of the recipe page an
 
 Open **Settings** in the user menu and choose **Delete account**. The page lists what is removed for good: shopping lists and their items, articles, departments, recipes with uploaded images, the meal plan, API tokens and MCP access, and the account itself. It cannot be undone, so export your lists and recipes as JSON first if you want to keep them.
 
-Confirm with your current password. An account without a password (signed up with Google only) confirms with its email address instead. A wrong confirmation deletes nothing. After deleting, you are logged out and see the login page.
+Confirm with your current password. An account without a password (signed up with Google or Apple only) confirms with its email address instead. A wrong confirmation deletes nothing. After deleting, you are logged out and see the login page.
 
 ## Web application
 

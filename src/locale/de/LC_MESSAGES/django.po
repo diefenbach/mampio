@@ -1392,6 +1392,9 @@ msgstr "oder"
 msgid "Continue with %(provider)s"
 msgstr "Weiter mit %(provider)s"
 
+msgid "Continue with Apple"
+msgstr "Mit Apple fortfahren"
+
 msgid "New to Mampio?"
 msgstr "Neu bei Mampio?"
 

@@ -8,10 +8,18 @@
     <form method="post" action="{% provider_login_url provider process='login' %}" class="d-grid mb-2">
       {% csrf_token %}
       {{ redirect_field }}
-      <button class="btn btn-outline-secondary" type="submit">
-        <i class="bi bi-{{ provider.id }}" aria-hidden="true"></i>
-        {% blocktranslate with provider=provider.name %}Continue with {{ provider }}{% endblocktranslate %}
-      </button>
+      {% if provider.id == "apple" %}
+        {# Apple's guidelines: a black button with the Apple logo and Apple's own wording. #}
+        <button class="btn btn-dark" type="submit">
+          <i class="bi bi-apple" aria-hidden="true"></i>
+          {% translate "Continue with Apple" %}
+        </button>
+      {% else %}
+        <button class="btn btn-outline-secondary" type="submit">
+          <i class="bi bi-{{ provider.id }}" aria-hidden="true"></i>
+          {% blocktranslate with provider=provider.name %}Continue with {{ provider }}{% endblocktranslate %}
+        </button>
+      {% endif %}
     </form>
   {% endfor %}
 {% endif %}

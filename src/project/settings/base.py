@@ -28,6 +28,7 @@ INSTALLED_APPS = [
     "allauth.account",
     "allauth.socialaccount",
     "allauth.socialaccount.providers.google",
+    "allauth.socialaccount.providers.apple",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -98,7 +99,8 @@ ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True
 ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE = False
 ACCOUNT_SESSION_REMEMBER = True
 ACCOUNT_EMAIL_SUBJECT_PREFIX = "[Mampio] "
-# Google verifies addresses, so a Google login may sign in to the account with the same email.
+# Google and Apple verify addresses, so their login may sign in to the account with the same email. An Apple
+# "Hide My Email" relay address matches no account and so creates a new one.
 SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
 SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
 SOCIALACCOUNT_AUTO_SIGNUP = True
@@ -121,7 +123,35 @@ def google_provider_from_environment():
     }
 
 
-SOCIALACCOUNT_PROVIDERS = google_provider_from_environment()
+def apple_provider_from_environment() -> dict[str, dict[str, object]]:
+    """Configure Apple sign-in when APPLE_CLIENT_ID, APPLE_KEY_ID, APPLE_TEAM_ID and APPLE_PRIVATE_KEY are set.
+
+    APPLE_CLIENT_ID is the Services ID. APPLE_PRIVATE_KEY is the .p8 key; an env file holds it on one line
+    with literal `\\n`, which become real line breaks here.
+    """
+    client_id = os.environ.get("APPLE_CLIENT_ID", "").strip()
+    key_id = os.environ.get("APPLE_KEY_ID", "").strip()
+    team_id = os.environ.get("APPLE_TEAM_ID", "").strip()
+    private_key = os.environ.get("APPLE_PRIVATE_KEY", "").replace("\\n", "\n").strip()
+    if not (client_id and key_id and team_id and private_key):
+        return {}
+    return {
+        "apple": {
+            # allauth's Apple app: `secret` is the Key ID, `key` the Team ID.
+            "APPS": [
+                {
+                    "client_id": client_id,
+                    "secret": key_id,
+                    "key": team_id,
+                    "settings": {"certificate_key": private_key},
+                }
+            ],
+            "SCOPE": ["name", "email"],
+        }
+    }
+
+
+SOCIALACCOUNT_PROVIDERS = google_provider_from_environment() | apple_provider_from_environment()
 
 # Google AI Studio key for generate_recipe_image; empty means the command refuses to run.
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()

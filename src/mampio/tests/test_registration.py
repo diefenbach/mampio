@@ -1,7 +1,6 @@
-"""Sign-up and sign-in by email with confirmation, password reset, and Google sign-in."""
+"""Sign-up and sign-in by email with confirmation, password reset, and Google and Apple sign-in."""
 
 import re
-from unittest import mock
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -9,7 +8,7 @@ from allauth.account.models import EmailAddress
 from allauth.socialaccount.models import SocialAccount
 from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
-from django.test import override_settings
+from django.test import Client, override_settings
 from django.urls import reverse
 from mampio.models import Department
 
@@ -18,6 +17,26 @@ GOOGLE_PROVIDERS = {
         "APPS": [{"client_id": "google-client-id", "secret": "google-secret", "key": ""}],
         "SCOPE": ["profile", "email"],
     }
+}
+
+APPLE_PROVIDERS = {
+    "apple": {
+        "APPS": [
+            {
+                "client_id": "com.mampio.app.web",
+                "secret": "KEYID12345",
+                "key": "TEAMID1234",
+                "settings": {"certificate_key": "not-used-because-the-token-endpoint-is-mocked"},
+            }
+        ],
+        "SCOPE": ["name", "email"],
+    }
+}
+APPLE_ENVIRONMENT = {
+    "APPLE_CLIENT_ID": "com.mampio.app.web",
+    "APPLE_KEY_ID": "KEYID12345",
+    "APPLE_TEAM_ID": "TEAMID1234",
+    "APPLE_PRIVATE_KEY": "-----BEGIN PRIVATE KEY-----\\nline-one\\nline-two\\n-----END PRIVATE KEY-----",
 }
 
 
@@ -111,10 +130,11 @@ def test_password_reset_sends_an_email(client, user, mailoutbox):
 
 @pytest.mark.django_db
 @override_settings(SOCIALACCOUNT_PROVIDERS={})
-def test_google_button_is_hidden_without_credentials(client):
+def test_social_buttons_are_hidden_without_credentials(client):
     content = client.get(reverse("account_login")).content.decode()
 
     assert "Google" not in content
+    assert "Apple" not in content
 
 
 @pytest.mark.django_db
@@ -126,28 +146,23 @@ def test_google_button_is_shown_when_configured(client):
     assert reverse("google_login") in content
 
 
-def complete_google_login(client, claims):
+def complete_google_login(client, mocker, claims):
     response = client.post(reverse("google_login"))
     assert response.status_code == 302
     state = parse_qs(urlparse(response.url).query)["state"][0]
-    with (
-        mock.patch(
-            "allauth.socialaccount.providers.oauth2.client.OAuth2Client.get_access_token",
-            return_value={"access_token": "access-token", "id_token": "id-token"},
-        ),
-        mock.patch(
-            "allauth.socialaccount.providers.google.views._verify_and_decode",
-            return_value=claims,
-        ),
-    ):
-        return client.get(reverse("google_callback"), {"code": "code", "state": state})
+    mocker.patch(
+        "allauth.socialaccount.providers.oauth2.client.OAuth2Client.get_access_token",
+        return_value={"access_token": "access-token", "id_token": "id-token"},
+    )
+    mocker.patch("allauth.socialaccount.providers.google.views._verify_and_decode", return_value=claims)
+    return client.get(reverse("google_callback"), {"code": "code", "state": state})
 
 
 @pytest.mark.django_db
 @override_settings(SOCIALACCOUNT_PROVIDERS=GOOGLE_PROVIDERS)
-def test_google_login_creates_a_verified_account(client):
+def test_google_login_creates_a_verified_account(client, mocker):
     response = complete_google_login(
-        client, {"sub": "google-1", "email": "cook@gmail.com", "email_verified": True}
+        client, mocker, {"sub": "google-1", "email": "cook@gmail.com", "email_verified": True}
     )
 
     assert response.status_code == 302
@@ -160,9 +175,9 @@ def test_google_login_creates_a_verified_account(client):
 
 @pytest.mark.django_db
 @override_settings(SOCIALACCOUNT_PROVIDERS=GOOGLE_PROVIDERS)
-def test_google_login_connects_an_existing_account_with_the_same_email(client, user):
+def test_google_login_connects_an_existing_account_with_the_same_email(client, mocker, user):
     response = complete_google_login(
-        client, {"sub": "google-2", "email": user.email, "email_verified": True}
+        client, mocker, {"sub": "google-2", "email": user.email, "email_verified": True}
     )
 
     assert response.status_code == 302
@@ -185,6 +200,142 @@ def test_google_provider_is_configured_from_environment(monkeypatch):
 
 
 @pytest.mark.django_db
+@pytest.mark.django_db
+@override_settings(SOCIALACCOUNT_PROVIDERS=APPLE_PROVIDERS)
+def test_apple_button_is_shown_on_login_and_signup_when_configured(client):
+    for page in ("account_login", "account_signup"):
+        content = client.get(reverse(page)).content.decode()
+
+        assert "Continue with Apple" in content
+        assert reverse("apple_login") in content
+        assert "bi-apple" in content
+        assert "Google" not in content
+
+
+@pytest.mark.django_db
+@override_settings(SOCIALACCOUNT_PROVIDERS=APPLE_PROVIDERS, LANGUAGE_CODE="de")
+def test_apple_button_uses_apples_german_wording(client):
+    content = client.get(reverse("account_login"), headers={"accept-language": "de"}).content.decode()
+
+    assert "Mit Apple fortfahren" in content
+
+
+@pytest.mark.django_db
+@override_settings(SOCIALACCOUNT_PROVIDERS=APPLE_PROVIDERS)
+def test_apple_login_asks_for_the_email_address_and_a_form_post_answer(client):
+    response = client.post(reverse("apple_login"))
+
+    assert response.status_code == 302
+    query = parse_qs(urlparse(response.url).query)
+    assert response.url.startswith("https://appleid.apple.com/auth/authorize")
+    assert query["client_id"] == ["com.mampio.app.web"]
+    assert query["response_mode"] == ["form_post"]
+    assert "email" in query["scope"][0].split()
+
+
+def complete_apple_login(client, mocker, claims):
+    """Run the Apple flow as a browser does: Apple's answer is a cross-site POST without our cookies."""
+    response = client.post(reverse("apple_login"))
+    assert response.status_code == 302
+    state = parse_qs(urlparse(response.url).query)["state"][0]
+
+    apple_form_post = Client(enforce_csrf_checks=True)
+    response = apple_form_post.post(reverse("apple_callback"), {"code": "code", "state": state})
+    assert response.status_code == 302
+    client.cookies["apple-login-session"] = apple_form_post.cookies["apple-login-session"].value
+
+    mocker.patch(
+        "allauth.socialaccount.providers.apple.client.AppleOAuth2Client.get_access_token",
+        return_value={"access_token": "access-token", "id_token": "id-token"},
+    )
+    mocker.patch(
+        "allauth.socialaccount.providers.apple.views.AppleOAuth2Adapter.get_verified_identity_data",
+        return_value=claims,
+    )
+    return client.get(response.url)
+
+
+@pytest.mark.django_db
+@override_settings(SOCIALACCOUNT_PROVIDERS=APPLE_PROVIDERS)
+def test_apple_callback_accepts_only_post(client):
+    assert client.get(reverse("apple_callback")).status_code == 405
+
+
+@pytest.mark.django_db
+@override_settings(SOCIALACCOUNT_PROVIDERS=APPLE_PROVIDERS)
+def test_apple_login_with_a_hidden_email_creates_a_new_verified_account(client, mocker, user):
+    relay = "x7k2p9@privaterelay.appleid.com"
+    response = complete_apple_login(
+        client, mocker, {"sub": "apple-1", "email": relay, "email_verified": "true"}
+    )
+
+    assert response.status_code == 302
+    assert response.url == reverse("mampio:home")
+    apple_user = get_user_model().objects.get(email=relay)
+    assert apple_user != user
+    assert EmailAddress.objects.get(user=apple_user).verified
+    assert SocialAccount.objects.filter(user=apple_user, provider="apple", uid="apple-1").exists()
+    assert Department.objects.filter(user=apple_user).exists()
+    assert client.get(reverse("mampio:home")).status_code == 200
+
+
+@pytest.mark.django_db
+@override_settings(SOCIALACCOUNT_PROVIDERS=APPLE_PROVIDERS)
+def test_apple_login_connects_an_existing_account_with_the_same_email(client, mocker, user):
+    response = complete_apple_login(
+        client, mocker, {"sub": "apple-2", "email": user.email, "email_verified": "true"}
+    )
+
+    assert response.status_code == 302
+    assert response.url == reverse("mampio:home")
+    assert get_user_model().objects.filter(email__iexact=user.email).count() == 1
+    assert SocialAccount.objects.filter(user=user, provider="apple").exists()
+
+
+@pytest.mark.parametrize("missing", sorted(APPLE_ENVIRONMENT))
+def test_apple_provider_needs_all_four_environment_variables(monkeypatch, missing):
+    from project.settings.base import apple_provider_from_environment
+
+    for name, value in APPLE_ENVIRONMENT.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv(missing, " ")
+
+    assert apple_provider_from_environment() == {}
+
+
+def test_apple_provider_is_configured_from_environment(monkeypatch):
+    from project.settings.base import apple_provider_from_environment
+
+    for name, value in APPLE_ENVIRONMENT.items():
+        monkeypatch.setenv(name, value)
+
+    provider = apple_provider_from_environment()["apple"]
+    assert provider["APPS"] == [
+        {
+            "client_id": "com.mampio.app.web",
+            "secret": "KEYID12345",
+            "key": "TEAMID1234",
+            "settings": {
+                "certificate_key": (
+                    "-----BEGIN PRIVATE KEY-----\nline-one\nline-two\n-----END PRIVATE KEY-----"
+                )
+            },
+        }
+    ]
+    assert "email" in provider["SCOPE"]
+
+
+def test_apple_private_key_keeps_real_line_breaks(monkeypatch):
+    from project.settings.base import apple_provider_from_environment
+
+    for name, value in APPLE_ENVIRONMENT.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("APPLE_PRIVATE_KEY", "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----\n")
+
+    key = apple_provider_from_environment()["apple"]["APPS"][0]["settings"]["certificate_key"]
+    assert key == "-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----"
+
+
 def test_signing_in_shows_no_success_message(client, user):
     response = client.post(reverse("account_login"), {"login": user.email, "password": "test-password"}, follow=True)
 
