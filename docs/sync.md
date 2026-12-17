@@ -43,7 +43,8 @@ A successful sign-in answers HTTP 200 with the signed-in user and, in `meta`, bo
   managing passkeys and email addresses). It expires like a web session (two weeks without use); an expired session
   does not sign the device out of the REST API.
 - **`access_token`** is the device's token for `/api/v1/`. It starts with `mpa_`, does not expire, and stays valid
-  until the app revokes it (`DELETE /api/v1/auth/token/`), the user revokes it, or the account is deleted. Store it
+  until the app revokes it (`DELETE /api/v1/auth/token/`), the user signs the device out on the web (Settings →
+  Sign-in → Signed-in apps), or the account is deleted. A revoked token answers 401. Store it
   in the Keychain. A new sign-in on the same device creates a new access token; revoke the old one first.
 - Send the optional header `X-Device-Name` (at most 100 characters, for example "Anna's iPhone") with the request
   that completes the sign-in; it names the access token so the user can recognise the device.
