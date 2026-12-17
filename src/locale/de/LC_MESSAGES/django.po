@@ -1494,8 +1494,8 @@ msgstr "alle Rezepte, einschließlich hochgeladener Bilder"
 msgid "your meal plan"
 msgstr "dein Wochenplan"
 
-msgid "API tokens and MCP access (for example, Claude)"
-msgstr "API-Tokens und MCP-Zugang (zum Beispiel Claude)"
+msgid "API tokens, MCP access (for example, Claude) and signed-in apps"
+msgstr "API-Tokens, MCP-Zugang (zum Beispiel Claude) und angemeldete Apps"
 
 msgid "the account itself"
 msgstr "das Konto selbst"

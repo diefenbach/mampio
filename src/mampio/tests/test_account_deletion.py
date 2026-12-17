@@ -150,6 +150,7 @@ def test_get_shows_the_confirmation_without_deleting(client, user):
     content = response.content.decode()
     assert reverse("mampio:export-json") in content
     assert 'type="password"' in content
+    assert "signed-in apps" in content
     assert owned_rows(user.pk)["users"] == 1
 
 
