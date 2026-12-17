@@ -36,6 +36,25 @@ https://app.mampio.com/accounts/google/login/callback/
 
 A Google sign-in with an address that already has an account signs in to that account and links Google to it. Otherwise it creates a new, confirmed account.
 
+### Apple sign-in
+
+The "Continue with Apple" button appears only when `APPLE_CLIENT_ID`, `APPLE_KEY_ID`, `APPLE_TEAM_ID` and `APPLE_PRIVATE_KEY` are all set. In the Apple Developer portal (Certificates, Identifiers & Profiles):
+
+1. **App ID:** register one with the capability *Sign in with Apple* enabled.
+2. **Services ID:** register one (for example `com.mampio.app.web`), enable *Sign in with Apple* for it, and pick the App ID as its primary App ID. Under *Configure*, add the domain `app.mampio.com` and the return URL below. The Services ID is `APPLE_CLIENT_ID`.
+3. **Key:** create a key with *Sign in with Apple* enabled for the App ID and download the `.p8` file (Apple offers it only once). The key's ID is `APPLE_KEY_ID`, the file's content is `APPLE_PRIVATE_KEY`.
+4. **Team ID:** shown at the top right of the portal and under *Membership details*; it is `APPLE_TEAM_ID`.
+
+```text
+https://app.mampio.com/accounts/apple/login/callback/
+```
+
+Apple sends its answer as a cross-site `POST` to that URL; allauth keeps the state in a short-lived cookie of its own, so no CSRF or cookie setting needs to change. An env file holds the private key on one line: write its line breaks as `\n` (for example `awk 'NR>1{printf "\\n"}{printf "%s",$0}' AuthKey_<key-id>.p8`); the settings turn them back into line breaks.
+
+Apple accepts neither `localhost` nor `127.0.0.1` as a domain or return URL, so the real flow can only be tried on production. Locally, the tests cover it with Apple's token endpoint and key check replaced.
+
+An Apple sign-in with an address that already has an account signs in to that account and links Apple to it, as with Google. A user who chooses *Hide My Email* gets an address at `privaterelay.appleid.com`; it matches no account, so Apple sign-in then creates a new, confirmed account. Apple forwards mail to these addresses only from registered senders: under *Services → Sign in with Apple for Email Communication*, register the domain `mampio.com` and the sender `noreply@mampio.com` (the `DJANGO_DEFAULT_FROM_EMAIL`), and make sure the domain passes SPF; otherwise password-reset and other mails never arrive.
+
 ## MCP locally
 
 `bin/run` starts the MCP server next to the app at `http://127.0.0.1:8051/mcp`. Create a token with `drf_create_token` and send it as `Authorization: Bearer <token>`. See {doc}`mcp`.
@@ -70,6 +89,11 @@ EMAIL_USE_TLS=true
 # Optional: enables "Continue with Google".
 GOOGLE_CLIENT_ID=<client-id>
 GOOGLE_CLIENT_SECRET=<client-secret>
+# Optional: enables "Continue with Apple" (all four are needed).
+APPLE_CLIENT_ID=<services-id>
+APPLE_KEY_ID=<key-id>
+APPLE_TEAM_ID=<team-id>
+APPLE_PRIVATE_KEY=-----BEGIN PRIVATE KEY-----\n<key-lines>\n-----END PRIVATE KEY-----
 # Optional: enables generate_recipe_image.
 GEMINI_API_KEY=<ai-studio-key>
 # Optional: reports errors to Sentry.
