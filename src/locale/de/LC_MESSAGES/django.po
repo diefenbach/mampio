@@ -2053,3 +2053,138 @@ msgstr "Anlegen"
 
 msgid "Discard what you entered?"
 msgstr "Deine Eingaben verwerfen?"
+
+msgid "Sign in with a passkey"
+msgstr "Mit Passkey anmelden"
+
+msgid "Face ID, fingerprint or device lock"
+msgstr "Face ID, Fingerabdruck oder Gerätesperre"
+
+msgid "Passkeys"
+msgstr "Passkeys"
+
+msgid "Sign in with your fingerprint, face or device PIN instead of your password."
+msgstr "Melde dich mit Fingerabdruck, Gesicht oder Geräte-PIN statt mit deinem Passwort an."
+
+#, python-format
+msgid "Added on %(created_at)s"
+msgstr "Hinzugefügt am %(created_at)s"
+
+#, python-format
+msgid "last used on %(last_used)s"
+msgstr "zuletzt benutzt am %(last_used)s"
+
+msgid "Rename"
+msgstr "Umbenennen"
+
+msgid "You have no passkeys yet."
+msgstr "Du hast noch keine Passkeys."
+
+msgid "Add a passkey"
+msgstr "Passkey hinzufügen"
+
+msgid "Back to settings"
+msgstr "Zurück zu den Einstellungen"
+
+msgid "Your browser or password manager asks you to confirm with your fingerprint, face or device PIN."
+msgstr "Dein Browser oder Passwortmanager bittet dich, mit Fingerabdruck, Gesicht oder Geräte-PIN zu bestätigen."
+
+msgid "Name"
+msgstr "Name"
+
+msgid "So you can tell your passkeys apart, e.g. “iPhone” or “Laptop”."
+msgstr "Damit du deine Passkeys auseinanderhalten kannst, z. B. „iPhone“ oder „Laptop“."
+
+msgid "Create passkey"
+msgstr "Passkey erstellen"
+
+msgid "Rename passkey"
+msgstr "Passkey umbenennen"
+
+msgid "Remove passkey"
+msgstr "Passkey entfernen"
+
+#, python-format
+msgid "Remove the passkey “%(name)s”? You can no longer sign in with it."
+msgstr "Den Passkey „%(name)s“ entfernen? Du kannst dich dann nicht mehr damit anmelden."
+
+msgid "Passkey added."
+msgstr "Passkey hinzugefügt."
+
+msgid "Passkey removed."
+msgstr "Passkey entfernt."
+
+#, python-format
+msgid "We send a sign-in code to %(recipient)s."
+msgstr "Wir schicken einen Anmeldecode an %(recipient)s."
+
+msgid "Send code"
+msgstr "Code senden"
+
+msgid "Sign-in"
+msgstr "Anmeldung"
+
+msgid "Sign in with Google, Apple or a passkey instead of your password."
+msgstr "Melde dich mit Google, Apple oder einem Passkey statt mit deinem Passwort an."
+
+msgid "No Google or Apple account connected."
+msgstr "Kein Google- oder Apple-Konto verbunden."
+
+msgid "No passkeys yet."
+msgstr "Noch keine Passkeys."
+
+msgid "Connected accounts"
+msgstr "Verbundene Konten"
+
+msgid "Manage connected accounts"
+msgstr "Verbundene Konten verwalten"
+
+#, python-format
+msgid "Remove %(name)s"
+msgstr "%(name)s entfernen"
+
+msgid "You can sign in with these Google and Apple accounts."
+msgstr "Mit diesen Google- und Apple-Konten kannst du dich anmelden."
+
+#, python-format
+msgid "Remove %(provider)s"
+msgstr "%(provider)s entfernen"
+
+#, python-format
+msgid "Remove the connection to %(provider)s? You can no longer sign in with it."
+msgstr "Verbindung zu %(provider)s entfernen? Du kannst dich dann nicht mehr damit anmelden."
+
+msgid "Connect an account"
+msgstr "Konto verbinden"
+
+msgid "Sign in faster with Face ID?"
+msgstr "Schneller anmelden mit Face ID?"
+
+msgid "Dismiss"
+msgstr "Ausblenden"
+
+msgid "passkey hint dismissed"
+msgstr "Passkey-Hinweis ausgeblendet"
+
+# allauth's own German addresses the user as "Sie"; Mampio says "du".
+msgid "Please reauthenticate to safeguard your account."
+msgstr "Bitte bestätige zum Schutz deines Kontos, dass du es bist."
+
+msgid "Enter your password:"
+msgstr "Gib dein Passwort ein:"
+
+msgid "Use your password"
+msgstr "Dein Passwort verwenden"
+
+#, python-format
+msgid "We've sent a code to %(recipient)s. The code expires shortly, so please enter it soon."
+msgstr "Wir haben einen Code an %(recipient)s gesendet. Er läuft bald ab, gib ihn also zügig ein."
+
+msgid "Your sign-in code is listed below. Please enter it in your open browser window."
+msgstr "Dein Anmeldecode steht unten. Gib ihn in deinem geöffneten Browserfenster ein."
+
+msgid "This mail can be safely ignored if you did not initiate this action."
+msgstr "Wenn du das nicht warst, kannst du diese E-Mail ignorieren."
+
+msgid "Use a security key"
+msgstr "Passkey verwenden"

@@ -47,7 +47,7 @@ def test_form_error_alert_has_even_padding(page, live_server, user):
     page.goto(f"{live_server.url}/accounts/login/")
     page.get_by_label("Email").fill(user.email)
     page.get_by_label("Password").fill("wrong-password")
-    page.get_by_role("button", name="Sign in").click()
+    page.get_by_role("button", name="Sign in", exact=True).click()
 
     alert = page.get_by_role("alert").filter(has=page.locator(".errorlist"))
     expect(alert).to_be_visible()

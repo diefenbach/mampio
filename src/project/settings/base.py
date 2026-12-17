@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     "allauth.socialaccount",
     "allauth.socialaccount.providers.google",
     "allauth.socialaccount.providers.apple",
+    "allauth.mfa",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -52,6 +53,7 @@ TEMPLATES = [{
         "django.contrib.auth.context_processors.auth",
         "django.contrib.messages.context_processors.messages",
         "mampio.context_processors.legal_links",
+        "mampio.context_processors.passkey_upgrade",
     ]},
 }]
 WSGI_APPLICATION = "project.wsgi.application"
@@ -89,6 +91,8 @@ AUTHENTICATION_BACKENDS = [
 # that last entry, never what the client wrote itself. allauth's sign-in limits and the API's throttles key on it.
 TRUSTED_PROXY_COUNT = 1
 ALLAUTH_TRUSTED_PROXY_COUNT = TRUSTED_PROXY_COUNT
+ACCOUNT_ADAPTER = "accounts.adapter.AccountAdapter"
+ACCOUNT_FORMS = {"login": "accounts.forms.PasskeyAutofillLoginForm"}
 ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_USER_MODEL_USERNAME_FIELD = None
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
@@ -104,6 +108,10 @@ ACCOUNT_EMAIL_SUBJECT_PREFIX = "[Mampio] "
 SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
 SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
 SOCIALACCOUNT_AUTO_SIGNUP = True
+# Passkeys are one more way to sign in, not a second factor (docs/adr/0011-passkeys.md): no TOTP, no recovery codes,
+# no passkey sign-up. Adding one asks for the password again, or for a code sent by email when there is none.
+MFA_SUPPORTED_TYPES = ["webauthn"]
+MFA_PASSKEY_LOGIN_ENABLED = True
 DEFAULT_FROM_EMAIL = os.environ.get("DJANGO_DEFAULT_FROM_EMAIL", "Mampio <noreply@localhost>")
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 

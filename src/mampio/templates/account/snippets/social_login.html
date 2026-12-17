@@ -1,6 +1,6 @@
 {% load i18n socialaccount %}
 {% get_providers as socialaccount_providers %}
-{% if socialaccount_providers %}
+{% if socialaccount_providers or passkey_login %}
   <div class="d-flex align-items-center gap-2 my-4 text-body-secondary small">
     <hr class="flex-grow-1 m-0"><span>{% translate "or" %}</span><hr class="flex-grow-1 m-0">
   </div>
@@ -22,4 +22,14 @@
       {% endif %}
     </form>
   {% endfor %}
+  {% if passkey_login %}
+    {# Submits the hidden form from mfa/webauthn/snippets/login_script.html after the browser's passkey prompt. #}
+    <div class="d-grid">
+      <button class="btn btn-outline-secondary" type="submit" form="mfa_login" id="passkey_login" aria-describedby="passkey-login-hint">
+        <i class="bi bi-person-lock" aria-hidden="true"></i>
+        {% translate "Sign in with a passkey" %}
+      </button>
+    </div>
+    <p class="form-text text-center mt-1 mb-0" id="passkey-login-hint">{% translate "Face ID, fingerprint or device lock" %}</p>
+  {% endif %}
 {% endif %}

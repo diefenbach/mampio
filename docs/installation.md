@@ -55,6 +55,14 @@ Apple accepts neither `localhost` nor `127.0.0.1` as a domain or return URL, so 
 
 An Apple sign-in with an address that already has an account signs in to that account and links Apple to it, as with Google. A user who chooses *Hide My Email* gets an address at `privaterelay.appleid.com`; it matches no account, so Apple sign-in then creates a new, confirmed account. Apple forwards mail to these addresses only from registered senders: under *Services → Sign in with Apple for Email Communication*, register the domain `mampio.com` and the sender `noreply@mampio.com` (the `DJANGO_DEFAULT_FROM_EMAIL`), and make sure the domain passes SPF; otherwise password-reset and other mails never arrive.
 
+### Passkeys
+
+Passkeys use django-allauth's MFA app (`allauth.mfa`, with the `fido2` library) and need no configuration: `MFA_SUPPORTED_TYPES = ["webauthn"]` and `MFA_PASSKEY_LOGIN_ENABLED` are set in `settings/base.py`. The browser ties a passkey to the domain it was made on, so a passkey made on `app.mampio.com` works only there.
+
+WebAuthn needs a domain name and a secure context. Locally, open the app at `http://localhost:8050/` instead of `http://127.0.0.1:8050/`: browsers treat `http://localhost` as secure, but refuse passkeys on an IP address. `localhost` is in the default `ALLOWED_HOSTS` of the development settings.
+
+Passkeys are only one more way to sign in, never a second factor, and there is no sign-up with a passkey: see [ADR 0011](adr/0011-passkeys.md).
+
 ## MCP locally
 
 `bin/run` starts the MCP server next to the app at `http://127.0.0.1:8051/mcp`. Create a token with `drf_create_token` and send it as `Authorization: Bearer <token>`. See {doc}`mcp`.

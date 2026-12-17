@@ -1,6 +1,8 @@
 """Template context shared by every page."""
 
 from django.http import HttpRequest
+
+from accounts.adapter import PASSKEY_UPGRADE_SESSION_KEY, signed_in_recently
 from django.utils.translation import get_language
 
 # The roadmap and the legal pages live on the website mampio.com, one page per language. German has its own pages;
@@ -27,3 +29,15 @@ def legal_links(request: HttpRequest) -> dict[str, str]:
     """Return `roadmap_url`, `imprint_url`, `privacy_url` and `terms_url` on mampio.com for the active language,
     and `feedback_url`."""
     return {**LEGAL_URLS.get(get_language() or "", LEGAL_URLS["en"]), "feedback_url": FEEDBACK_URL}
+
+
+def passkey_upgrade(request: HttpRequest) -> dict[str, bool]:
+    """Return `passkey_upgrade`: true after a password sign-in of a user without a passkey, until passkeys.js has
+    asked the browser to save one (PasskeyCreateView clears it) or the sign-in is no longer recent."""
+    session = getattr(request, "session", None)
+    if not session or not session.get(PASSKEY_UPGRADE_SESSION_KEY):
+        return {"passkey_upgrade": False}
+    if not signed_in_recently(request):
+        del session[PASSKEY_UPGRADE_SESSION_KEY]
+        return {"passkey_upgrade": False}
+    return {"passkey_upgrade": True}

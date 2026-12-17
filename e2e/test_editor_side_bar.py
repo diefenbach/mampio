@@ -210,7 +210,7 @@ def test_without_javascript_the_editors_keep_plain_save_and_cancel(browser, live
     page.goto(f"{live_server.url}/accounts/login/")
     page.get_by_label("Email").fill(user.email)
     page.get_by_label("Password").fill("test-password")
-    page.get_by_role("button", name="Sign in").click()
+    page.get_by_role("button", name="Sign in", exact=True).click()
     page.goto(f"{live_server.url}/lists/new/")
     expect(page.locator(".editor-change-pill")).to_be_hidden()
     area = page.locator(".editor-side-actions" if width == WIDE else ".editor-static-actions")

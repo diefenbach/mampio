@@ -2,9 +2,21 @@
 
 Sign in with a Django account. Every list, recipe, and article belongs to that user.
 
+## Signing in
+
+Sign in with your email address and password, with **Continue with Apple** or **Continue with Google**, or with a passkey (Face ID, fingerprint, or the device lock). A passkey is one more way to sign in, not a second step: password, Google, and Apple keep working on their own.
+
+- **Sign in with a passkey** below the Apple and Google buttons asks the browser for one of your passkeys.
+- Where the browser supports it, clicking into the email field also lists your saved passkeys; picking one signs you in at once.
+- Right after you sign in with your password, browsers that can (such as Safari 18, Chrome 136, or a password manager like 1Password) may offer to save a passkey for Mampio, or save one quietly. Nothing changes where they cannot.
+
+To add a passkey yourself, use the hint on the [home page](#home-page) or **Add a passkey** in the [settings](#settings). Shortly after signing in this asks only for Face ID or your fingerprint; later, Mampio first asks for your password again, or sends a code to your email address if your account has no password (signed up with Google or Apple only).
+
 ## Home page
 
 The home page starts with **Today**: today's meals from the meal planner (breakfast, lunch, and dinner, or the meals chosen in the [settings](#settings)), and today's shopping list. A planned meal shows its recipe; an empty meal links to that day in the planner. The shopping list shows how many items are done, the next two open items and how many more are open, with **Go shopping** to open it. On a wide screen the list card is as tall as the meal cards beside it. When several lists are dated today, the newest one is shown. Without a list for today, **Create today's list** starts one.
+
+As long as you have no passkey, a hint at the top offers **Add a passkey**: one click asks for Face ID or your fingerprint and saves the passkey (where the browser cannot do that on the page, it opens the page for adding one). The **×** hides the hint for good, on every device.
 
 **This week** below shows the days from Monday to Sunday, with a small picture for each planned meal; today is highlighted. A day opens that day in the planner. When nothing is planned this week, **Plan your week** opens the planner instead. Further down are the three newest shopping lists (without today's list, which is already shown above) and the three newest recipes.
 
@@ -87,6 +99,7 @@ The user menu holds **Settings**, **Help** and **Log out**. The settings page ha
 - **Shopping**: **Edit articles** and **Edit departments**. Opened from a shopping list, both return to that list.
 - **Data**: **Import JSON** and **Export JSON**.
 - **API & assistants**: your personal token for the REST API and the MCP server. **Create token** makes one; it is shown masked with **Show** and **Copy**. **Create new token** replaces it: as the card warns, the old token stops working at once, so every assistant and script that used it needs the new one. **Delete token** removes it. A link leads to the [help page](#help), which shows how to connect each client.
+- **Sign-in**: your passkeys, each with a bin icon to remove it (for example when a phone is lost; it asks before removing), a small **Add a passkey** link, and your connected Google and Apple accounts. **Manage connected accounts** lists them with a **Remove** button each, which asks for confirmation; Mampio refuses to remove your last way to sign in when your account has no password.
 - **Account**: your email address, **Log out**, and **Delete account**.
 
 ## Help

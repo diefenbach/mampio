@@ -1,0 +1,13 @@
+{% extends "mfa/webauthn/base.html" %}
+{% load i18n allauth %}
+{% block content %}
+<h1 class="h3 mb-4">{% translate "Rename passkey" %}</h1>
+<form method="post">
+  {% csrf_token %}
+  {% element fields form=form %}{% endelement %}
+  <div class="d-grid gap-2">
+    <button class="btn btn-primary" type="submit">{% translate "Save" %}</button>
+    <a class="btn btn-link" href="{% url 'mfa_list_webauthn' %}">{% translate "Cancel" %}</a>
+  </div>
+</form>
+{% endblock content %}

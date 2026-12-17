@@ -155,7 +155,7 @@ def test_without_javascript_the_plain_file_input_and_url_are_shown(browser, live
     page.goto(f"{live_server.url}/accounts/login/")
     page.get_by_label("Email").fill(user.email)
     page.get_by_label("Password").fill("test-password")
-    page.get_by_role("button", name="Sign in").click()
+    page.get_by_role("button", name="Sign in", exact=True).click()
     page.goto(f"{live_server.url}/recipes/new/")
 
     field = page.get_by_label("Image", exact=True)

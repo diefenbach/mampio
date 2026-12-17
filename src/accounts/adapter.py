@@ -1,0 +1,58 @@
+"""Mampio's allauth account adapter: passkeys sign in on their own and never become a second factor, and a fresh
+sign-in counts as recent authentication."""
+
+import time
+from typing import Any
+
+from allauth.account import app_settings as account_settings
+from allauth.account.adapter import DefaultAccountAdapter
+from allauth.account.internal.flows.login import get_authentication_records
+from allauth.core import context
+from allauth.mfa.models import Authenticator
+from django.contrib.auth.base_user import AbstractBaseUser
+from django.http import HttpRequest, HttpResponse
+
+MFA_AUTHENTICATE_STAGE = "allauth.mfa.stages.AuthenticateStage"
+# Set after a password sign-in of a user without a passkey; the next page asks the browser to save one quietly.
+PASSKEY_UPGRADE_SESSION_KEY = "passkey_upgrade"
+
+
+def signed_in_recently(request: HttpRequest) -> bool:
+    """Whether the session's last sign-in or confirmation of access is younger than the reauthentication timeout.
+
+    allauth itself only counts confirmations of access; a sign-in proves the same, so it counts too
+    (docs/adr/0011-passkeys.md).
+    """
+    user = request.user
+    records = get_authentication_records(request, user) if isinstance(user, AbstractBaseUser) else []
+    return bool(records) and time.time() - records[-1]["at"] < account_settings.REAUTHENTICATION_TIMEOUT
+
+
+def has_passkey(user: AbstractBaseUser) -> bool:
+    """Whether the user has added at least one passkey."""
+    return Authenticator.objects.filter(user_id=user.pk, type=Authenticator.Type.WEBAUTHN).exists()
+
+
+class AccountAdapter(DefaultAccountAdapter):
+    """Leaves out allauth's MFA step, so a password or a Google/Apple sign-in never asks for the passkey too.
+
+    With allauth.mfa installed, any passkey would otherwise count as a second factor (docs/adr/0011-passkeys.md).
+    """
+
+    def get_login_stages(self) -> list[str]:
+        """Return allauth's login stages without the MFA authentication stage."""
+        return [stage for stage in super().get_login_stages() if stage != MFA_AUTHENTICATE_STAGE]
+
+    def is_reauthentication_required(self, *, app: str, **kwargs: Any) -> bool:
+        """Skip confirming access for a few minutes after signing in, like after confirming it."""
+        request = context.request
+        if request is not None and signed_in_recently(request):
+            return False
+        return super().is_reauthentication_required(app=app, **kwargs)
+
+    def post_login(self, request: HttpRequest, user: AbstractBaseUser, **kwargs: Any) -> HttpResponse:
+        """Sign in as usual; after a password sign-in without a passkey, offer the browser to save one."""
+        records = get_authentication_records(request, user)
+        if records and records[-1]["method"] == "password" and not has_passkey(user):
+            request.session[PASSKEY_UPGRADE_SESSION_KEY] = True
+        return super().post_login(request, user, **kwargs)

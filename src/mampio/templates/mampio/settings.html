@@ -90,6 +90,35 @@
   </section>
   {% endpartialdef %}
 
+  <section class="card settings-card" id="settings-sign-in" aria-labelledby="settings-sign-in-title">
+    <div class="card-body settings-card-body">
+      <h2 id="settings-sign-in-title" class="settings-card-title"><i class="bi bi-shield-lock" aria-hidden="true"></i> {% translate "Sign-in" %}</h2>
+      <p class="text-secondary small">{% translate "Sign in with Google, Apple or a passkey instead of your password." %}</p>
+      <h3 class="settings-subtitle small mb-1">{% translate "Passkeys" %}</h3>
+      <ul class="list-unstyled small mb-1">
+        {% for passkey in passkeys %}
+          <li class="d-flex align-items-center gap-2">
+            <i class="bi bi-person-lock" aria-hidden="true"></i>
+            <span class="flex-grow-1">{{ passkey }}</span>
+            <a class="link-danger" href="{% url 'mfa_remove_webauthn' pk=passkey.pk %}" aria-label="{% blocktranslate with name=passkey %}Remove {{ name }}{% endblocktranslate %}"><i class="bi bi-trash" aria-hidden="true"></i></a>
+          </li>
+        {% empty %}
+          <li class="text-secondary">{% translate "No passkeys yet." %}</li>
+        {% endfor %}
+      </ul>
+      <p class="small mb-3"><a href="{% url 'mfa_add_webauthn' %}">{% translate "Add a passkey" %}</a></p>
+      <h3 class="settings-subtitle small mb-1">{% translate "Connected accounts" %}</h3>
+      <ul class="list-unstyled small mb-1">
+        {% for account in social_accounts %}
+          <li><i class="bi bi-{{ account.provider }}" aria-hidden="true"></i> {{ account.get_provider.name }} · <span class="text-secondary">{{ account.get_provider_account }}</span></li>
+        {% empty %}
+          <li class="text-secondary">{% translate "No Google or Apple account connected." %}</li>
+        {% endfor %}
+      </ul>
+      <p class="small mb-0"><a href="{% url 'socialaccount_connections' %}">{% translate "Manage connected accounts" %}</a></p>
+    </div>
+  </section>
+
   <section class="card settings-card" aria-labelledby="settings-account-title">
     <div class="card-body settings-card-body">
       <h2 id="settings-account-title" class="settings-card-title"><i class="bi bi-person" aria-hidden="true"></i> {% translate "Account" %}</h2>
