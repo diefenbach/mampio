@@ -2,14 +2,19 @@
 response instead of being carried out again."""
 
 import datetime
+import io
 import json
+import os
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import OperationalError, connection
 from django.utils import timezone
+from PIL import Image
+from rest_framework.test import APIClient
 
 from accounts.models import DeviceToken
-from mampio.models import IdempotencyRecord, ShoppingList
+from mampio.models import IdempotencyRecord, Recipe, ShoppingList
 from mampio.services import create_item
 
 pytestmark = pytest.mark.django_db
@@ -184,3 +189,32 @@ def test_keys_older_than_30_days_are_forgotten(client, user, token, shopping_lis
 
     assert list(IdempotencyRecord.objects.values_list("key", flat=True)) == ["another"]
     assert response.status_code == 200
+
+
+def noise_png(width: int = 960, height: int = 920) -> bytes:
+    """A PNG of random pixels: barely compressible, so it is a few megabytes."""
+    buffer = io.BytesIO()
+    Image.frombytes("RGB", (width, height), os.urandom(width * height * 3)).save(buffer, "PNG")
+    return buffer.getvalue()
+
+
+def test_a_large_picture_upload_with_a_key_is_stored_once(user, token):
+    recipe = Recipe.objects.create(user=user, title="Soup")
+    data = noise_png()
+    assert 2_621_440 < len(data) < 5 * 1024 * 1024  # above Django's in-memory body limit, below the upload limit
+    api = APIClient()
+    api.credentials(HTTP_AUTHORIZATION=f"Bearer {token}", HTTP_IDEMPOTENCY_KEY=KEY)
+
+    def upload():
+        return api.put(f"/api/v1/recipes/{recipe.pk}/image/", {"image": SimpleUploadedFile("big.png", data)},
+                       format="multipart")
+
+    first = upload()
+    recipe.refresh_from_db()
+    stored = recipe.image.name
+    retry = upload()
+
+    assert first.status_code == retry.status_code == 200
+    assert retry["Idempotent-Replayed"] == "true"
+    recipe.refresh_from_db()
+    assert recipe.image.name == stored

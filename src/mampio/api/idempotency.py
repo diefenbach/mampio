@@ -48,12 +48,19 @@ class _Replay(Exception):
 
 
 def _fingerprint(request: Request) -> str:
-    """Hash what makes a request the same request: method, path with query, and body."""
+    """Hash what makes a request the same request: method, path with query, and body.
+
+    A multipart upload (a recipe picture of up to 5 MB) counts by its content type and length instead of its body,
+    which Django refuses to hold in memory beyond DATA_UPLOAD_MAX_MEMORY_SIZE.
+    """
     digest = hashlib.sha256()
     for part in (request.method or "", request.get_full_path()):
         digest.update(part.encode())
         digest.update(b"\n")
-    digest.update(request._request.body)
+    if request.content_type.startswith("multipart/"):
+        digest.update(f"{request.content_type}\n{request.headers.get('Content-Length', '')}".encode())
+    else:
+        digest.update(request._request.body)
     return digest.hexdigest()
 
 
