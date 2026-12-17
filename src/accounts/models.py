@@ -1,5 +1,7 @@
-"""The email-only user model."""
+"""The email-only user model and the access tokens of app devices."""
 
+import hashlib
+import secrets
 from typing import TYPE_CHECKING
 
 from django.contrib.auth.models import AbstractUser, BaseUserManager
@@ -81,3 +83,47 @@ class User(AbstractUser):
     def __str__(self):
         """Return the email address."""
         return self.email
+
+
+class DeviceToken(models.Model):
+    """The access token of one signed-in app device for the REST API (docs/adr/0012-native-app-sync-and-device-tokens.md).
+
+    Issued by the headless sign-in (accounts.tokens.DeviceTokenStrategy). Only the SHA-256 hash of the token is
+    stored; the token itself is shown once, in the sign-in response.
+    """
+
+    PREFIX = "mpa_"
+    NAME_LIMIT = 100
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="device_tokens")
+    key_hash = models.CharField(max_length=64, unique=True)
+    name = models.CharField(_("device"), max_length=NAME_LIMIT, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = _("device token")
+        verbose_name_plural = _("device tokens")
+
+    def __str__(self):
+        """Return the device name, or the creation time when the device sent none."""
+        return self.name or self.created_at.isoformat()
+
+    @staticmethod
+    def hash_key(key: str) -> str:
+        """Return the hex SHA-256 hash under which a token is stored."""
+        return hashlib.sha256(key.encode()).hexdigest()
+
+    @classmethod
+    def issue(cls, user: User, name: str = "") -> str:
+        """Create a token for the user's device and return it; only its hash is stored."""
+        key = cls.PREFIX + secrets.token_urlsafe(32)
+        cls.objects.create(user=user, key_hash=cls.hash_key(key), name=name.strip()[: cls.NAME_LIMIT])
+        return key
+
+    @classmethod
+    def user_for_key(cls, key: str) -> User | None:
+        """Return the active user a token belongs to, or None for an unknown or revoked token."""
+        token = cls.objects.select_related("user").filter(key_hash=cls.hash_key(key)).first()
+        if token is None or not token.user.is_active:
+            return None
+        return token.user

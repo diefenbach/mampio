@@ -30,6 +30,7 @@ INSTALLED_APPS = [
     "allauth.socialaccount.providers.google",
     "allauth.socialaccount.providers.apple",
     "allauth.mfa",
+    "allauth.headless",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -112,19 +113,43 @@ SOCIALACCOUNT_AUTO_SIGNUP = True
 # no passkey sign-up. Adding one asks for the password again, or for a code sent by email when there is none.
 MFA_SUPPORTED_TYPES = ["webauthn"]
 MFA_PASSKEY_LOGIN_ENABLED = True
+# The native app signs in through allauth's headless API (/_allauth/app/v1/); the web keeps allauth's pages, so
+# only the app client is served. Each sign-in gets a device access token for the REST API. Without
+# HEADLESS_FRONTEND_URLS, the links in emails sent during an app sign-up or password reset open the web pages
+# (docs/adr/0012-native-app-sync-and-device-tokens.md).
+HEADLESS_CLIENTS = ("app",)
+HEADLESS_TOKEN_STRATEGY = "accounts.tokens.DeviceTokenStrategy"
 DEFAULT_FROM_EMAIL = os.environ.get("DJANGO_DEFAULT_FROM_EMAIL", "Mampio <noreply@localhost>")
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
 
+def native_app_from_environment(variable: str) -> list[dict[str, object]]:
+    """Return the provider app of the native iPhone app when the environment variable names its client ID.
+
+    The app hands the provider's ID token to allauth's headless API, which accepts only tokens issued for this
+    client ID. The app is hidden, so the web sign-in keeps using the web app.
+    """
+    client_id = os.environ.get(variable, "").strip()
+    if not client_id:
+        return []
+    return [{"client_id": client_id, "secret": "", "key": "", "settings": {"hidden": True}}]
+
+
 def google_provider_from_environment():
-    """Configure Google sign-in when GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set."""
+    """Configure Google sign-in when GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set.
+
+    GOOGLE_APP_CLIENT_ID, the iOS OAuth client ID, adds native sign-in from the app.
+    """
     client_id = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
     secret = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
     if not client_id or not secret:
         return {}
     return {
         "google": {
-            "APPS": [{"client_id": client_id, "secret": secret, "key": ""}],
+            "APPS": [
+                {"client_id": client_id, "secret": secret, "key": ""},
+                *native_app_from_environment("GOOGLE_APP_CLIENT_ID"),
+            ],
             "SCOPE": ["profile", "email"],
             "AUTH_PARAMS": {"prompt": "select_account"},
         }
@@ -135,7 +160,8 @@ def apple_provider_from_environment() -> dict[str, dict[str, object]]:
     """Configure Apple sign-in when APPLE_CLIENT_ID, APPLE_KEY_ID, APPLE_TEAM_ID and APPLE_PRIVATE_KEY are set.
 
     APPLE_CLIENT_ID is the Services ID. APPLE_PRIVATE_KEY is the .p8 key; an env file holds it on one line
-    with literal `\\n`, which become real line breaks here.
+    with literal `\\n`, which become real line breaks here. APPLE_APP_CLIENT_ID, the app's bundle ID, adds
+    native sign-in from the app.
     """
     client_id = os.environ.get("APPLE_CLIENT_ID", "").strip()
     key_id = os.environ.get("APPLE_KEY_ID", "").strip()
@@ -152,7 +178,8 @@ def apple_provider_from_environment() -> dict[str, dict[str, object]]:
                     "secret": key_id,
                     "key": team_id,
                     "settings": {"certificate_key": private_key},
-                }
+                },
+                *native_app_from_environment("APPLE_APP_CLIENT_ID"),
             ],
             "SCOPE": ["name", "email"],
         }

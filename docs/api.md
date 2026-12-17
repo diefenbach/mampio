@@ -15,7 +15,7 @@ Swagger UI is public at `/api/v1/`. The OpenAPI document is at `/api/v1/schema/`
 `/api/v1/schema/chatgpt/` is a public, reduced OpenAPI document for a ChatGPT custom GPT action, which accepts at most 30 operations and needs the server URL. It is generated from the same views as the full schema and differs in three ways:
 
 - `servers` names the absolute API URL of the request (`https://app.mampio.com/api/v1` in production), and the paths are relative to it.
-- It leaves out `PUT` wherever `PATCH` does the same (the meal planner's `PUT` stays), the reorder endpoints, the JSON imports and the recipe picture endpoints: 29 operations remain.
+- It leaves out `PUT` wherever `PATCH` does the same (the meal planner's `PUT` stays), the reorder endpoints, the JSON imports, the recipe picture endpoints and the native app's endpoints ({doc}`sync`): 29 operations remain.
 - Every operation has a unique `operationId` and a short summary, which ChatGPT uses to choose an action.
 
 **Help → Connect an AI assistant → ChatGPT** in the web app walks through the setup; `docs/chatgpt/README.md` in the repository has the same steps.

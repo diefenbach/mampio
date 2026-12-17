@@ -12,13 +12,14 @@ from drf_spectacular.views import SpectacularAPIView
 from rest_framework.permissions import AllowAny
 
 API_PREFIX = "/api/v1"
-_LEFT_OUT_PATH_PARTS = ("/reorder", "/import_json/", "/image/")
+# The native app's endpoints (docs/sync.md) are no assistant actions: signing out a device, deleting the account, sync.
+_LEFT_OUT_PATH_PARTS = ("/reorder", "/import_json/", "/image/", "/auth/token/", "/account/delete/", "/sync/")
 
 Endpoint = tuple[str, str, str, Any]
 
 
 def leave_out_endpoints(endpoints: list[Endpoint], **kwargs: Any) -> list[Endpoint]:
-    """Drop the reorder, JSON import and recipe picture endpoints, and PUT where PATCH does the same.
+    """Drop the reorder, JSON import, recipe picture and native app endpoints, and PUT where PATCH does the same.
 
     A drf-spectacular preprocessing hook. PUT stays where it is the only way to write, as in the meal planner.
     """

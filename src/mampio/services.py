@@ -28,7 +28,7 @@ from django.utils.text import slugify
 from django.utils.translation import gettext as _, override
 from rest_framework.authtoken.models import Token
 
-from accounts.models import User
+from accounts.models import DeviceToken, User
 
 from .departments import DEFAULT_DEPARTMENTS
 from .quantities import scale_quantity
@@ -634,6 +634,16 @@ def create_api_token(user: User) -> Token:
 def revoke_api_token(user: User) -> None:
     """Delete the user's personal token, so the API and the MCP server no longer accept it."""
     Token.objects.filter(user=user).delete()
+
+
+def revoke_device_token(user: User, key: str) -> None:
+    """Delete the user's app device token `key`, so the API no longer accepts it.
+
+    Raises ServiceError when `key` is not one of the user's device tokens (for example the personal token).
+    """
+    count, _details = DeviceToken.objects.filter(user=user, key_hash=DeviceToken.hash_key(key)).delete()
+    if not count:
+        raise ServiceError(_("This request was not made with an app access token."))
 
 
 @transaction.atomic

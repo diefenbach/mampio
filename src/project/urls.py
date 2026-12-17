@@ -1,4 +1,4 @@
-"""Root URLs: admin, allauth accounts, the language switch under /i18n/, the REST API under /api/v1/, and the
+"""Root URLs: admin, allauth accounts, allauth's headless API for the native app under /_allauth/, the language switch under /i18n/, the REST API under /api/v1/, and the
 app. Media is served here only with DEBUG.
 """
 
@@ -15,6 +15,7 @@ urlpatterns = [
     # Passkeys are the only kind of authenticator, so allauth's MFA overview goes straight to their list.
     path("accounts/2fa/", RedirectView.as_view(pattern_name="mfa_list_webauthn")),
     path("accounts/", include("allauth.urls")),
+    path("_allauth/", include("allauth.headless.urls")),
     path("i18n/", include("django.conf.urls.i18n")),
     path("api/v1/", include("mampio.api.urls")),
     # Public, outside the app namespace: a shared recipe, found only by its secret token.
