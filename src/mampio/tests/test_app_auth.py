@@ -329,3 +329,15 @@ def test_an_app_password_reset_mails_a_link_to_the_web_reset_page(client, user, 
 
     assert response.status_code == 200
     assert "http://testserver/accounts/password/reset/key/" in mailoutbox[0].body
+
+
+def test_the_app_signs_in_and_writes_without_a_csrf_token(user, shopping_list):
+    app = Client(enforce_csrf_checks=True)
+
+    signed_in = app_post(app, "/auth/login", {"email": user.email, "password": "test-password"})
+    token = signed_in.json()["meta"]["access_token"]
+    added = app.post(f"/api/v1/shopping-lists/{shopping_list.pk}/add-item/", {"name": "Milk"},
+                     content_type="application/json", headers={"Authorization": f"Bearer {token}"})
+
+    assert signed_in.status_code == 200
+    assert added.status_code == 200
