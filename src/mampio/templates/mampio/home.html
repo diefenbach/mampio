@@ -29,7 +29,7 @@
     </div>
     <div class="col-12 col-lg-4">
       {% if today_list %}
-        <article class="card h-100 list-card list-accent list-accent-{{ today_list.icon }} home-today-list">
+        <article class="card list-card list-accent list-accent-{{ today_list.icon }} home-today-list">
           <div class="card-body d-flex flex-column">
             <div class="d-flex align-items-center gap-2 mb-2">
               {% include "mampio/components/list_icon.html" with shopping_list=today_list %}
@@ -41,7 +41,7 @@
               </div>
               <p class="small text-secondary mb-2">{% blocktranslate with done=today_list_done total=today_list_total %}{{ done }} of {{ total }} done{% endblocktranslate %}</p>
               {% if today_list_open %}
-                <ul class="list-preview {% if today_list_more %}mb-0{% else %}mb-3{% endif %}">
+                <ul class="list-preview home-list-preview {% if today_list_more %}mb-0{% else %}mb-3{% endif %}">
                   {% for item in today_list_open %}
                     <li>{{ item.name }}{% if item.quantity %} <span class="text-secondary">{{ item.quantity }}</span>{% endif %}</li>
                   {% endfor %}
@@ -55,7 +55,7 @@
             {% else %}
               <p class="small text-secondary mb-3">{% translate "The list is still empty." %}</p>
             {% endif %}
-            <a class="btn btn-primary mt-auto" href="{% url 'mampio:detail' today_list.pk %}">
+            <a class="btn btn-primary mt-auto home-list-go" href="{% url 'mampio:detail' today_list.pk %}">
               <i class="bi bi-cart" aria-hidden="true"></i> {% translate "Go shopping" %}
             </a>
           </div>
