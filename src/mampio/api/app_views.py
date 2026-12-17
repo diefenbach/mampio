@@ -1,7 +1,8 @@
-"""REST endpoints for the native app: revoking the device's access token and deleting the account
-(docs/sync.md)."""
+"""REST endpoints for the native app: revoking the device's access token, deleting the account, and the change
+feed (docs/sync.md)."""
 
-from drf_spectacular.utils import extend_schema, inline_serializer
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -9,7 +10,13 @@ from rest_framework.response import Response
 from mampio.authentication import signed_in_user
 from mampio.errors import ServiceError
 from mampio.forms import DeleteAccountForm
-from mampio.services import delete_account, revoke_device_token
+from mampio.services import (
+    CursorExpiredError,
+    delete_account,
+    parse_sync_cursor,
+    revoke_device_token,
+    sync_changes,
+)
 
 from .views import ServiceErrorsMixin
 
@@ -48,3 +55,27 @@ class AccountDeleteView(ServiceErrorsMixin):
             raise ServiceError(form.errors["confirmation"][0], field="confirmation")
         delete_account(user)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class SyncChangesView(ServiceErrorsMixin):
+    """The app's change feed (docs/sync.md)."""
+
+    @extend_schema(
+        summary="Changes since a cursor",
+        parameters=[OpenApiParameter("since", OpenApiTypes.STR, required=False,
+                                     description="The cursor of the previous response; omit for everything.")],
+        responses={200: OpenApiTypes.OBJECT},
+    )
+    def get(self, request: Request) -> Response:
+        """Return the user's records changed since `since` and the deletions since; everything without it.
+
+        An unreadable cursor answers 400 `invalid_cursor`, one older than the tombstones 410 `cursor_expired`.
+        """
+        user = signed_in_user(request)
+        since = request.query_params.get("since")
+        try:
+            moment = None if since is None else parse_sync_cursor(since)
+            data = sync_changes(user, moment, absolute_url=request.build_absolute_uri)
+        except CursorExpiredError as error:
+            return Response({"code": error.code, "detail": str(error)}, status=status.HTTP_410_GONE)
+        return Response(data)

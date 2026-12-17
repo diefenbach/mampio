@@ -10,8 +10,8 @@ import re
 import secrets
 import unicodedata
 from difflib import SequenceMatcher
-from collections.abc import Collection, Mapping, Sequence
-from datetime import date, timedelta
+from collections.abc import Callable, Collection, Mapping, Sequence
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from fractions import Fraction
 from typing import Any, Literal, TypedDict
@@ -46,8 +46,10 @@ from .models import (
     RecipeIngredient,
     ShoppingItem,
     ShoppingList,
+    Tombstone,
     lock_owner_positions,
 )
+from . import presenters
 
 logger = logging.getLogger(__name__)
 
@@ -486,7 +488,7 @@ def save_departments(user: User, records: Sequence[Mapping[str, Any]], deleted_i
             department = existing[record["id"]]
             if department.name != name:
                 department.name = name
-                department.save(update_fields=["name"])
+                department.save(update_fields=["name", "updated_at"])
         else:
             base = slugify(name)[:20] or "department"
             code, suffix = base, 2
@@ -748,7 +750,7 @@ def import_shopping_lists(
     """Insert imported lists at the front and shift the user's existing lists down."""
     records = [dict(record) for record in lists_data]
     lock_owner_positions(user.pk)
-    user.shopping_lists.update(position=F("position") + len(records))
+    user.shopping_lists.update(position=F("position") + len(records), updated_at=timezone.now())
     created = []
     for index, record in enumerate(records, start=1):
         record.pop("position", None)
@@ -1026,7 +1028,7 @@ def import_recipes(
     """Insert imported recipes at the front and shift the user's existing recipes down."""
     records = [dict(record) for record in recipes_data]
     lock_owner_positions(user.pk)
-    user.recipes.update(position=F("position") + len(records))
+    user.recipes.update(position=F("position") + len(records), updated_at=timezone.now())
     created = []
     for index, record in enumerate(records, start=1):
         record.pop("position", None)
@@ -1048,6 +1050,8 @@ def reorder_recipe_lines(
     Recipe.objects.select_for_update().get(pk=recipe.pk)
     manager = _recipe_lines(recipe, kind)
     _reorder_owned(manager, line_ids)
+    # Ingredients and steps have no timestamp of their own; the change feed reports the whole recipe.
+    Recipe.objects.filter(pk=recipe.pk).update(updated_at=timezone.now())
 
 
 def _ingredient_name_and_quantity(text: str) -> tuple[str, str]:
@@ -1314,12 +1318,18 @@ def _recipe_lines(recipe: Recipe, kind: Literal["ingredient", "step"]) -> Manage
 
 
 def _reorder_owned(manager: Manager, ordered_ids: Sequence[int]) -> None:
-    """Require the ids to be exactly these records, then write positions from 1."""
+    """Require the ids to be exactly these records, then write positions from 1 (and updated_at, where the
+    records have one)."""
     existing = set(manager.select_for_update().order_by("pk").values_list("pk", flat=True))
     if existing != set(ordered_ids) or len(ordered_ids) != len(existing):
         raise ServiceError(_("Invalid order."))
+    stamp = {"updated_at": timezone.now()} if _has_field(manager.model, "updated_at") else {}
     for position, record_id in enumerate(ordered_ids, start=1):
-        manager.filter(pk=record_id).update(position=position)
+        manager.filter(pk=record_id).update(position=position, **stamp)
+
+
+def _has_field(model: type[Model], name: str) -> bool:
+    return any(field.name == name for field in model._meta.get_fields())
 
 
 
@@ -1630,6 +1640,148 @@ def export_records(
     if recipes:
         payload["recipes"] = [recipe_export_data(recipe) for recipe in recipes]
     return payload
+
+
+# The change feed returns everything changed since this long before the cursor, so a write whose transaction
+# committed after the previous sync read the data still comes (docs/sync.md, ADR 0012).
+SYNC_OVERLAP = timedelta(minutes=1)
+# Deleted records are reported for this long; an older cursor must sync everything again.
+TOMBSTONE_RETENTION = timedelta(days=90)
+
+TOMBSTONE_TYPES: dict[type[Model], str] = {
+    ShoppingList: Tombstone.Type.SHOPPING_LIST,
+    ShoppingItem: Tombstone.Type.SHOPPING_ITEM,
+    Department: Tombstone.Type.DEPARTMENT,
+    Article: Tombstone.Type.ARTICLE,
+    Recipe: Tombstone.Type.RECIPE,
+    MealPlanEntry: Tombstone.Type.MEAL_PLAN_ENTRY,
+}
+
+
+class InvalidCursorError(ServiceError):
+    """The change feed's `since` is not a cursor the server gave out."""
+
+    code = "invalid_cursor"
+
+
+class CursorExpiredError(ServiceError):
+    """The cursor is older than the tombstones; the app must sync everything again."""
+
+    code = "cursor_expired"
+
+
+class SyncChangesData(TypedDict):
+    """The change feed's response (docs/sync.md)."""
+
+    cursor: str
+    full: bool
+    shopping_lists: list[dict[str, Any]]
+    shopping_items: list[dict[str, Any]]
+    departments: list[dict[str, Any]]
+    articles: list[dict[str, Any]]
+    recipes: list[dict[str, Any]]
+    meal_plan_entries: list[dict[str, Any]]
+    deleted: list[dict[str, Any]]
+
+
+def _deletes_the_account(origin: object) -> bool:
+    """Whether a delete was started by deleting users (an instance or a queryset), which needs no tombstones."""
+    return isinstance(origin, User) or getattr(origin, "model", None) is User
+
+
+def record_tombstone(instance: Model, origin: object = None) -> None:
+    """Store a tombstone for a deleted synced record; called by the post_delete signals.
+
+    Deleting a whole account stores none: the tombstones would go with the account anyway.
+    """
+    record_type = TOMBSTONE_TYPES.get(type(instance))
+    if record_type is None or _deletes_the_account(origin):
+        return
+    if isinstance(instance, ShoppingItem):
+        if isinstance(origin, ShoppingList) and origin.pk == instance.shopping_list_id:
+            user_id = origin.user_id
+        else:
+            user_id = ShoppingList.objects.filter(pk=instance.shopping_list_id).values_list("user_id", flat=True).first()
+            if user_id is None:
+                return
+    else:
+        user_id = instance.user_id  # pyright: ignore[reportAttributeAccessIssue]
+    Tombstone.objects.create(user_id=user_id, type=record_type, object_id=instance.pk)
+
+
+def touch_department_references(department: Department, origin: object = None) -> None:
+    """Mark the items and articles of a department that is being deleted as changed for the change feed."""
+    if _deletes_the_account(origin):
+        return
+    now = timezone.now()
+    ShoppingItem.objects.filter(department=department).update(updated_at=now)
+    Article.objects.filter(department=department).update(updated_at=now)
+
+
+def parse_sync_cursor(value: str) -> datetime:
+    """Read a cursor the change feed gave out; raises InvalidCursorError for anything else.
+
+    A cursor from the future (beyond the overlap, which allows for small clock corrections) is invalid too.
+    """
+    try:
+        moment = datetime.fromisoformat(value)
+    except ValueError:
+        raise InvalidCursorError(_("This is not a sync cursor."), field="since") from None
+    if moment.tzinfo is None or moment > timezone.now() + SYNC_OVERLAP:
+        raise InvalidCursorError(_("This is not a sync cursor."), field="since")
+    return moment
+
+
+def _changed_since(queryset: QuerySet, threshold: datetime | None) -> QuerySet:
+    return queryset if threshold is None else queryset.filter(updated_at__gte=threshold)
+
+
+def sync_changes(
+    user: User, since: datetime | None, *, absolute_url: Callable[[str], str] = lambda value: value
+) -> SyncChangesData:
+    """Return the user's records changed since the cursor `since` (all of them for None) and the deletions since.
+
+    Removes the user's tombstones older than TOMBSTONE_RETENTION. Raises CursorExpiredError for a cursor older than
+    that. `absolute_url` turns stored image paths into full URLs.
+    """
+    now = timezone.now()
+    oldest = now - TOMBSTONE_RETENTION
+    if since is not None and since < oldest:
+        raise CursorExpiredError(_("The sync cursor has expired. Sync everything again."), field="since")
+    user.tombstones.filter(deleted_at__lt=oldest).delete()
+    threshold = None if since is None else since - SYNC_OVERLAP
+    lists = _changed_since(user.shopping_lists.all(), threshold)
+    items = _changed_since(
+        ShoppingItem.objects.filter(shopping_list__user=user).select_related("department"), threshold
+    )
+    departments = _changed_since(user.departments.all(), threshold)
+    articles = _changed_since(user.articles.select_related("department"), threshold)
+    recipes = _changed_since(user.recipes.prefetch_related("ingredients", "steps"), threshold)
+    entries = _changed_since(user.meal_plan_entries.all(), threshold)
+    tombstones = [] if threshold is None else user.tombstones.filter(deleted_at__gte=threshold).order_by("pk")
+    return {
+        "cursor": now.isoformat(),
+        "full": since is None,
+        "shopping_lists": [presenters.shopping_list_data(record, summary=True) for record in lists],
+        "shopping_items": [presenters.item_data(record) for record in items],
+        "departments": [
+            {**department_data(record), "position": record.position, "updated_at": record.updated_at.isoformat()}
+            for record in departments
+        ],
+        "articles": [
+            {**presenters.article_data(record), "updated_at": record.updated_at.isoformat()} for record in articles
+        ],
+        "recipes": [presenters.recipe_data(record, absolute_url=absolute_url) for record in recipes],
+        "meal_plan_entries": [
+            {"id": entry.pk, "date": entry.date.isoformat(), "meal": entry.meal, "recipe_id": entry.recipe_id,
+             "updated_at": entry.updated_at.isoformat()}
+            for entry in entries
+        ],
+        "deleted": [
+            {"type": tombstone.type, "id": tombstone.object_id, "deleted_at": tombstone.deleted_at.isoformat()}
+            for tombstone in tombstones
+        ],
+    }
 
 
 def delete_account(user: User) -> None:

@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     # Django adds the reverse relations at runtime; these declarations tell the type checker.
     from django.db.models.fields.related_descriptors import RelatedManager
 
-    from mampio.models import Article, Department, MealPlanEntry, Recipe, ShoppingList
+    from mampio.models import Article, Department, MealPlanEntry, Recipe, ShoppingList, Tombstone
 
 
 class UserManager(BaseUserManager["User"]):
@@ -56,6 +56,8 @@ class User(AbstractUser):
         articles: "RelatedManager[Article]"
         recipes: "RelatedManager[Recipe]"
         meal_plan_entries: "RelatedManager[MealPlanEntry]"
+        tombstones: "RelatedManager[Tombstone]"
+        device_tokens: "RelatedManager[DeviceToken]"
 
     # Sign-in is by email; removing AbstractUser's username field is not something the stubs can describe.
     username = None  # pyright: ignore[reportAssignmentType]
