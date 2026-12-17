@@ -313,3 +313,19 @@ def test_an_unknown_passkey_gives_no_token(localhost, user):
 
 def test_the_headless_api_serves_only_the_app_client(client):
     assert client.get("/_allauth/browser/v1/config").status_code == 404
+
+
+def test_an_app_sign_up_mails_a_link_to_the_web_confirmation_page(client, mailoutbox):
+    response = app_post(client, "/auth/signup", {"email": "new@example.com", "password": "a-long-password-9"})
+
+    assert response.status_code == 401
+    assert "verify_email" in [flow["id"] for flow in response.json()["data"]["flows"] if flow.get("is_pending")]
+    assert "http://testserver/accounts/confirm-email/" in mailoutbox[0].body
+    assert not DeviceToken.objects.exists()
+
+
+def test_an_app_password_reset_mails_a_link_to_the_web_reset_page(client, user, mailoutbox):
+    response = app_post(client, "/auth/password/request", {"email": user.email})
+
+    assert response.status_code == 200
+    assert "http://testserver/accounts/password/reset/key/" in mailoutbox[0].body
