@@ -1,7 +1,6 @@
 """Sign-up and sign-in by email with confirmation, password reset, and Google sign-in."""
 
 import re
-from unittest import mock
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -126,28 +125,23 @@ def test_google_button_is_shown_when_configured(client):
     assert reverse("google_login") in content
 
 
-def complete_google_login(client, claims):
+def complete_google_login(client, mocker, claims):
     response = client.post(reverse("google_login"))
     assert response.status_code == 302
     state = parse_qs(urlparse(response.url).query)["state"][0]
-    with (
-        mock.patch(
-            "allauth.socialaccount.providers.oauth2.client.OAuth2Client.get_access_token",
-            return_value={"access_token": "access-token", "id_token": "id-token"},
-        ),
-        mock.patch(
-            "allauth.socialaccount.providers.google.views._verify_and_decode",
-            return_value=claims,
-        ),
-    ):
-        return client.get(reverse("google_callback"), {"code": "code", "state": state})
+    mocker.patch(
+        "allauth.socialaccount.providers.oauth2.client.OAuth2Client.get_access_token",
+        return_value={"access_token": "access-token", "id_token": "id-token"},
+    )
+    mocker.patch("allauth.socialaccount.providers.google.views._verify_and_decode", return_value=claims)
+    return client.get(reverse("google_callback"), {"code": "code", "state": state})
 
 
 @pytest.mark.django_db
 @override_settings(SOCIALACCOUNT_PROVIDERS=GOOGLE_PROVIDERS)
-def test_google_login_creates_a_verified_account(client):
+def test_google_login_creates_a_verified_account(client, mocker):
     response = complete_google_login(
-        client, {"sub": "google-1", "email": "cook@gmail.com", "email_verified": True}
+        client, mocker, {"sub": "google-1", "email": "cook@gmail.com", "email_verified": True}
     )
 
     assert response.status_code == 302
@@ -160,9 +154,9 @@ def test_google_login_creates_a_verified_account(client):
 
 @pytest.mark.django_db
 @override_settings(SOCIALACCOUNT_PROVIDERS=GOOGLE_PROVIDERS)
-def test_google_login_connects_an_existing_account_with_the_same_email(client, user):
+def test_google_login_connects_an_existing_account_with_the_same_email(client, mocker, user):
     response = complete_google_login(
-        client, {"sub": "google-2", "email": user.email, "email_verified": True}
+        client, mocker, {"sub": "google-2", "email": user.email, "email_verified": True}
     )
 
     assert response.status_code == 302
