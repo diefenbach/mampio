@@ -9,6 +9,7 @@ from django.test import Client, override_settings
 from django.urls import reverse
 
 from mampio.tests.conftest import verified_user
+from mampio.tests.language import browser_language
 from mampio.tests.passkeys import SoftPasskey
 from mampio.tests.test_registration import APPLE_PROVIDERS, GOOGLE_PROVIDERS
 
@@ -241,3 +242,21 @@ def test_the_owner_renames_a_passkey(user_with_passkey):
     assert "Work laptop" in response.content.decode()
     stored.refresh_from_db()
     assert stored.wrap().name == "Work laptop"
+
+
+@pytest.mark.django_db
+def test_german_passkey_pages_say_du():
+    user = verified_user("kai@example.com", PASSWORD)
+    client = browser()
+    with browser_language(client, "de"):
+        login = client.get(reverse("account_login")).content.decode()
+        client.force_login(user)
+        confirm = client.get(reverse("account_reauthenticate")).content.decode()
+        settings_page = client.get(reverse("mampio:settings")).content.decode()
+
+    assert "Mit Passkey anmelden" in login
+    assert "Face ID, Fingerabdruck oder Gerätesperre" in login
+    assert "Bitte bestätige zum Schutz deines Kontos, dass du es bist." in confirm
+    assert "Gib dein Passwort ein:" in confirm
+    assert not re.search(r"\b(Sie|Ihr|Ihre)\b", re.sub(r"<[^>]+>", " ", confirm))
+    assert "Anmeldung</h2>" in settings_page
