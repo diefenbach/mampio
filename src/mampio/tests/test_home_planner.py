@@ -78,6 +78,50 @@ def test_today_shows_the_progress_and_open_items_of_todays_list(client, user, ot
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("open_count", "checked_count", "more"),
+    [(5, 2, "+ 3 more"), (3, 0, "+ 1 more"), (2, 3, None)],
+)
+def test_today_previews_two_open_items_and_counts_the_other_open_ones(
+    client, user, open_count, checked_count, more
+):
+    """The card is only as tall as the recipe cards beside it, so it shows two open items and counts the rest.
+
+    Checked items are neither shown nor counted; with no open item left over there is no count line.
+    """
+    shopping_list = create_shopping_list(user, title="Market", date=TODAY)
+    for number in range(checked_count):
+        create_item(shopping_list, name=f"Done {number}", checked=True)
+    for number in range(open_count):
+        create_item(shopping_list, name=f"Open {number}")
+    client.force_login(user)
+
+    today = _section(_home(client), "home-today-title")
+
+    assert "Open 0" in today
+    assert "Open 1" in today
+    assert "Open 2" not in today
+    assert "Done 0" not in today
+    if more:
+        assert more in today
+    else:
+        assert "more</p>" not in today
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("open_count", "more"), [(3, "+ 1 weiterer"), (4, "+ 2 weitere")])
+def test_today_counts_the_other_open_items_in_german(client, user, open_count, more):
+    shopping_list = create_shopping_list(user, title="Markt", date=TODAY)
+    for number in range(open_count):
+        create_item(shopping_list, name=f"Offen {number}")
+    client.force_login(user)
+    with browser_language(client, "de"):
+        today = _section(_home(client), "home-today-title")
+
+    assert more in today
+
+
+@pytest.mark.django_db
 def test_today_offers_to_create_a_list_when_there_is_none(client, user, other_user):
     create_shopping_list(other_user, title="Private today", date=TODAY)
     client.force_login(user)

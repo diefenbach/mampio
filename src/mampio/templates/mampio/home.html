@@ -41,11 +41,14 @@
               </div>
               <p class="small text-secondary mb-2">{% blocktranslate with done=today_list_done total=today_list_total %}{{ done }} of {{ total }} done{% endblocktranslate %}</p>
               {% if today_list_open %}
-                <ul class="list-preview mb-3">
+                <ul class="list-preview {% if today_list_more %}mb-0{% else %}mb-3{% endif %}">
                   {% for item in today_list_open %}
                     <li>{{ item.name }}{% if item.quantity %} <span class="text-secondary">{{ item.quantity }}</span>{% endif %}</li>
                   {% endfor %}
                 </ul>
+                {% if today_list_more %}
+                  <p class="small text-secondary mt-1 mb-3">{% blocktranslate count counter=today_list_more %}+ {{ counter }} more{% plural %}+ {{ counter }} more{% endblocktranslate %}</p>
+                {% endif %}
               {% else %}
                 <p class="mb-3">{% translate "Everything is in the basket." %}</p>
               {% endif %}

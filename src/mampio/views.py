@@ -59,6 +59,10 @@ class UserListMixin(LoginRequiredMixin):
         return ShoppingList.objects.filter(user=self.request.user)
 
 
+# As many open items as fit beside the recipe cards of the Today row on desktop.
+HOME_LIST_PREVIEW_ITEMS = 2
+
+
 class HomeView(LoginRequiredMixin, TemplateView):
     """Show today's meals and list, a strip of this week's days, and the newest lists and recipes."""
 
@@ -99,7 +103,9 @@ class HomeView(LoginRequiredMixin, TemplateView):
             items = list(today_list.items.all())
             context["today_list_done"] = sum(1 for item in items if item.checked)
             context["today_list_total"] = len(items)
-            context["today_list_open"] = [item for item in items if not item.checked][:5]
+            open_items = [item for item in items if not item.checked]
+            context["today_list_open"] = open_items[:HOME_LIST_PREVIEW_ITEMS]
+            context["today_list_more"] = max(len(open_items) - HOME_LIST_PREVIEW_ITEMS, 0)
         newest_lists = user.shopping_lists.order_by("-created_at", "-id")
         if today_list:
             newest_lists = newest_lists.exclude(pk=today_list.pk)

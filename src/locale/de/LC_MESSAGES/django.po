@@ -1685,6 +1685,12 @@ msgstr "Alles im Korb."
 msgid "The list is still empty."
 msgstr "Die Liste ist noch leer."
 
+#, python-format
+msgid "+ %(counter)s more"
+msgid_plural "+ %(counter)s more"
+msgstr[0] "+ %(counter)s weiterer"
+msgstr[1] "+ %(counter)s weitere"
+
 msgid "Go shopping"
 msgstr "Einkaufen gehen"
 

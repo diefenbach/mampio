@@ -4,7 +4,7 @@ Sign in with a Django account. Every list, recipe, and article belongs to that u
 
 ## Home page
 
-The home page starts with **Today**: today's meals from the meal planner (breakfast, lunch, and dinner, or the meals chosen in the [settings](#settings)), and today's shopping list. A planned meal shows its recipe; an empty meal links to that day in the planner. The shopping list shows how many items are done and the next open items, with **Go shopping** to open it. When several lists are dated today, the newest one is shown. Without a list for today, **Create today's list** starts one.
+The home page starts with **Today**: today's meals from the meal planner (breakfast, lunch, and dinner, or the meals chosen in the [settings](#settings)), and today's shopping list. A planned meal shows its recipe; an empty meal links to that day in the planner. The shopping list shows how many items are done, the next two open items and how many more are open, with **Go shopping** to open it. On a wide screen the list card is as tall as the meal cards beside it. When several lists are dated today, the newest one is shown. Without a list for today, **Create today's list** starts one.
 
 **This week** below shows the days from Monday to Sunday, with a small picture for each planned meal; today is highlighted. A day opens that day in the planner. When nothing is planned this week, **Plan your week** opens the planner instead. Further down are the three newest shopping lists (without today's list, which is already shown above) and the three newest recipes.
 
