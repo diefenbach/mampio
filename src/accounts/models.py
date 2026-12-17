@@ -62,6 +62,8 @@ class User(AbstractUser):
     # through services.planned_meals. A database default, so that the previous image, running again after a
     # failed deploy, can still create users.
     planned_meals = models.JSONField(_("planned meals"), db_default=["breakfast", "lunch", "dinner"])
+    # Set when the user closes the home page's "add a passkey" hint; a database default for the same reason.
+    passkey_hint_dismissed = models.BooleanField(_("passkey hint dismissed"), db_default=False)
 
     USERNAME_FIELD = "email"
     EMAIL_FIELD = "email"

@@ -6,6 +6,7 @@ from . import account_views, planner_views, recipe_views, settings_views, views
 app_name = "mampio"
 urlpatterns = [
     path("", views.HomeView.as_view(), name="home"),
+    path("passkey-hint/dismiss/", views.PasskeyHintDismissView.as_view(), name="passkey-hint-dismiss"),
     path("lists/", views.ShoppingListListView.as_view(), name="list"),
     path("planner/", planner_views.MealPlanView.as_view(), name="planner"),
     path("planner/assign/", planner_views.MealPlanAssignView.as_view(), name="planner-assign"),

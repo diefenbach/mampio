@@ -9,6 +9,7 @@ import json
 from datetime import timedelta
 from typing import Any
 
+from allauth.mfa.models import Authenticator
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -113,7 +114,23 @@ class HomeView(LoginRequiredMixin, TemplateView):
         context["recipes"] = user.recipes.order_by(
             "-created_at", "-id"
         ).prefetch_related("ingredients")[:3]
+        context["show_passkey_hint"] = not user.passkey_hint_dismissed and not (
+            Authenticator.objects.filter(user=user, type=Authenticator.Type.WEBAUTHN).exists()
+        )
         return context
+
+
+class PasskeyHintDismissView(LoginRequiredMixin, View):
+    """Hide the home page's "add a passkey" hint for good, on every device; HTMX gets an empty response."""
+
+    def post(self, request: HttpRequest) -> HttpResponse:
+        """Store the dismissal on the user and go back to the home page."""
+        user = signed_in_user(request)
+        user.passkey_hint_dismissed = True
+        user.save(update_fields=["passkey_hint_dismissed"])
+        if request.headers.get("HX-Request") == "true":
+            return HttpResponse("")
+        return redirect("mampio:home")
 
 
 class ShoppingListListView(LoginRequiredMixin, ListView):
