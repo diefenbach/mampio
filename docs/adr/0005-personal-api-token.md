@@ -1,6 +1,8 @@
 # 0005. Personal API token for the REST API and MCP
 
-**Status:** Accepted, 2026-12-16 ([#132](https://github.com/diefenbach/mampio/pull/132))
+**Status:** Accepted, 2026-12-16 ([#132](https://github.com/diefenbach/mampio/pull/132)). Partly superseded by
+[0012](0012-native-app-sync-and-device-tokens.md): app devices get their own access tokens; the one personal token
+per user stays.
 
 ## Context
 
