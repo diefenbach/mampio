@@ -232,7 +232,8 @@ Idempotency-Key: 6f1c7a52-3f4e-4a51-9a0e-6d0c1b9e2a11
 ```
 
 - The first request with a key is carried out and its response (status and body) is stored for **30 days**.
-- A repeat with the same key, method, path and body is **not carried out again**: the server answers with the stored
+- A repeat with the same key, method, path and body (for a picture upload, `multipart/form-data`: the same size)
+  is **not carried out again**: the server answers with the stored
   status and body and the header `Idempotent-Replayed: true`. This makes a retry after a lost response safe, also for
   `add-item`, which would otherwise add the quantity twice.
 - The same key with a different method, path or body answers HTTP 422 with `code` `idempotency_key_reused`.
