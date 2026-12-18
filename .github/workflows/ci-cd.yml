@@ -153,6 +153,7 @@ jobs:
           src/mampio/tests/test_pdf_image_regressions.py
           src/mampio/tests/test_planner_boundaries.py
           src/mampio/tests/test_catalog_lock_order.py
+          src/mampio/tests/test_postgresql_sync.py
 
   javascript:
     runs-on: ubuntu-latest

@@ -7,10 +7,11 @@ def article_data(article):
 
 
 def item_data(item):
-    """Return a shopping item as JSON-ready data, including its list id and position."""
+    """Return a shopping item as JSON-ready data, including its list id, position and timestamps."""
     return {
         **article_data(item), "quantity": item.quantity, "checked": item.checked,
         "position": item.position, "list_id": item.shopping_list_id,
+        "created_at": item.created_at.isoformat(), "updated_at": item.updated_at.isoformat(),
     }
 
 

@@ -1,4 +1,4 @@
-"""Deleting the signed-in user's own account through the web UI."""
+"""Deleting the signed-in user's own account through the web UI and through the API (for the native app)."""
 
 import datetime
 
@@ -11,6 +11,7 @@ from django.core.files.storage import default_storage
 from django.urls import reverse
 from rest_framework.authtoken.models import Token
 
+from accounts.models import DeviceToken
 from mampio.models import (
     Article,
     Department,
@@ -43,6 +44,7 @@ def fill_account(user) -> Recipe:
     recipe.image.save("soup.png", ContentFile(b"png"), save=True)
     MealPlanEntry.objects.create(user=user, recipe=recipe, date=datetime.date(2026, 12, 14))
     Token.objects.create(user=user)
+    DeviceToken.issue(user, "iPhone")
     return recipe
 
 
@@ -59,6 +61,7 @@ def owned_rows(user_id: int) -> dict[str, int]:
         "steps": RecipeStep.objects.filter(recipe__user_id=user_id).count(),
         "meal_plan": MealPlanEntry.objects.filter(user_id=user_id).count(),
         "tokens": Token.objects.filter(user_id=user_id).count(),
+        "device_tokens": DeviceToken.objects.filter(user_id=user_id).count(),
         "email_addresses": EmailAddress.objects.filter(user_id=user_id).count(),
         "social_accounts": SocialAccount.objects.filter(user_id=user_id).count(),
     }
@@ -147,6 +150,7 @@ def test_get_shows_the_confirmation_without_deleting(client, user):
     content = response.content.decode()
     assert reverse("mampio:export-json") in content
     assert 'type="password"' in content
+    assert "signed-in apps" in content
     assert owned_rows(user.pk)["users"] == 1
 
 
@@ -168,3 +172,57 @@ def test_deleting_the_account_deletes_each_image_file_once(
     assert deleted == sorted([uploaded, downloaded_recipe.image.name])
     assert not default_storage.exists(uploaded)
     assert not default_storage.exists(downloaded_recipe.image.name)
+
+
+API_URL = "/api/v1/account/delete/"
+
+
+def api_delete(client, token: str, confirmation: object):
+    return client.post(API_URL, {"confirmation": confirmation}, content_type="application/json",
+                       headers={"Authorization": f"Bearer {token}"})
+
+
+def test_the_app_deletes_the_account_like_the_web(client, user, other_user, django_capture_on_commit_callbacks):
+    image_name = fill_account(user).image.name
+    other_rows = owned_rows(other_user.pk)
+    token = DeviceToken.issue(user, "iPad")
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = api_delete(client, token, "test-password")
+
+    assert response.status_code == 204
+    assert set(owned_rows(user.pk).values()) == {0}
+    assert not default_storage.exists(image_name)
+    assert owned_rows(other_user.pk) == other_rows
+    assert client.get("/api/v1/shopping-lists/", headers={"Authorization": f"Bearer {token}"}).status_code == 401
+
+
+@pytest.mark.parametrize("confirmation", ["wrong-password", "", None, ["test-password"]])
+def test_the_app_needs_the_right_password_to_delete_the_account(client, user, confirmation):
+    fill_account(user)
+    token = DeviceToken.issue(user)
+    rows = owned_rows(user.pk)
+
+    response = api_delete(client, token, confirmation)
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "invalid_input"
+    assert response.json()["confirmation"]
+    assert owned_rows(user.pk) == rows
+
+
+def test_the_app_confirms_an_account_without_password_with_its_email_address(client, user):
+    user.set_unusable_password()
+    user.save()
+    token = DeviceToken.issue(user)
+
+    assert api_delete(client, token, "test-password").status_code == 400
+    assert api_delete(client, token, " Kai@Example.com ").status_code == 204
+    assert not get_user_model().objects.filter(pk=user.pk).exists()
+
+
+def test_deleting_through_the_api_needs_a_token(client, user):
+    response = client.post(API_URL, {"confirmation": "test-password"}, content_type="application/json")
+
+    assert response.status_code == 401
+    assert get_user_model().objects.filter(pk=user.pk).exists()

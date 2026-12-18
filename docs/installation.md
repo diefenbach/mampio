@@ -63,6 +63,16 @@ WebAuthn needs a domain name and a secure context. Locally, open the app at `htt
 
 Passkeys are only one more way to sign in, never a second factor, and there is no sign-up with a passkey: see [ADR 0011](adr/0011-passkeys.md).
 
+### The iPhone app
+
+The native app signs in through allauth's headless API at `/_allauth/app/v1/` and gets one access token per device for the REST API ({doc}`sync`, [ADR 0012](adr/0012-native-app-sync-and-device-tokens.md)). Email and password sign-in need no configuration. For the rest:
+
+- **Sign in with Apple:** set `APPLE_APP_CLIENT_ID` to the app's bundle ID (`com.mampio.app`) next to the four Apple variables above, and enable *Sign in with Apple* for that App ID. The app sends Apple's identity token; the server accepts only tokens issued for this bundle ID.
+- **Google:** create an OAuth client of type *iOS* for the bundle ID in the Google Cloud console and set its client ID as `GOOGLE_APP_CLIENT_ID`, next to the web client's two variables.
+- **Passkeys:** with `APPLE_TEAM_ID` and `APPLE_APP_CLIENT_ID` set, `/.well-known/apple-app-site-association` names the app (`<team-id>.<bundle-id>`) under `webcredentials`, so the app may use the passkeys of `app.mampio.com`. iOS fetches the file over HTTPS without redirects; Nginx must pass `/.well-known/` on to the app. The app needs the *Associated Domains* entitlement `webcredentials:app.mampio.com`.
+
+The app's client IDs are only added when the web sign-in of that provider is configured.
+
 ## MCP locally
 
 `bin/run` starts the MCP server next to the app at `http://127.0.0.1:8051/mcp`. Create a token with `drf_create_token` and send it as `Authorization: Bearer <token>`. See {doc}`mcp`.
@@ -102,6 +112,9 @@ APPLE_CLIENT_ID=<services-id>
 APPLE_KEY_ID=<key-id>
 APPLE_TEAM_ID=<team-id>
 APPLE_PRIVATE_KEY=-----BEGIN PRIVATE KEY-----\n<key-lines>\n-----END PRIVATE KEY-----
+# Optional: native sign-in from the iPhone app (see "The iPhone app").
+APPLE_APP_CLIENT_ID=com.mampio.app
+GOOGLE_APP_CLIENT_ID=<ios-client-id>
 # Optional: enables generate_recipe_image.
 GEMINI_API_KEY=<ai-studio-key>
 # Optional: reports errors to Sentry.

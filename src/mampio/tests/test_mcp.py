@@ -180,8 +180,10 @@ def test_mcp_lists_only_the_token_owners_lists_and_recipes(user, other_user):
 
     assert [entry["title"] for entry in lists] == ["Week"]
     assert lists[0]["id"] == own_list.id
+    milk = own_list.items.get()
     assert lists[0]["items"] == [
-        {"id": own_list.items.get().id, "name": "Milk", "quantity": "1 l", "department": "", "checked": False, "position": 1, "list_id": own_list.pk}
+        {"id": milk.id, "name": "Milk", "quantity": "1 l", "department": "", "checked": False, "position": 1,
+         "list_id": own_list.pk, "created_at": milk.created_at.isoformat(), "updated_at": milk.updated_at.isoformat()}
     ]
     assert [entry["title"] for entry in recipes] == ["Pasta"]
     assert [(line["name"], line["quantity"]) for line in recipes[0]["ingredients"]] == [("Nudeln", "500 g")]

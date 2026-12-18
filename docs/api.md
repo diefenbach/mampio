@@ -8,6 +8,8 @@ Each user creates, replaces and deletes their own token under **Settings → API
 uv run --env-file .env python src/manage.py drf_create_token <email>
 ```
 
+The native app does not use this token. Each device that signs in through the app gets its own access token (starting with `mpa_`), sent the same way; it works only for the REST API, not for MCP. Writes accept an `Idempotency-Key` header so a retry is not carried out twice, and `GET /api/v1/sync/changes/` returns what changed since the last sync. {doc}`sync` describes the sign-in, the tokens, the change feed and the idempotency keys.
+
 Swagger UI is public at `/api/v1/`. The OpenAPI document is at `/api/v1/schema/`. List and recipe operations stay authenticated.
 
 ## ChatGPT actions
@@ -15,7 +17,7 @@ Swagger UI is public at `/api/v1/`. The OpenAPI document is at `/api/v1/schema/`
 `/api/v1/schema/chatgpt/` is a public, reduced OpenAPI document for a ChatGPT custom GPT action, which accepts at most 30 operations and needs the server URL. It is generated from the same views as the full schema and differs in three ways:
 
 - `servers` names the absolute API URL of the request (`https://app.mampio.com/api/v1` in production), and the paths are relative to it.
-- It leaves out `PUT` wherever `PATCH` does the same (the meal planner's `PUT` stays), the reorder endpoints, the JSON imports and the recipe picture endpoints: 29 operations remain.
+- It leaves out `PUT` wherever `PATCH` does the same (the meal planner's `PUT` stays), the reorder endpoints, the JSON imports, the recipe picture endpoints and the native app's endpoints ({doc}`sync`): 29 operations remain.
 - Every operation has a unique `operationId` and a short summary, which ChatGPT uses to choose an action.
 
 **Help → Connect an AI assistant → ChatGPT** in the web app walks through the setup; `docs/chatgpt/README.md` in the repository has the same steps.

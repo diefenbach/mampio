@@ -1494,8 +1494,8 @@ msgstr "alle Rezepte, einschließlich hochgeladener Bilder"
 msgid "your meal plan"
 msgstr "dein Wochenplan"
 
-msgid "API tokens and MCP access (for example, Claude)"
-msgstr "API-Tokens und MCP-Zugang (zum Beispiel Claude)"
+msgid "API tokens, MCP access (for example, Claude) and signed-in apps"
+msgstr "API-Tokens, MCP-Zugang (zum Beispiel Claude) und angemeldete Apps"
 
 msgid "the account itself"
 msgstr "das Konto selbst"
@@ -2188,3 +2188,51 @@ msgstr "Wenn du das nicht warst, kannst du diese E-Mail ignorieren."
 
 msgid "Use a security key"
 msgstr "Passkey verwenden"
+
+msgid "This request was not made with an app access token."
+msgstr "Diese Anfrage kam nicht mit einem Zugangstoken der App."
+
+msgid "This is not a sync cursor."
+msgstr "Das ist kein Sync-Cursor."
+
+msgid "The sync cursor has expired. Sync everything again."
+msgstr "Der Sync-Cursor ist abgelaufen. Synchronisiere alles neu."
+
+msgid "An idempotency key is 1 to 255 visible ASCII characters."
+msgstr "Ein Idempotency-Key besteht aus 1 bis 255 sichtbaren ASCII-Zeichen."
+
+msgid "This idempotency key was already used for another request."
+msgstr "Dieser Idempotency-Key wurde schon für eine andere Anfrage benutzt."
+
+msgid "A request with this idempotency key is still running. Try again shortly."
+msgstr "Eine Anfrage mit diesem Idempotency-Key läuft noch. Versuche es gleich noch einmal."
+
+msgid "Invalid token."
+msgstr "Ungültiges Token."
+
+msgid "device"
+msgstr "Gerät"
+
+msgid "device token"
+msgstr "Geräte-Token"
+
+msgid "device tokens"
+msgstr "Geräte-Tokens"
+
+msgid "Device not found."
+msgstr "Gerät nicht gefunden."
+
+msgid "Signed-in apps"
+msgstr "Angemeldete Apps"
+
+msgid "Unnamed device"
+msgstr "Unbenanntes Gerät"
+
+msgid "since %(date)s"
+msgstr "seit %(date)s"
+
+msgid "Sign out %(name)s"
+msgstr "%(name)s abmelden"
+
+msgid "No app signed in."
+msgstr "Keine App angemeldet."

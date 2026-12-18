@@ -1,13 +1,16 @@
-"""The settings' sign-in section and the page of connected Google and Apple accounts."""
+"""The settings' sign-in section (passkeys, connected Google and Apple accounts, signed-in app devices) and the page
+of connected accounts."""
 
 import re
 
 import pytest
 from allauth.mfa.models import Authenticator
 from allauth.socialaccount.models import SocialAccount
-from django.test import override_settings
+from django.test import Client, override_settings
 from django.urls import reverse
 
+from accounts.models import DeviceToken
+from mampio.tests.language import browser_language
 from mampio.tests.test_registration import APPLE_PROVIDERS, GOOGLE_PROVIDERS
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("providers")]
@@ -108,3 +111,76 @@ def test_the_only_way_to_sign_in_cannot_be_removed(client, user):
     assert response.status_code == 200
     assert "Your account has no password set up." in response.content.decode()
     assert SocialAccount.objects.filter(pk=google.pk).exists()
+
+
+# The app devices signed in with their own access token (docs/adr/0012-native-app-sync-and-device-tokens.md).
+
+
+def test_sign_in_section_lists_the_users_app_devices(client, user, other_user):
+    DeviceToken.issue(user, "Kai's iPhone")
+    DeviceToken.issue(user)
+    DeviceToken.issue(other_user, "Their iPad")
+    client.force_login(user)
+
+    section = sign_in_section(client.get(reverse("mampio:settings")).content.decode())
+
+    assert "Kai&#x27;s iPhone" in section
+    assert "Unnamed device" in section
+    assert "Their iPad" not in section
+
+
+def test_sign_in_section_without_app_devices(client, user):
+    client.force_login(user)
+
+    section = sign_in_section(client.get(reverse("mampio:settings")).content.decode())
+
+    assert "No app signed in." in section
+
+
+def test_signing_out_a_device_stops_its_token_only(client, user):
+    lost = DeviceToken.issue(user, "Lost phone")
+    kept = DeviceToken.issue(user, "Tablet")
+    lost_id = DeviceToken.objects.get(name="Lost phone").pk
+    client.force_login(user)
+
+    response = client.post(reverse("mampio:settings-device-sign-out", args=[lost_id]))
+
+    assert response.status_code == 302
+    assert response.url == f"{reverse('mampio:settings')}#settings-sign-in"
+    api = Client()
+    assert api.get("/api/v1/shopping-lists/", headers={"Authorization": f"Bearer {lost}"}).status_code == 401
+    assert api.get("/api/v1/shopping-lists/", headers={"Authorization": f"Bearer {kept}"}).status_code == 200
+    section = sign_in_section(client.get(reverse("mampio:settings")).content.decode())
+    assert "Lost phone" not in section
+
+
+def test_another_users_device_cannot_be_signed_out(client, user, other_user):
+    DeviceToken.issue(other_user, "Their iPad")
+    client.force_login(user)
+
+    response = client.post(reverse("mampio:settings-device-sign-out", args=[DeviceToken.objects.get().pk]))
+
+    assert response.status_code == 404
+    assert DeviceToken.objects.filter(name="Their iPad").exists()
+
+
+def test_signing_out_a_device_needs_a_post_and_a_login(client, user):
+    DeviceToken.issue(user, "iPhone")
+    url = reverse("mampio:settings-device-sign-out", args=[DeviceToken.objects.get().pk])
+
+    assert client.post(url).status_code == 302
+    client.force_login(user)
+    assert client.get(url).status_code == 405
+    assert DeviceToken.objects.exists()
+
+
+def test_the_app_devices_are_listed_in_german(client, user):
+    DeviceToken.issue(user)
+    client.force_login(user)
+
+    with browser_language(client, "de"):
+        section = sign_in_section(client.get(reverse("mampio:settings")).content.decode())
+
+    assert "Angemeldete Apps" in section
+    assert "Unbenanntes Gerät" in section
+    assert 'aria-label="Unbenanntes Gerät abmelden"' in section

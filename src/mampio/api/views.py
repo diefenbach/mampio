@@ -48,6 +48,7 @@ from mampio.services import (
     query_owned_shopping_items,
     query_owned_articles,
 )
+from .idempotency import IdempotencyMixin
 from .serializers import (
     DepartmentSerializer,
     ArticleSerializer,
@@ -130,7 +131,7 @@ class ServiceErrorsMixin(APIView):
     partial_update=extend_schema(summary="Rename a department"),
     resolve=extend_schema(summary="Resolve a department name"),
 )
-class DepartmentViewSet(ServiceErrorsMixin, mixins.UpdateModelMixin, viewsets.ReadOnlyModelViewSet):
+class DepartmentViewSet(IdempotencyMixin, ServiceErrorsMixin, mixins.UpdateModelMixin, viewsets.ReadOnlyModelViewSet):
     """Read, resolve and rename departments without changing their stable codes."""
 
     serializer_class = DepartmentSerializer
@@ -169,7 +170,7 @@ class DepartmentViewSet(ServiceErrorsMixin, mixins.UpdateModelMixin, viewsets.Re
     partial_update=extend_schema(summary="Update a shopping item"),
     destroy=extend_schema(summary="Delete a shopping item"),
 )
-class ShoppingItemViewSet(ServiceErrorsMixin, mixins.DestroyModelMixin, mixins.UpdateModelMixin, viewsets.ReadOnlyModelViewSet):
+class ShoppingItemViewSet(IdempotencyMixin, ServiceErrorsMixin, mixins.DestroyModelMixin, mixins.UpdateModelMixin, viewsets.ReadOnlyModelViewSet):
     """Items on the user's lists: list, read, update, delete."""
 
     serializer_class = ShoppingItemUpdateSerializer
@@ -196,7 +197,7 @@ class ShoppingItemViewSet(ServiceErrorsMixin, mixins.DestroyModelMixin, mixins.U
     update=extend_schema(summary="Replace a saved article"),
     partial_update=extend_schema(summary="Update a saved article"),
 )
-class ArticleViewSet(ServiceErrorsMixin, mixins.UpdateModelMixin, viewsets.ReadOnlyModelViewSet):
+class ArticleViewSet(IdempotencyMixin, ServiceErrorsMixin, mixins.UpdateModelMixin, viewsets.ReadOnlyModelViewSet):
     """The user's saved articles: list, read, update."""
 
     serializer_class = ArticleSerializer
@@ -226,7 +227,7 @@ class ArticleViewSet(ServiceErrorsMixin, mixins.UpdateModelMixin, viewsets.ReadO
     reorder_lists=extend_schema(summary="Reorder shopping lists"),
     import_json=extend_schema(summary="Import shopping lists"),
 )
-class ShoppingListViewSet(ServiceErrorsMixin, viewsets.ModelViewSet):
+class ShoppingListViewSet(IdempotencyMixin, ServiceErrorsMixin, viewsets.ModelViewSet):
     """Shopping lists of the authenticated user, including reorder and JSON import."""
 
     serializer_class = ShoppingListSerializer
@@ -337,7 +338,7 @@ class ShoppingListViewSet(ServiceErrorsMixin, viewsets.ModelViewSet):
     reorder_steps=extend_schema(summary="Reorder a recipe's steps"),
     import_json=extend_schema(summary="Import recipes"),
 )
-class RecipeViewSet(ServiceErrorsMixin, viewsets.ModelViewSet):
+class RecipeViewSet(IdempotencyMixin, ServiceErrorsMixin, viewsets.ModelViewSet):
     """Recipes of the authenticated user, including reorder and JSON import."""
 
     serializer_class = RecipeSerializer
@@ -483,7 +484,7 @@ class RecipeViewSet(ServiceErrorsMixin, viewsets.ModelViewSet):
     destroy=extend_schema(summary="Clear a planned meal"),
     add_to_list=extend_schema(summary="Add a week's planned recipes to a list"),
 )
-class MealPlanViewSet(ServiceErrorsMixin, viewsets.GenericViewSet):
+class MealPlanViewSet(IdempotencyMixin, ServiceErrorsMixin, viewsets.GenericViewSet):
     """Weekly planning scoped to the authenticated user and addressed by date."""
 
     serializer_class = MealPlanSlotSerializer

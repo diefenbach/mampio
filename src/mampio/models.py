@@ -1,5 +1,5 @@
 """Data model: shopping lists with items, articles and departments, recipes with ingredients and steps,
-and the meal plan. Every record belongs to one user.
+the meal plan, and the tombstones of deleted records for the app's change feed. Every record belongs to one user.
 """
 
 from typing import TYPE_CHECKING
@@ -38,7 +38,9 @@ def _place_new_record_first(instance):
     if not instance._state.adding or instance.position:
         return
     lock_owner_positions(instance.user_id)
-    type(instance).objects.filter(user_id=instance.user_id).update(position=F("position") + 1)
+    type(instance).objects.filter(user_id=instance.user_id).update(
+        position=F("position") + 1, updated_at=timezone.now()
+    )
     instance.position = 1
 
 
@@ -131,6 +133,7 @@ class Department(models.Model):
     code = models.SlugField(_("code"), max_length=20)
     name = models.CharField(_("name"), max_length=100)
     position = models.PositiveIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ("position", "id")
@@ -310,6 +313,7 @@ class MealPlanEntry(models.Model):
         null=True,
         blank=True,
     )
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ("date",)
@@ -359,3 +363,58 @@ class RecipeStep(models.Model):
     def __str__(self):
         """Return the step text."""
         return self.text
+
+
+class Tombstone(models.Model):
+    """The record of a deleted list, item, department, article, recipe or meal plan entry, for the app's change feed.
+
+    Written by the post_delete signals in mampio.signals, so every way of deleting leaves one, except deleting the
+    whole account. Kept for TOMBSTONE_RETENTION in services; the change feed removes older ones (docs/sync.md).
+    """
+
+    class Type(models.TextChoices):
+        """The kinds of deleted records, as named in the change feed."""
+
+        SHOPPING_LIST = "shopping_list"
+        SHOPPING_ITEM = "shopping_item"
+        DEPARTMENT = "department"
+        ARTICLE = "article"
+        RECIPE = "recipe"
+        MEAL_PLAN_ENTRY = "meal_plan_entry"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="tombstones")
+    type = models.CharField(max_length=30, choices=Type.choices)
+    object_id = models.BigIntegerField()
+    deleted_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        indexes = [models.Index(fields=("user", "deleted_at"), name="mampio_tombstone_user_deleted")]
+
+    def __str__(self):
+        """Return the type and id of the deleted record."""
+        return f"{self.type} {self.object_id}"
+
+
+class IdempotencyRecord(models.Model):
+    """The first response to an API write sent with an `Idempotency-Key`, so a retry gets it again (docs/sync.md).
+
+    `status_code` is empty while the first request is still running. Written and read by mampio.api.idempotency;
+    records older than its RETENTION are removed when the user sends the next key.
+    """
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="idempotency_records")
+    key = models.CharField(max_length=255)
+    # SHA-256 of method, path and body: the same key for another request is refused.
+    fingerprint = models.CharField(max_length=64)
+    status_code = models.PositiveSmallIntegerField(null=True)
+    body = models.JSONField(null=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("user", "key"), name="mampio_idempotency_unique_key_per_user"),
+        ]
+
+    def __str__(self):
+        """Return the key."""
+        return self.key

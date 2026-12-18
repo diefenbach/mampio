@@ -1,5 +1,5 @@
 """The settings and help pages of the web UI: planned meals, language, shopping setup, data, API access,
-sign-in, account, and how to connect an assistant."""
+sign-in (with the signed-in app devices), account, and how to connect an assistant."""
 
 from typing import Any
 
@@ -7,7 +7,7 @@ from allauth.mfa.models import Authenticator
 from allauth.socialaccount.models import SocialAccount
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.forms.utils import ErrorList
-from django.http import HttpRequest, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views import View
@@ -17,7 +17,15 @@ from accounts.models import User
 
 from .authentication import signed_in_user
 from .forms import PlannedMealsForm
-from .services import api_token, create_api_token, planned_meals, revoke_api_token, set_planned_meals
+from .errors import ObjectNotFoundError
+from .services import (
+    api_token,
+    create_api_token,
+    planned_meals,
+    revoke_api_token,
+    set_planned_meals,
+    sign_out_device,
+)
 from .views import return_list_for
 
 
@@ -61,11 +69,24 @@ class SettingsView(LoginRequiredMixin, View):
 
 
 def sign_in_context(user: User) -> dict[str, Any]:
-    """The user's connected Google and Apple accounts and passkeys, for the sign-in card."""
+    """The user's connected Google and Apple accounts, passkeys and signed-in app devices, for the sign-in card."""
     return {
         "social_accounts": SocialAccount.objects.filter(user=user).order_by("provider", "pk"),
         "passkeys": Authenticator.objects.filter(user=user, type=Authenticator.Type.WEBAUTHN).order_by("pk"),
+        "devices": user.device_tokens.order_by("-created_at", "-pk"),
     }
+
+
+class DeviceSignOutView(LoginRequiredMixin, View):
+    """Sign one of the user's app devices out of the API by deleting its access token (POST only)."""
+
+    def post(self, request: HttpRequest, pk: int) -> HttpResponse:
+        """Delete the device's token and return to the sign-in card; another user's device answers 404."""
+        try:
+            sign_out_device(signed_in_user(request), pk)
+        except ObjectNotFoundError:
+            raise Http404 from None
+        return redirect(f"{reverse('mampio:settings')}#settings-sign-in")
 
 
 def api_context(user: User, *, revealed: bool = False) -> dict[str, Any]:

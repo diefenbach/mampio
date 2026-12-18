@@ -26,6 +26,11 @@ urlpatterns = [
     path("recipes/new/", recipe_views.RecipeCreateView.as_view(), name="recipe-create"),
     path("settings/", settings_views.SettingsView.as_view(), name="settings"),
     path("settings/api-token/", settings_views.ApiTokenView.as_view(), name="settings-api-token"),
+    path(
+        "settings/devices/<int:pk>/sign-out/",
+        settings_views.DeviceSignOutView.as_view(),
+        name="settings-device-sign-out",
+    ),
     path("help/", settings_views.HelpView.as_view(), name="help"),
     path("account/delete/", account_views.AccountDeleteView.as_view(), name="account-delete"),
     path("import/", views.ImportView.as_view(), name="import-json"),

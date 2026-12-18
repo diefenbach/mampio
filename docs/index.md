@@ -12,6 +12,7 @@ installation
 usage
 json
 api
+sync
 mcp
 development
 adr/index

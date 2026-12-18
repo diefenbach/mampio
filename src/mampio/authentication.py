@@ -2,18 +2,38 @@
 
 from django.core.exceptions import PermissionDenied
 from django.http import HttpRequest
+from django.utils.translation import gettext_lazy as _
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
 from drf_spectacular.plumbing import build_bearer_security_scheme_object
 from rest_framework.authentication import TokenAuthentication
+from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.request import Request
 
-from accounts.models import User
+from accounts.models import DeviceToken, User
 
 
 class BearerTokenAuthentication(TokenAuthentication):
-    """The DRF token sent as the standard `Authorization: Bearer <token>` (RFC 6750)."""
+    """A token sent as the standard `Authorization: Bearer <token>` (RFC 6750).
+
+    Accepts the user's personal DRF token (docs/adr/0005-personal-api-token.md) and the access tokens of signed-in
+    app devices, which start with `mpa_` (docs/adr/0012-native-app-sync-and-device-tokens.md). For a device token,
+    `request.auth` is a DeviceAccessToken, so views can tell the two apart.
+    """
 
     keyword = "Bearer"
+
+    def authenticate_credentials(self, key: str) -> tuple[User, object]:
+        """Return the user and token for a personal or device token; raises AuthenticationFailed otherwise."""
+        if not key.startswith(DeviceToken.PREFIX):
+            return super().authenticate_credentials(key)
+        user = DeviceToken.user_for_key(key)
+        if user is None:
+            raise AuthenticationFailed(_("Invalid token."))
+        return user, DeviceAccessToken(key)
+
+
+class DeviceAccessToken(str):
+    """The device access token a request was authenticated with (`request.auth`)."""
 
 
 class BearerTokenScheme(OpenApiAuthenticationExtension):
