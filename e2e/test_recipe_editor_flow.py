@@ -282,3 +282,33 @@ def test_editor_back_and_forward_confirm_before_discarding(authenticated_page, u
     expect(page).to_have_url(detail)
     recipe.refresh_from_db()
     assert recipe.title == "Soup"
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+def test_recipe_editor_suggests_saved_articles_for_ingredients(authenticated_page, user, other_user, live_server):
+    user.articles.create(name="Avocado")
+    user.articles.create(name="Basil")
+    other_user.articles.create(name="Avocado oil")
+    recipe = create_recipe(user, title="Salad", ingredients=[{"name": "Lettuce"}], steps=["Mix"])
+    page = authenticated_page
+    page.goto(f"{live_server.url}/recipes/{recipe.pk}/edit/")
+    rows = page.locator('[data-editor-lines="ingredients"] .editor-line:not([hidden])')
+
+    name = rows.first.get_by_role("combobox", name="Ingredient")
+    name.fill("avo")
+    suggestions = rows.first.get_by_role("listbox", name="Articles")
+    expect(suggestions.get_by_role("option")).to_have_text(["Avocado"])
+    suggestions.get_by_role("option", name="Avocado").click()
+    expect(name).to_have_value("Avocado")
+    expect(suggestions).to_be_hidden()
+
+    page.get_by_role("button", name="Add ingredient", exact=True).first.click()
+    new_name = rows.last.get_by_role("combobox", name="Ingredient")
+    new_name.fill("bas")
+    new_name.press("ArrowDown")
+    new_name.press("Enter")
+    expect(new_name).to_have_value("Basil")
+    save_button(page).click()
+    expect(page).to_have_url(f"{live_server.url}/recipes/{recipe.pk}/")
+    assert list(recipe.ingredients.order_by("position").values_list("name", flat=True)) == ["Avocado", "Basil"]

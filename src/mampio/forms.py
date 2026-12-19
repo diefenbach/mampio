@@ -629,7 +629,19 @@ RecipeIngredientEditorFormSet = cast(
     inlineformset_factory(
         Recipe, RecipeIngredient, formset=OrderedEditorLineFormSet,
         fields=("name", "quantity"), extra=0, can_delete=True, can_order=True,
-        widgets={"name": forms.TextInput(attrs={"class": "form-control"}), "quantity": forms.TextInput(attrs={"class": "form-control"})},
+        widgets={
+            # A combobox like the list editor's item names: article-suggestions.js suggests the saved articles.
+            "name": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "autocomplete": "off",
+                    "role": "combobox",
+                    "aria-autocomplete": "list",
+                    "aria-expanded": "false",
+                }
+            ),
+            "quantity": forms.TextInput(attrs={"class": "form-control"}),
+        },
     ),
 )
 

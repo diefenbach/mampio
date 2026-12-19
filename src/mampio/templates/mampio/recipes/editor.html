@@ -15,7 +15,11 @@
     {% for field in line.visible_fields %}
       <div class="{% if kind == 'ingredient' and field.name == 'quantity' %}col-12 col-sm-4{% elif kind == 'ingredient' %}col-12 col-sm-8{% else %}col-12{% endif %}">
         <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-        {{ field }}{{ field.errors }}
+        {% if kind == "ingredient" and field.name == "name" %}
+          <div class="article-field">{{ field }}{{ field.errors }}<ul class="article-suggestions" role="listbox" hidden aria-label="{% translate 'Articles' %}"></ul></div>
+        {% else %}
+          {{ field }}{{ field.errors }}
+        {% endif %}
       </div>
     {% endfor %}
   </div>
@@ -51,6 +55,7 @@
       <span class="d-none d-md-inline">{% translate "Back" %}</span>
     </a>
     <h1 class="h2 mb-4">{% translate "Edit recipe" %}</h1>
+    {% include "mampio/components/article_options.html" %}
     <form id="recipe-editor-form" method="post" action="{{ request.get_full_path }}" enctype="multipart/form-data" hx-post="{{ request.get_full_path }}" hx-target="main" hx-select="main" hx-swap="outerHTML show:none focus-scroll:false" hx-push-url="false" hx-encoding="multipart/form-data" hx-sync="this:drop" hx-history="false" data-bound="{{ form.is_bound|yesno:'true,false' }}" data-discard-message="{% translate 'Discard your unsaved recipe changes?' %}">
       {% csrf_token %}
       {% if form.errors or ingredient_formset.errors or step_formset.errors or ingredient_formset.non_form_errors or step_formset.non_form_errors %}
