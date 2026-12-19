@@ -7,7 +7,13 @@ from django.utils import timezone
 from playwright.sync_api import expect
 
 from mampio.models import MealPlanEntry
-from mampio.services import create_recipe, week_start_for
+from mampio.services import (
+    create_item,
+    create_recipe,
+    create_shopping_list,
+    set_meal_plan_recipe,
+    week_start_for,
+)
 
 
 @pytest.mark.e2e
@@ -102,3 +108,46 @@ def test_navigation_buttons_keep_icon_and_label_on_one_line(authenticated_page, 
     labels = page.locator(".navbar .btn span:visible")
     expect(labels).to_have_count(5 if width >= 992 else 0)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("width", [1280, 820, 390])
+def test_todays_list_preview_shows_every_item_in_full(authenticated_page, user, live_server, width):
+    """Beside three planned meals the card grows with its preview instead of clipping an item mid-line."""
+    today = timezone.localdate()
+    for meal, title in [("breakfast", "Porridge"), ("lunch", "Lentil soup"), ("dinner", "Pasta")]:
+        set_meal_plan_recipe(user, today, create_recipe(user, title=title), meal)
+    shopping_list = create_shopping_list(user, title="Market", date=today)
+    names = [
+        "Beer",
+        "Gluten-free spelt wholemeal bread from the organic bakery around the corner",
+        "Milk",
+        "Tomatoes from the greenhouse in the neighbourhood",
+        "Butter",
+        "Cheese",
+        "Apples",
+    ]
+    for name in names:
+        create_item(shopping_list, name=name, quantity="1")
+    page = authenticated_page
+    page.set_viewport_size({"width": width, "height": 900})
+    page.goto(f"{live_server.url}/")
+
+    card = page.locator(".home-today-list")
+    items = card.locator(".home-list-preview li")
+    expect(items).to_have_count(5)
+    expect(card.get_by_text("+ 2 more", exact=True)).to_be_visible()
+    expect(card.get_by_role("link", name="Go shopping")).to_be_visible()
+    card_box = card.bounding_box()
+    for index in range(5):
+        item = items.nth(index)
+        expect(item).to_contain_text(names[index])
+        box = item.bounding_box()
+        assert card_box["y"] <= box["y"] and box["y"] + box["height"] <= card_box["y"] + card_box["height"]
+    clipped = card.evaluate(
+        "card => [card, ...card.querySelectorAll('.card-body, .home-list-preview, li')]"
+        ".filter(element => element.scrollHeight > element.clientHeight + 1 || element.scrollWidth > element.clientWidth + 1)"
+        ".map(element => element.className || element.tagName)"
+    )
+    assert clipped == []
