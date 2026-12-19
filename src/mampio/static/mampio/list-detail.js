@@ -6,6 +6,8 @@ import "./editor-side.js";
 import "./editor-changes.js";
 import { findSuggestions } from "./suggestions.js";
 
+// The item name in the add-item form and in every list editor row.
+const ARTICLE_INPUT = ".article-field input";
 let suggestionSequence = 0;
 
 function fillDepartment(input) {
@@ -31,7 +33,7 @@ document.addEventListener("input", (event) => {
 
 function hideArticleSuggestions(field) {
   const list = field?.querySelector(".article-suggestions");
-  const input = field?.querySelector("input[name=name]");
+  const input = field?.querySelector("input");
   if (list) {
     list.hidden = true;
     list
@@ -82,12 +84,10 @@ function showArticleSuggestions(input) {
 }
 
 document.addEventListener("focusin", (event) => {
-  if (event.target.matches?.(".article-field input[name=name]"))
-    showArticleSuggestions(event.target);
+  if (event.target.matches?.(ARTICLE_INPUT)) showArticleSuggestions(event.target);
 });
 document.addEventListener("input", (event) => {
-  if (event.target.matches?.(".article-field input[name=name]"))
-    showArticleSuggestions(event.target);
+  if (event.target.matches?.(ARTICLE_INPUT)) showArticleSuggestions(event.target);
 });
 document.addEventListener("focusout", (event) => {
   const field = event.target.closest?.(".article-field");
@@ -101,7 +101,7 @@ document.addEventListener("click", (event) => {
   const button = event.target.closest?.(".article-suggestion");
   if (!button) return;
   const field = button.closest(".article-field");
-  const input = field.querySelector("input[name=name]");
+  const input = field.querySelector("input");
   input.value = button.textContent;
   fillDepartment(input);
   input.focus();
@@ -109,7 +109,7 @@ document.addEventListener("click", (event) => {
 });
 document.addEventListener("keydown", (event) => {
   const input = event.target;
-  if (event.isComposing || !input.matches?.(".article-field input[name=name]")) return;
+  if (event.isComposing || !input.matches?.(ARTICLE_INPUT)) return;
   const field = input.closest(".article-field");
   const list = field.querySelector(".article-suggestions");
   if (event.key === "Escape") {

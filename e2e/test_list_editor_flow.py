@@ -183,3 +183,34 @@ def test_edit_mode_toggle_matches_editing_state_after_history_navigation(authent
     expect(toggle).to_have_attribute("aria-pressed", "false")
     expect(toggle).to_have_attribute("aria-label", "Edit")
     expect(toggle.locator("i")).to_have_class(re.compile(r"\bbi-pencil\b"))
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+def test_list_editor_suggests_saved_articles_in_existing_and_new_rows(authenticated_page, user, live_server):
+    user.articles.create(name="Avocado")
+    user.articles.create(name="Banana")
+    shopping_list = ShoppingList.objects.create(user=user, title="Market")
+    ShoppingItem.objects.create(shopping_list=shopping_list, name="Carrot", position=1)
+    page = authenticated_page
+    page.goto(f"{live_server.url}/lists/{shopping_list.pk}/edit/")
+    wait_for_editor_swap(page)
+    rows = page.locator('[data-editor-lines="items"] .editor-line:not([hidden])')
+
+    name = rows.first.get_by_role("combobox", name="Item")
+    name.fill("avo")
+    suggestions = rows.first.get_by_role("listbox", name="Articles")
+    expect(suggestions.get_by_role("option")).to_have_text(["Avocado"])
+    suggestions.get_by_role("option", name="Avocado").click()
+    expect(name).to_have_value("Avocado")
+    expect(suggestions).to_be_hidden()
+
+    page.get_by_role("button", name="Add item", exact=True).first.click()
+    new_name = rows.last.get_by_role("combobox", name="Item")
+    new_name.fill("ban")
+    new_name.press("ArrowDown")
+    new_name.press("Enter")
+    expect(new_name).to_have_value("Banana")
+    save_button(page).click()
+    expect(page).to_have_url(f"{live_server.url}/lists/{shopping_list.pk}/")
+    assert list(shopping_list.items.order_by("position").values_list("name", flat=True)) == ["Avocado", "Banana"]

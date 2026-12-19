@@ -15,6 +15,8 @@
     {% for field in line.visible_fields %}
       {% if field.name == "checked" %}
         <div class="col-12"><div class="form-check">{{ field }}<label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field.errors }}</div></div>
+      {% elif field.name == "name" %}
+        <div class="col-12 col-sm-8"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label><div class="article-field">{{ field }}{{ field.errors }}<ul class="article-suggestions" role="listbox" hidden aria-label="{% translate 'Articles' %}"></ul></div></div>
       {% else %}
         <div class="{% if field.name == 'quantity' %}col-12 col-sm-4{% else %}col-12 col-sm-8{% endif %}"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>
       {% endif %}

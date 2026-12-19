@@ -663,7 +663,16 @@ ShoppingItemEditorFormSet = cast(
         ShoppingList, ShoppingItem, formset=OrderedEditorLineFormSet,
         fields=("name", "quantity", "department", "checked"), extra=0, can_delete=True, can_order=True,
         widgets={
-            "name": forms.TextInput(attrs={"class": "form-control"}),
+            # A combobox like the add-item form: list-detail.js suggests the saved articles.
+            "name": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "autocomplete": "off",
+                    "role": "combobox",
+                    "aria-autocomplete": "list",
+                    "aria-expanded": "false",
+                }
+            ),
             "quantity": forms.TextInput(attrs={"class": "form-control"}),
             "department": forms.Select(attrs={"class": "form-select"}),
             "checked": forms.CheckboxInput(attrs={"class": "form-check-input"}),
