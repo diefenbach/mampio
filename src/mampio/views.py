@@ -60,8 +60,8 @@ class UserListMixin(LoginRequiredMixin):
         return ShoppingList.objects.filter(user=self.request.user)
 
 
-# As many open items as fit beside the recipe cards of the Today row on desktop.
-HOME_LIST_PREVIEW_ITEMS = 2
+# Open items the Today card shows in full; the card grows to fit them and counts the rest.
+HOME_LIST_PREVIEW_ITEMS = 5
 
 
 class HomeView(LoginRequiredMixin, TemplateView):
