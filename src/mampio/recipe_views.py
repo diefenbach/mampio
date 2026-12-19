@@ -233,6 +233,7 @@ class RecipeUpdateView(UserRecipeMixin, View):
             "ingredient_formset": ingredients if ingredients is not None else RecipeIngredientEditorFormSet(instance=recipe, prefix="ingredients"),
             "step_formset": steps if steps is not None else RecipeStepEditorFormSet(instance=recipe, prefix="steps"),
             "cancel_url": self.return_url(request, recipe),
+            "articles": signed_in_user(request).articles.select_related("department"),
         }, status=status)
         response["X-Recipe-Editor"] = "true"
         return response
