@@ -47,7 +47,7 @@ jobs:
       - name: Join the tailnet
         # Temporary (ephemeral) node with tag:ci; the tailnet policy lets tag:ci reach only sshd (port 65237) on the
         # servers. Secrets TS_OAUTH_CLIENT_ID / TS_OAUTH_SECRET: OAuth client "GitHub Deploy" (Auth Keys: Write).
-        uses: tailscale/github-action@v4
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
