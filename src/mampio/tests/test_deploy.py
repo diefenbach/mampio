@@ -108,7 +108,8 @@ def test_deploy_runs_the_restricted_server_script_with_a_tag():
 def test_deploy_reaches_the_server_only_through_the_tailnet():
     workflow = DEPLOY.read_text()
 
-    assert "uses: tailscale/github-action@v4" in workflow
+    # Pinned to a full commit, not a tag that can be moved; Dependabot updates the pin.
+    assert re.search(r"uses: tailscale/github-action@[0-9a-f]{40} # v\d", workflow)
     assert "tags: tag:ci" in workflow
     assert "-p 65237" in workflow
     assert "@46.101.162.117" not in workflow
