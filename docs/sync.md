@@ -62,9 +62,11 @@ X-Device-Name: Anna's iPhone
 {"email": "anna@example.com", "password": "correct horse battery staple"}
 ```
 
-Sign-up is `POST /_allauth/app/v1/auth/signup` with `{"email": ..., "password": ...}`. Email confirmation is
-mandatory and works by link, as on the web: the email links to the web page that confirms the address. Until then
-the sign-up answers 401 with the pending flow `verify_email`; after confirming in the browser the user signs in in
+Sign-up is `POST /_allauth/app/v1/auth/signup` with `{"email": ..., "password": ..., "at_least_18": true}`. The app
+must ask the user to confirm that they are at least 18 years old and send `at_least_18` only from that answer; without
+it the server answers 400 with an error for `at_least_18` and creates no account. Email confirmation is mandatory
+and works by link, as on the web: the email links to the web page that confirms the address. Until then the sign-up
+answers 401 with the pending flow `verify_email`; after confirming in the browser the user signs in in
 the app with email and password. Password reset: `POST /_allauth/app/v1/auth/password/request` with `{"email": ...}`;
 the link opens the web page that sets the new password.
 
@@ -84,8 +86,22 @@ X-Device-Name: Anna's iPhone
 For Google, `provider` is `"google"`, `client_id` is the iOS OAuth client ID, and `id_token` is the ID token from
 Google Sign-In. `client_id` must be the app's own client ID that the server is configured for (`APPLE_APP_CLIENT_ID`,
 `GOOGLE_APP_CLIENT_ID`, see {doc}`installation`); any other value is rejected. The same email rules as on the web
-apply: a verified address of an existing account signs in to that account; an Apple *Hide My Email* address creates a
-new account. The first Apple sign-in may also send `"user": {"name": {...}}` as allauth documents, to store the name.
+apply: a verified address of an existing account signs in to that account; any other address, such as an Apple *Hide My
+Email* address, needs a new account.
+
+For a new account the answer is 401 with the pending flow `provider_signup`, and no account exists yet. Ask the user to
+confirm their age, then finish with the session token from `meta.session_token` of that answer. The response completes
+the sign-in, so send `X-Device-Name` here too:
+
+```text
+POST /_allauth/app/v1/auth/provider/signup
+X-Session-Token: <session token from the 401 answer>
+X-Device-Name: Anna's iPhone
+
+{"email": "<address from the ID token>", "at_least_18": true}
+```
+
+The `provider/token` request of a first Apple sign-in may also send `"user": {"name": {...}}` as allauth documents, to store the name.
 
 ### Passkeys
 

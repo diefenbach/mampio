@@ -6,6 +6,8 @@ Sign in with a Django account. Every list, recipe, and article belongs to that u
 
 Sign in with your email address and password, with **Continue with Apple** or **Continue with Google**, or with a passkey (Face ID, fingerprint, or the device lock). A passkey is one more way to sign in, not a second step: password, Google, and Apple keep working on their own.
 
+Mampio is for people aged 18 and over. Creating an account asks you to confirm **I confirm that I am at least 18 years old.**, on the sign-up form and also after your first sign-in with Apple or Google; without it no account is created. Signing in to an existing account does not ask.
+
 - **Sign in with a passkey** below the Apple and Google buttons asks the browser for one of your passkeys.
 - Where the browser supports it, clicking into the email field also lists your saved passkeys; picking one signs you in at once.
 - Right after you sign in with your password, browsers that can (such as Safari 18, Chrome 136, or a password manager like 1Password) may offer to save a passkey for Mampio, or save one quietly. Nothing changes where they cannot.

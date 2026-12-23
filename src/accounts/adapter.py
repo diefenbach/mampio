@@ -1,6 +1,7 @@
-"""Mampio's allauth account adapter: passkeys sign in on their own and never become a second factor, and a fresh
-sign-in counts as recent authentication."""
+"""Mampio's allauth adapters: passkeys sign in on their own and never become a second factor, a fresh sign-in counts
+as recent authentication, and a first Google or Apple sign-in can wait in the session for the sign-up form."""
 
+import copy
 import time
 from typing import Any
 
@@ -9,7 +10,10 @@ from allauth.account.adapter import DefaultAccountAdapter
 from allauth.account.internal.flows.login import get_authentication_records
 from allauth.core import context
 from allauth.mfa.models import Authenticator
+from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from django.contrib.auth.base_user import AbstractBaseUser
+from django.db.models import Model
+from django.db.models.expressions import DatabaseDefault
 from django.http import HttpRequest, HttpResponse
 
 MFA_AUTHENTICATE_STAGE = "allauth.mfa.stages.AuthenticateStage"
@@ -56,3 +60,18 @@ class AccountAdapter(DefaultAccountAdapter):
         if records and records[-1]["method"] == "password" and not has_passkey(user):
             request.session[PASSKEY_UPGRADE_SESSION_KEY] = True
         return super().post_login(request, user, **kwargs)
+
+
+class SocialAccountAdapter(DefaultSocialAccountAdapter):
+    """Lets allauth keep a first Google or Apple sign-in in the session until the sign-up form is answered."""
+
+    def serialize_instance(self, instance: Model) -> dict[str, Any]:
+        """Serialize without the fields still waiting for their database default, which allauth cannot store as JSON.
+
+        They get the default when the user is created, as for any other new user.
+        """
+        ready = copy.copy(instance)
+        for name, value in vars(instance).items():
+            if isinstance(value, DatabaseDefault):
+                delattr(ready, name)
+        return super().serialize_instance(ready)
