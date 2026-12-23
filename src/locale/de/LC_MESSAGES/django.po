@@ -2287,6 +2287,9 @@ msgstr "Dieses Rezept hat schon ein eigenes Bild. Entferne es zuerst, wenn du ei
 msgid "Daily limit for generated pictures reached, try again tomorrow."
 msgstr "Das Tageslimit für erzeugte Bilder ist erreicht, versuch es morgen wieder."
 
+msgid "Generating pictures is not enabled for your account."
+msgstr "Bilder erzeugen ist für dein Konto nicht freigeschaltet."
+
 msgid "Generating pictures is not set up on this server."
 msgstr "Das Erzeugen von Bildern ist auf diesem Server nicht eingerichtet."
 

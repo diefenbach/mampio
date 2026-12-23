@@ -36,6 +36,7 @@ from mampio.tests.test_recipe_editor import editor_data
 pytestmark = pytest.mark.django_db(transaction=True)
 
 LIMIT_REACHED = "Daily limit for generated pictures reached, try again tomorrow."
+NOT_ENABLED = "Generating pictures is not enabled for your account."
 TOTAL_LIMIT_REACHED = "No more pictures can be generated today, try again tomorrow."
 FAILED = "The picture could not be generated. Please try again later."
 
@@ -146,8 +147,10 @@ def test_a_user_gets_three_pictures_a_day(gemini, user, other_user, recipe):
 
 
 @pytest.mark.parametrize("entry", ["web", "mcp"])
-@pytest.mark.parametrize("limit", [0, 5])
-def test_the_users_own_limit_decides_how_many_pictures_are_generated(gemini, client, user, recipe, entry, limit):
+@pytest.mark.parametrize(("limit", "refusal"), [(0, NOT_ENABLED), (5, LIMIT_REACHED)])
+def test_the_users_own_limit_decides_how_many_pictures_are_generated(
+    gemini, client, user, recipe, entry, limit, refusal
+):
     set_daily_limit(user, limit)
     client.force_login(user)
 
@@ -161,7 +164,8 @@ def test_the_users_own_limit_decides_how_many_pictures_are_generated(gemini, cli
 
     answers = [generate() for _ in range(limit + 1)]
 
-    assert [LIMIT_REACHED in answer for answer in answers] == [False] * limit + [True]
+    shown = f'role="alert">{refusal}' if entry == "web" else refusal  # not the hint beside the button
+    assert [shown in answer for answer in answers] == [False] * limit + [True]
     assert len(gemini.requests) == limit
 
 
@@ -363,7 +367,10 @@ def test_the_button_follows_the_users_own_limit(gemini, client, user, recipe):
     blocked = button_and_hint(detail(client, recipe))
 
     assert raised == (False, "4 left today")
-    assert blocked == (True, "Daily limit reached, try again tomorrow")
+    assert blocked == (True, NOT_ENABLED)
+    with browser_language(client, "de"):
+        german = button_and_hint(detail(client, recipe))
+    assert german == (True, "Bilder erzeugen ist für dein Konto nicht freigeschaltet.")
 
 
 def test_the_remaining_pictures_are_german_for_german_users(gemini, client, user, recipe):
