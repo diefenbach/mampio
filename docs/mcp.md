@@ -8,6 +8,15 @@ Tools have no user argument. Records belong to the owner of the DRF token in `Au
 
 The help page of the web app shows each of these with the real server URL and, once revealed, the token filled in. In production the URL is `https://app.mampio.com/mcp`.
 
+**Claude (web & phone)**: add Mampio as a [custom connector](https://claude.com/docs/connectors/custom/add-unlisted) on claude.ai, in the browser on a computer:
+
+1. Open **Settings → Connectors** (in some versions: **Customize** or **Plugins**) and choose **Add custom connector**.
+2. Enter the server URL `https://app.mampio.com/mcp`.
+3. Under **Request headers**, choose the `authorization` header and enter `Bearer <token>`, with the space after `Bearer`. If the dialog adds `Bearer` itself (for example **API key**, sent as **Authorization: Bearer**), paste only the token.
+4. Choose **Add**.
+
+The connector then also shows in the Claude apps for iPhone and Android; it cannot be added in the phone app itself. Claude's Free plan allows one custom connector. If the dialog offers neither request headers nor an API key, use Claude Desktop instead (below). Claude connects from Anthropic's servers, so this works only with a server on the public internet, not with a local one.
+
 **Claude Code**, once in a terminal:
 
 ```sh
