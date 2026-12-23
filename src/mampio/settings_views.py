@@ -20,7 +20,6 @@ from .authentication import signed_in_user
 from .forms import PlannedMealsForm
 from .errors import ObjectNotFoundError
 from .services import (
-    GENERATED_PICTURES_PER_USER,
     api_token,
     create_api_token,
     planned_meals,
@@ -106,16 +105,17 @@ class HelpView(LoginRequiredMixin, TemplateView):
     template_name = "mampio/help.html"
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        """Add the user's token, the addresses an API client or an MCP assistant connects to, and the daily
-        limit of generated pictures (None hides that section when no Gemini key is set up)."""
+        """Add the user's token, the addresses an API client or an MCP assistant connects to, and the user's
+        daily limit of generated pictures (0, or None without a Gemini key, hides those texts)."""
         request = self.request
+        user = signed_in_user(request)
         return {
             **super().get_context_data(**kwargs),
-            "api_token": api_token(signed_in_user(request)),
+            "api_token": api_token(user),
             "api_base_url": request.build_absolute_uri(reverse("swagger-ui")),
             "chatgpt_schema_url": request.build_absolute_uri(reverse("api-schema-chatgpt")),
             "mcp_url": request.build_absolute_uri("/mcp"),
-            "generated_picture_limit": GENERATED_PICTURES_PER_USER if settings.GEMINI_API_KEY else None,
+            "generated_picture_limit": user.generated_pictures_per_day if settings.GEMINI_API_KEY else None,
         }
 
 

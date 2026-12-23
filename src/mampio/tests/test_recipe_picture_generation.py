@@ -36,6 +36,7 @@ from mampio.tests.test_recipe_editor import editor_data
 pytestmark = pytest.mark.django_db(transaction=True)
 
 LIMIT_REACHED = "Daily limit for generated pictures reached, try again tomorrow."
+NOT_ENABLED = "Generating pictures is not enabled for your account."
 TOTAL_LIMIT_REACHED = "No more pictures can be generated today, try again tomorrow."
 FAILED = "The picture could not be generated. Please try again later."
 
@@ -56,6 +57,12 @@ def call_tool(user, recipe: Recipe):
 
 def generate_url(recipe: Recipe) -> str:
     return reverse("mampio:recipe-generate-picture", args=[recipe.pk])
+
+
+def set_daily_limit(user, limit: int) -> None:
+    """Store the user's daily limit, as the operator does in the Django admin."""
+    user.generated_pictures_per_day = limit
+    user.save(update_fields=["generated_pictures_per_day"])
 
 
 def detail(client, recipe: Recipe) -> str:
@@ -137,6 +144,39 @@ def test_a_user_gets_three_pictures_a_day(gemini, user, other_user, recipe):
     assert recipe.image.name == kept and default_storage.exists(kept)
     assert len(gemini.requests) == 3
     assert generate_recipe_image(other_user, create_recipe(other_user, title="Stew").pk).image
+
+
+@pytest.mark.parametrize("entry", ["web", "mcp"])
+@pytest.mark.parametrize(("limit", "refusal"), [(0, NOT_ENABLED), (5, LIMIT_REACHED)])
+def test_the_users_own_limit_decides_how_many_pictures_are_generated(
+    gemini, client, user, recipe, entry, limit, refusal
+):
+    set_daily_limit(user, limit)
+    client.force_login(user)
+
+    def generate() -> str:
+        if entry == "web":
+            return client.post(generate_url(recipe), headers={"HX-Request": "true"}).content.decode()
+        try:
+            return str(call_tool(user, recipe).content)
+        except ToolError as error:
+            return str(error)
+
+    answers = [generate() for _ in range(limit + 1)]
+
+    shown = f'role="alert">{refusal}' if entry == "web" else refusal  # not the hint beside the button
+    assert [shown in answer for answer in answers] == [False] * limit + [True]
+    assert len(gemini.requests) == limit
+
+
+def test_a_high_user_limit_does_not_lift_the_total_limit(gemini, user, recipe):
+    set_daily_limit(user, 60)
+    GeneratedPicture.objects.bulk_create(GeneratedPicture(user=user) for _ in range(50))
+
+    with pytest.raises(ServiceError, match=TOTAL_LIMIT_REACHED):
+        generate_recipe_image(user, recipe.pk)
+
+    assert gemini.requests == []
 
 
 def test_the_limit_starts_again_at_midnight_in_berlin(gemini, user, recipe, mocker):
@@ -315,6 +355,22 @@ def test_the_button_shows_how_many_pictures_are_left_today(gemini, client, user,
     limit = (True, "Daily limit reached, try again tomorrow")
     assert seen == [(False, "3 left today"), (False, "2 left today"), (False, "1 left today"), limit]
     assert button_and_hint(detail(client, recipe)) == limit
+
+
+def test_the_button_follows_the_users_own_limit(gemini, client, user, recipe):
+    client.force_login(user)
+    GeneratedPicture.objects.create(user=user)
+
+    set_daily_limit(user, 5)
+    raised = button_and_hint(detail(client, recipe))
+    set_daily_limit(user, 0)
+    blocked = button_and_hint(detail(client, recipe))
+
+    assert raised == (False, "4 left today")
+    assert blocked == (True, NOT_ENABLED)
+    with browser_language(client, "de"):
+        german = button_and_hint(detail(client, recipe))
+    assert german == (True, "Bilder erzeugen ist für dein Konto nicht freigeschaltet.")
 
 
 def test_the_remaining_pictures_are_german_for_german_users(gemini, client, user, recipe):

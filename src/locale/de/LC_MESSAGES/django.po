@@ -1919,6 +1919,10 @@ msgstr "Du fügst ihn nur einmal hinzu: Der Konnektor gehört zu deinem Claude-K
 msgid "Claude's Free plan allows one custom connector. If the dialog offers no API key, use Claude Desktop instead (see its tab)."
 msgstr "Der Free-Plan von Claude erlaubt einen eigenen Konnektor. Wenn der Dialog keinen „API-Schlüssel“ anbietet, nutze stattdessen Claude Desktop (siehe dessen Tab)."
 
+#, python-format
+msgid "Claude cannot generate pictures itself. When you ask it for a picture of a recipe, Mampio generates one with Google Gemini and saves it, marked as AI-generated, up to %(limit)s a day per account."
+msgstr "Claude kann selbst keine Bilder erzeugen. Wenn du Claude um ein Bild zu einem Rezept bittest, erzeugt Mampio es mit Google Gemini und speichert es, als KI-generiert gekennzeichnet, bis zu %(limit)s am Tag pro Konto."
+
 msgid "Run this once in a terminal. Claude Code then offers the Mampio tools in every project."
 msgstr "Führe das einmal im Terminal aus. Claude Code bietet die Mampio-Werkzeuge dann in jedem Projekt an."
 
@@ -2203,6 +2207,12 @@ msgstr "Ausblenden"
 msgid "passkey hint dismissed"
 msgstr "Passkey-Hinweis ausgeblendet"
 
+msgid "generated pictures per day"
+msgstr "Erzeugte Bilder pro Tag"
+
+msgid "0 means the user cannot generate pictures."
+msgstr "0 bedeutet: Der Benutzer kann keine Bilder erzeugen."
+
 # allauth's own German addresses the user as "Sie"; Mampio says "du".
 msgid "Please reauthenticate to safeguard your account."
 msgstr "Bitte bestätige zum Schutz deines Kontos, dass du es bist."
@@ -2281,6 +2291,9 @@ msgstr "Dieses Rezept hat schon ein eigenes Bild. Entferne es zuerst, wenn du ei
 msgid "Daily limit for generated pictures reached, try again tomorrow."
 msgstr "Das Tageslimit für erzeugte Bilder ist erreicht, versuch es morgen wieder."
 
+msgid "Generating pictures is not enabled for your account."
+msgstr "Bilder erzeugen ist für dein Konto nicht freigeschaltet."
+
 msgid "Generating pictures is not set up on this server."
 msgstr "Das Erzeugen von Bildern ist auf diesem Server nicht eingerichtet."
 
@@ -2305,8 +2318,8 @@ msgid "Generated recipe pictures"
 msgstr "Erzeugte Rezeptbilder"
 
 #, python-format
-msgid "A recipe without a picture shows <strong>Generate picture</strong> on its page: Mampio then has an AI make a photo of the dish, up to %(limit)s times a day. A connected AI assistant can do the same for a new recipe."
-msgstr "Ein Rezept ohne Bild zeigt auf seiner Seite <strong>Bild erzeugen</strong>: Mampio lässt dann eine KI ein Foto des Gerichts machen, bis zu %(limit)s-mal am Tag. Ein verbundener KI-Assistent kann das bei einem neuen Rezept auch."
+msgid "A recipe without a picture shows <strong>Generate picture</strong> on its page: Mampio then has an AI make a photo of the dish (at most %(limit)s a day). A connected AI assistant can do the same for a new recipe."
+msgstr "Ein Rezept ohne Bild zeigt auf seiner Seite <strong>Bild erzeugen</strong>: Mampio lässt dann eine KI ein Foto des Gerichts machen (höchstens %(limit)s am Tag). Ein verbundener KI-Assistent kann das bei einem neuen Rezept auch."
 
 msgid "Only the recipe's title and the names of its ingredients are sent to Google for this. Generated pictures are marked as AI-generated, and your own pictures are never replaced."
 msgstr "Dafür gehen nur der Titel des Rezepts und die Namen der Zutaten an Google. Erzeugte Bilder sind als KI-generiert gekennzeichnet, und deine eigenen Bilder werden nie ersetzt."

@@ -55,6 +55,7 @@
           </ol>
           <p class="mb-2">{% translate "You add it only once: the connector belongs to your Claude account and then works on the web and in the phone apps." %}</p>
           <p class="mb-0">{% translate "Claude's Free plan allows one custom connector. If the dialog offers no API key, use Claude Desktop instead (see its tab)." %}</p>
+          {% if generated_picture_limit %}<p class="mt-2 mb-0">{% blocktranslate with limit=generated_picture_limit trimmed %}Claude cannot generate pictures itself. When you ask it for a picture of a recipe, Mampio generates one with Google Gemini and saves it, marked as AI-generated, up to {{ limit }} a day per account.{% endblocktranslate %}</p>{% endif %}
           <div class="d-flex flex-wrap gap-3 mt-2">
             <a href="{{ claude_guide_url }}" target="_blank" rel="noopener">{% translate "Step-by-step guide" %} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
             <a href="https://docs.mampio.com/mcp.html" target="_blank" rel="noopener">{% translate "MCP documentation" %} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
@@ -187,7 +188,7 @@ Never reveal or request the API token.</code></pre>
   <section class="card settings-card" id="pictures" aria-labelledby="help-pictures-title">
     <div class="card-body">
       <h2 id="help-pictures-title" class="settings-card-title"><i class="bi bi-stars" aria-hidden="true"></i> {% translate "Generated recipe pictures" %}</h2>
-      <p class="mb-2">{% blocktranslate with limit=generated_picture_limit trimmed %}A recipe without a picture shows <strong>Generate picture</strong> on its page: Mampio then has an AI make a photo of the dish, up to {{ limit }} times a day. A connected AI assistant can do the same for a new recipe.{% endblocktranslate %}</p>
+      <p class="mb-2">{% blocktranslate with limit=generated_picture_limit trimmed %}A recipe without a picture shows <strong>Generate picture</strong> on its page: Mampio then has an AI make a photo of the dish (at most {{ limit }} a day). A connected AI assistant can do the same for a new recipe.{% endblocktranslate %}</p>
       <p class="text-secondary small mb-0">{% translate "Only the recipe's title and the names of its ingredients are sent to Google for this. Generated pictures are marked as AI-generated, and your own pictures are never replaced." %}</p>
     </div>
   </section>
