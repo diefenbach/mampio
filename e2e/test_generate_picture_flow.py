@@ -2,6 +2,7 @@
 
 import re
 
+import pytest
 from playwright.sync_api import expect
 
 from mampio.models import Recipe
@@ -36,3 +37,20 @@ def test_generating_a_picture_shows_progress_errors_and_the_marked_picture(
     recipe = Recipe.objects.get(pk=recipe.pk)
     assert recipe.image_ai_generated
     expect(picture.locator("img")).to_have_attribute("src", re.compile(re.escape(recipe.image.name)))
+
+
+@pytest.mark.parametrize("width", [1280, 390])
+def test_the_hint_stands_beside_the_button_at_the_same_height(authenticated_page, user, live_server, gemini, width):
+    recipe = create_recipe(user, title="Lentil soup")
+    page = authenticated_page
+    page.set_viewport_size({"width": width, "height": 800})
+    page.goto(f"{live_server.url}/recipes/{recipe.pk}/")
+    hint = page.locator("#recipe-picture").get_by_text("3 left today")
+    expect(hint).to_be_visible()
+    page.evaluate("document.fonts.ready.then(() => null)")
+
+    button_box = page.get_by_role("button", name="Generate picture").bounding_box()
+    hint_box = hint.bounding_box()
+    assert hint_box["x"] >= button_box["x"] + button_box["width"]
+    assert hint_box["y"] == pytest.approx(button_box["y"], abs=0.5)
+    assert hint_box["height"] == pytest.approx(button_box["height"], abs=0.5)
