@@ -793,27 +793,33 @@ def _line_text(line: str | Mapping[str, Any]) -> str:
     return _normalized_name(line.get("text") or "")
 
 
+def _lines_in_order[Line: str | Mapping[str, Any]](lines: Sequence[Line] | None) -> list[Line]:
+    """Sort lines by their given position; a line without one counts as standing at its place in the input.
+
+    0 is a given position, so callers may count from 0 or 1. Lines with equal positions keep the input order.
+    """
+    def place(entry: tuple[int, Line]) -> int:
+        index, line = entry
+        position = None if isinstance(line, str) else line.get("position")
+        return index if position is None else position
+
+    return [line for _index, line in sorted(enumerate(lines or [], start=1), key=place)]
+
+
 def _write_lines(manager: Manager, lines: Sequence[str | Mapping[str, Any]] | None) -> None:
-    """Replace every step with the given lines, skipping blank text."""
+    """Replace every step with the given lines, numbered from 1 in their order; blank text is skipped."""
     manager.all().delete()
-    for index, line in enumerate(lines or [], start=1):
-        text = _line_text(line)
-        if not text:
-            continue
-        position = index if isinstance(line, str) else (line.get("position") or index)
+    texts = [text for line in _lines_in_order(lines) if (text := _line_text(line))]
+    for position, text in enumerate(texts, start=1):
         manager.create(text=text, position=position)
 
 
 def _write_ingredients(manager: Manager, ingredients: Sequence[Mapping[str, Any]] | None) -> None:
-    """Replace every ingredient, skipping lines that have no name."""
+    """Replace every ingredient, numbered from 1 in their order; lines that have no name are skipped."""
     manager.all().delete()
-    for index, line in enumerate(ingredients or [], start=1):
-        name = _normalized_name(line.get("name") or "")
-        quantity = (line.get("quantity") or "").strip()
-        if not name:
-            continue
-        position = line.get("position") or index
-        manager.create(name=name, quantity=quantity, position=position)
+    named = [(name, line) for line in _lines_in_order(ingredients) if (name := _normalized_name(line.get("name") or ""))]
+    for position, (name, line) in enumerate(named, start=1):
+        manager.create(name=name, quantity=(line.get("quantity") or "").strip(), position=position)
 
 
 @transaction.atomic
