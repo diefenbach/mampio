@@ -112,7 +112,7 @@
           <span class="generate-picture-idle">{% if recipe.image_ai_generated %}{% translate "Generate again" %}{% else %}{% translate "Generate picture" %}{% endif %}</span>
           <span class="generate-picture-busy" aria-live="polite">{% translate "Generating picture… this takes a moment" %}</span>
         </button>
-        <span class="generate-picture-hint">{% if pictures_left %}{% blocktranslate count left=pictures_left %}{{ left }} left today{% plural %}{{ left }} left today{% endblocktranslate %}{% else %}{% translate "Daily limit reached, try again tomorrow" %}{% endif %}</span>
+        <span class="generate-picture-hint">{% if pictures_left %}{% blocktranslate count left=pictures_left %}{{ left }} left today{% plural %}{{ left }} left today{% endblocktranslate %}{% elif not user.generated_pictures_per_day %}{% translate "Generating pictures is not enabled for your account." %}{% else %}{% translate "Daily limit reached, try again tomorrow" %}{% endif %}</span>
       </form>
     {% endif %}
   </div>

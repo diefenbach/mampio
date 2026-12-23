@@ -69,6 +69,11 @@ class User(AbstractUser):
     planned_meals = models.JSONField(_("planned meals"), db_default=["breakfast", "lunch", "dinner"])
     # Set when the user closes the home page's "add a passkey" hint; a database default for the same reason.
     passkey_hint_dismissed = models.BooleanField(_("passkey hint dismissed"), db_default=False)
+    # How many recipe pictures the user may generate per calendar day; the operator changes it in the Django
+    # admin. Read through services.generated_pictures_left. A database default for the same reason.
+    generated_pictures_per_day = models.PositiveSmallIntegerField(
+        _("generated pictures per day"), db_default=3, help_text=_("0 means the user cannot generate pictures.")
+    )
 
     USERNAME_FIELD = "email"
     EMAIL_FIELD = "email"
