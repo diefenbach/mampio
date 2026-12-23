@@ -16,7 +16,7 @@ To add a passkey yourself, use the hint on the [home page](#home-page) or **Add 
 
 ## Home page
 
-The home page starts with **Today**: today's meals from the meal planner (breakfast, lunch, and dinner, or the meals chosen in the [settings](#settings)), and today's shopping list. A planned meal shows its recipe; an empty meal links to that day in the planner. The shopping list shows how many items are done, the next two open items and how many more are open, with **Go shopping** to open it. On a wide screen the list card is as tall as the meal cards beside it. When several lists are dated today, the newest one is shown. Without a list for today, **Create today's list** starts one.
+The home page starts with **Today**: today's meals from the meal planner (breakfast, lunch, and dinner, or the meals chosen in the [settings](#settings)), and today's shopping list. A planned meal shows its recipe; an empty meal links to that day in the planner. The shopping list shows how many items are done, the next five open items and how many more are open, with **Go shopping** to open it. When several lists are dated today, the newest one is shown. Without a list for today, **Create today's list** starts one.
 
 As long as you have no passkey, a hint at the top offers **Add a passkey**: one click asks for Face ID or your fingerprint and saves the passkey (where the browser cannot do that on the page, it opens the page for adding one). The **×** hides the hint for good, on every device.
 
