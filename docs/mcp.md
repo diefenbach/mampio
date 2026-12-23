@@ -8,7 +8,7 @@ Tools have no user argument. Records belong to the owner of the DRF token in `Au
 
 The help page of the web app shows each of these with the real server URL and, once revealed, the token filled in. In production the URL is `https://app.mampio.com/mcp`.
 
-**Claude (web & phone)**: add Mampio as a [custom connector](https://claude.com/docs/connectors/custom/add-unlisted), in the Claude app on the phone or on claude.ai in the browser (step-by-step guide: <https://mampio.com/claude.html>):
+**Claude (web & phone)**: add Mampio as a [custom connector](https://claude.com/docs/connectors/custom/add-unlisted), in the Claude app on the phone or on claude.ai in the browser (step-by-step guide: <https://mampio.com/help/claude.html>):
 
 1. Open **Settings → Plugins → +** and choose **Add custom connector**.
 2. Enter the server URL `https://app.mampio.com/mcp` and continue. The name **Mampio** is filled in from the server.

@@ -119,7 +119,7 @@ def test_claude_on_the_web_opens_first_with_the_url_and_token_to_paste(client, u
         PLACEHOLDER,
     ]
     assert f"<code><span data-api-token-slot>{PLACEHOLDER}</span></code>" in pane
-    assert 'href="https://mampio.com/claude.html"' in pane
+    assert 'href="https://mampio.com/help/claude.html"' in pane
     copied = re.findall(r'data-api-copy-target="([^"]+)"', pane)
     assert copied == re.findall(r'<pre id="([^"]+)"', pane)
 
@@ -134,7 +134,7 @@ def test_help_page_in_german(client, user):
     assert "KI-Assistenten verbinden" in content
     assert ">Claude (Web &amp; Handy)</button>" in content
     assert "Öffne „Einstellungen“ → „Plugins“ → „+“ und wähle „Benutzerdefinierten Konnektor hinzufügen“." in content
-    assert 'href="https://mampio.com/de/claude.html"' in content
+    assert 'href="https://mampio.com/de/hilfe/claude.html"' in content
     assert "Erstelle oder zeige dein Token in den Einstellungen" in content
 
 

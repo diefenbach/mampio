@@ -13,14 +13,14 @@ LEGAL_URLS = {
         "imprint_url": "https://mampio.com/de/impressum.html",
         "privacy_url": "https://mampio.com/de/datenschutz.html",
         "terms_url": "https://mampio.com/de/nutzungsbedingungen.html",
-        "claude_guide_url": "https://mampio.com/de/claude.html",
+        "claude_guide_url": "https://mampio.com/de/hilfe/claude.html",
     },
     "en": {
         "roadmap_url": "https://mampio.com/roadmap.html",
         "imprint_url": "https://mampio.com/imprint.html",
         "privacy_url": "https://mampio.com/privacy.html",
         "terms_url": "https://mampio.com/terms.html",
-        "claude_guide_url": "https://mampio.com/claude.html",
+        "claude_guide_url": "https://mampio.com/help/claude.html",
     },
 }
 # Feedback goes to the GitHub issue forms of the repository, in English for every language.
