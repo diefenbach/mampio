@@ -21,4 +21,5 @@ implements it. See [0001](0001-record-architecture-decisions.md) for how records
 0012-native-app-sync-and-device-tokens
 0013-browser-tests-only-locally-for-now
 0014-generated-recipe-pictures-with-gemini
+0015-recipe-card-in-the-chat-with-mcp-apps
 ```

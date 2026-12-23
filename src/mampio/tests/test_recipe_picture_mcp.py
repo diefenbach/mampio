@@ -45,7 +45,7 @@ def test_the_picture_follows_the_data_scaled_down_for_a_chat(user):
     assert isinstance(picture, ImageContent)
     assert picture.mime_type == "image/webp"
     with Image.open(io.BytesIO(base64.b64decode(picture.data))) as image:
-        assert (image.format, image.size) == ("WEBP", (800, 600))
+        assert (image.format, image.size) == ("WEBP", (600, 450))
 
 
 def test_without_a_picture_only_the_data_is_returned(user):

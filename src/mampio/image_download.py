@@ -156,7 +156,7 @@ def fetch_image_bytes(url: str) -> bytes:
     raise ImageDownloadError(_("The image URL redirects too often."))
 
 
-def reencode_image(data: bytes, *, max_side: int = MAX_SIDE) -> bytes:
+def reencode_image(data: bytes, *, max_side: int = MAX_SIDE, quality: int = 85) -> bytes:
     """Decode JPEG, PNG, WebP or GIF data and return it as WebP, at most `max_side` px per side.
 
     Re-encoding drops metadata. Raises NotAnImageError for other data and ImageDownloadError for
@@ -172,7 +172,7 @@ def reencode_image(data: bytes, *, max_side: int = MAX_SIDE) -> bytes:
             picture = picture.convert("RGBA" if has_alpha else "RGB")
             picture.thumbnail((max_side, max_side))
             output = io.BytesIO()
-            picture.save(output, format="WEBP", quality=85)
+            picture.save(output, format="WEBP", quality=quality)
             return output.getvalue()
     except ImageDownloadError:
         raise
