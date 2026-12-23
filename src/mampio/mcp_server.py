@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import logging
 import os
 import json
 from math import ceil
@@ -27,7 +28,7 @@ if not settings.configured:
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "project.settings.production")
     django.setup()
 
-from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.mcpserver import Context, Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
@@ -39,8 +40,9 @@ from rest_framework.authentication import TokenAuthentication
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.request import Request
 from rest_framework.views import APIView
-from mampio.models import MealPlanEntry, ShoppingList
+from mampio.models import MealPlanEntry, Recipe, ShoppingList
 from mampio.errors import ServiceError
+from mampio.image_download import ImageDownloadError, reencode_image
 from mampio.validation import (
     NAME_LIMIT, QUANTITY_LIMIT, DESCRIPTION_LIMIT, STEP_LIMIT, IMAGE_URL_LIMIT,
     COUNT_LIMIT, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT, SERVINGS_LIMIT, clean_count,
@@ -92,6 +94,11 @@ from mampio.services import (
 from mampio.services import create_recipe as save_recipe
 from mampio.services import create_shopping_list as save_shopping_list
 from mampio.services import set_item_checked as mark_item_checked
+
+logger = logging.getLogger(__name__)
+
+CHAT_PICTURE_SIDE = 800
+
 
 class StrictMCPServer(MCPServer):
     """Keep the SDK's generated tool-argument schemas strict at one boundary."""
@@ -306,6 +313,19 @@ def _run_operation(ctx, operation, **selection):
         return operation(user, **selection)
     except ValueError as error:
         raise _tool_error(error) from None
+
+
+def _chat_picture(recipe: Recipe) -> Image | None:
+    """Return the stored picture scaled down for a chat, or None without a (readable) picture."""
+    if not recipe.image:
+        return None
+    try:
+        with recipe.image.open("rb") as stored:
+            data = reencode_image(stored.read(), max_side=CHAT_PICTURE_SIDE)
+    except (OSError, ImageDownloadError):
+        logger.exception("Could not read the picture of recipe %s", recipe.pk)
+        return None
+    return Image(data=data, format="webp")
 
 
 def _reorder_roots(ctx, ids, *, recipes):
@@ -618,9 +638,12 @@ def list_recipes(
 
 
 @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False))
-def get_recipe(recipe_id: RecordID, ctx: Context) -> dict:
-    """Read one owned recipe by ID, including ingredients, steps, nutrition and image metadata."""
-    return _recipe_payload(_run_operation(ctx, get_owned_recipe, recipe_id=recipe_id))
+def get_recipe(recipe_id: RecordID, ctx: Context) -> dict | list[dict | Image]:
+    """Read one owned recipe by ID, including ingredients, steps, nutrition and image metadata. If the recipe has a picture, the result also carries it as an image, so there is no need to search the web for one."""
+    recipe = _run_operation(ctx, get_owned_recipe, recipe_id=recipe_id)
+    payload = _recipe_payload(recipe)
+    picture = _chat_picture(recipe)
+    return [payload, picture] if picture else payload
 
 
 @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False))
