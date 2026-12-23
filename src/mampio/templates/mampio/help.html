@@ -23,7 +23,8 @@
 
       {% partialdef copy_button %}<button class="btn btn-sm btn-outline-secondary api-snippet-copy" type="button" data-api-copy-target="{{ snippet_id }}" aria-label="{% translate 'Copy' %}"><i class="bi bi-clipboard" aria-hidden="true"></i> <span class="api-swap"><span data-label-copy>{% translate "Copy" %}</span><span data-label-copied>{% translate "Copied" %}</span></span></button>{% endpartialdef %}
       <ul class="nav nav-pills api-client-tabs mb-3" role="tablist">
-        <li class="nav-item" role="presentation"><button class="nav-link active" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-claude-code" data-api-client="claude-code" aria-controls="api-client-claude-code" aria-selected="true">Claude Code</button></li>
+        <li class="nav-item" role="presentation"><button class="nav-link active" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-claude-web" data-api-client="claude-web" aria-controls="api-client-claude-web" aria-selected="true">{% translate "Claude (web &amp; phone)" %}</button></li>
+        <li class="nav-item" role="presentation"><button class="nav-link" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-claude-code" data-api-client="claude-code" aria-controls="api-client-claude-code" aria-selected="false">Claude Code</button></li>
         <li class="nav-item" role="presentation"><button class="nav-link" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-claude-desktop" data-api-client="claude-desktop" aria-controls="api-client-claude-desktop" aria-selected="false">Claude Desktop</button></li>
         <li class="nav-item" role="presentation"><button class="nav-link" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-codex" data-api-client="codex" aria-controls="api-client-codex" aria-selected="false">Codex</button></li>
         <li class="nav-item" role="presentation"><button class="nav-link" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-chatgpt" data-api-client="chatgpt" aria-controls="api-client-chatgpt" aria-selected="false">ChatGPT</button></li>
@@ -31,7 +32,33 @@
         <li class="nav-item" role="presentation"><button class="nav-link" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-rest" data-api-client="rest" aria-controls="api-client-rest" aria-selected="false">REST API</button></li>
       </ul>
       <div class="tab-content small">
-        <div class="tab-pane fade show active" id="api-client-claude-code" role="tabpanel" tabindex="0">
+        <div class="tab-pane fade show active" id="api-client-claude-web" role="tabpanel" tabindex="0">
+          <p class="mb-2">{% translate "Add Mampio as a custom connector on claude.ai, in the browser on a computer." %}</p>
+          <ol class="api-steps">
+            <li>{% translate "Open Settings → Connectors (in some versions: Customize or Plugins) and choose Add custom connector." %}</li>
+            <li>
+              {% translate "Enter this server URL:" %}
+              <div class="api-snippet mt-1">
+                <pre id="api-snippet-claude-web-url"><code>{{ mcp_url }}</code></pre>
+                {% with snippet_id="api-snippet-claude-web-url" %}{% partial copy_button %}{% endwith %}
+              </div>
+            </li>
+            <li>
+              {% translate "Under Request headers, choose the authorization header and enter this value, with the space after Bearer:" %}
+              <div class="api-snippet my-1">
+                <pre id="api-snippet-claude-web-header"><code>Bearer <span data-api-token-slot>&lt;your-token&gt;</span></code></pre>
+                {% with snippet_id="api-snippet-claude-web-header" %}{% partial copy_button %}{% endwith %}
+              </div>
+              {% translate "If the dialog adds Bearer itself (for example API key, sent as Authorization: Bearer), paste only your token." %}
+            </li>
+            <li>{% translate "Choose Add." %}</li>
+          </ol>
+          <p class="mb-2">{% translate "The connector then also shows in the Claude apps for iPhone and Android. It cannot be added in the phone app itself." %}</p>
+          <p class="mb-0">{% translate "Claude's Free plan allows one custom connector. If the dialog offers neither request headers nor an API key, use Claude Desktop instead (see its tab)." %}</p>
+          <p class="mt-2 mb-0"><a href="https://docs.mampio.com/mcp.html" target="_blank" rel="noopener">{% translate "MCP documentation" %} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></p>
+        </div>
+
+        <div class="tab-pane fade" id="api-client-claude-code" role="tabpanel" tabindex="0">
           <p class="mb-2">{% translate "Run this once in a terminal. Claude Code then offers the Mampio tools in every project." %}</p>
           <div class="api-snippet">
             <pre id="api-snippet-claude-code"><code>claude mcp add --transport http mampio {{ mcp_url }} --header "Authorization: Bearer <span data-api-token-slot>&lt;your-token&gt;</span>"</code></pre>

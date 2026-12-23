@@ -14,7 +14,15 @@ pytestmark = pytest.mark.django_db
 HELP = reverse_lazy("mampio:help")
 SETTINGS = reverse_lazy("mampio:settings")
 PLACEHOLDER = "&lt;your-token&gt;"
-CLIENT_TABS = ["Claude Code", "Claude Desktop", "Codex", "ChatGPT", "Other MCP client", "REST API"]
+CLIENT_TABS = [
+    "Claude (web &amp; phone)",
+    "Claude Code",
+    "Claude Desktop",
+    "Codex",
+    "ChatGPT",
+    "Other MCP client",
+    "REST API",
+]
 
 
 def _snippets(content: str) -> list[str]:
@@ -96,6 +104,25 @@ def test_examples_name_the_real_addresses(client, user):
     assert "https://testserver/api/v1/" in content
 
 
+def test_claude_on_the_web_opens_first_with_the_url_and_header_value_to_paste(client, user):
+    client.force_login(user)
+
+    section = _assistants(client.get(HELP, secure=True).content.decode())
+
+    panes = re.findall(r'<div class="tab-pane([^"]*)" id="([^"]+)"', section)
+    assert [pane for classes, pane in panes if "active" in classes] == ["api-client-claude-web"]
+    assert re.findall(r'data-api-client="([^"]+)"[^>]*aria-selected="true"', section) == ["claude-web"]
+    pane = section.split('id="api-client-claude-web"', 1)[1].split('<div class="tab-pane', 1)[0]
+    # The copy buttons take a whole snippet, so each holds exactly what goes into one field of Claude's dialog.
+    assert [re.sub(r"<[^>]+>", "", snippet) for snippet in _snippets(pane)] == [
+        "https://testserver/mcp",
+        f"Bearer {PLACEHOLDER}",
+    ]
+    assert f"Bearer <span data-api-token-slot>{PLACEHOLDER}</span>" in pane
+    copied = re.findall(r'data-api-copy-target="([^"]+)"', pane)
+    assert copied == re.findall(r'<pre id="([^"]+)"', pane)
+
+
 def test_help_page_in_german(client, user):
     client.force_login(user)
 
@@ -104,6 +131,8 @@ def test_help_page_in_german(client, user):
 
     assert ">Hilfe</h1>" in content
     assert "KI-Assistenten verbinden" in content
+    assert ">Claude (Web &amp; Handy)</button>" in content
+    assert "Der Connector erscheint danach auch in den Claude-Apps" in content
     assert "Erstelle oder zeige dein Token in den Einstellungen" in content
 
 

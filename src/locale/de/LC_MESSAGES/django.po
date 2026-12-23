@@ -1882,6 +1882,33 @@ msgstr "Ersetze <your-token> durch dein Token, sobald du eins erstellt hast."
 msgid "Other MCP client"
 msgstr "Anderer MCP-Client"
 
+msgid "Claude (web &amp; phone)"
+msgstr "Claude (Web &amp; Handy)"
+
+msgid "Add Mampio as a custom connector on claude.ai, in the browser on a computer."
+msgstr "Füge Mampio auf claude.ai als eigenen Connector hinzu, im Browser am Computer."
+
+msgid "Open Settings → Connectors (in some versions: Customize or Plugins) and choose Add custom connector."
+msgstr "Öffne „Settings“ → „Connectors“ (in manchen Versionen: „Customize“ oder „Plugins“) und wähle „Add custom connector“."
+
+msgid "Enter this server URL:"
+msgstr "Gib diese Server-URL ein:"
+
+msgid "Under Request headers, choose the authorization header and enter this value, with the space after Bearer:"
+msgstr "Wähle unter „Request headers“ den Header „authorization“ und gib diesen Wert ein, mit dem Leerzeichen nach „Bearer“:"
+
+msgid "If the dialog adds Bearer itself (for example API key, sent as Authorization: Bearer), paste only your token."
+msgstr "Wenn der Dialog „Bearer“ selbst ergänzt (zum Beispiel „API key“, gesendet als „Authorization: Bearer“), füge nur dein Token ein."
+
+msgid "Choose Add."
+msgstr "Wähle „Add“."
+
+msgid "The connector then also shows in the Claude apps for iPhone and Android. It cannot be added in the phone app itself."
+msgstr "Der Connector erscheint danach auch in den Claude-Apps für iPhone und Android. In der Handy-App selbst lässt er sich nicht hinzufügen."
+
+msgid "Claude's Free plan allows one custom connector. If the dialog offers neither request headers nor an API key, use Claude Desktop instead (see its tab)."
+msgstr "Der Free-Plan von Claude erlaubt einen eigenen Connector. Wenn der Dialog weder „Request headers“ noch „API key“ anbietet, nutze stattdessen Claude Desktop (siehe dessen Tab)."
+
 msgid "Run this once in a terminal. Claude Code then offers the Mampio tools in every project."
 msgstr "Führe das einmal im Terminal aus. Claude Code bietet die Mampio-Werkzeuge dann in jedem Projekt an."
 

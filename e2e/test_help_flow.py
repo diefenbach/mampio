@@ -9,7 +9,15 @@ from rest_framework.authtoken.models import Token
 
 pytestmark = [pytest.mark.e2e, pytest.mark.django_db(transaction=True)]
 
-CLIENTS = ["Claude Code", "Claude Desktop", "Codex", "ChatGPT", "Other MCP client", "REST API"]
+CLIENTS = [
+    "Claude (web & phone)",
+    "Claude Code",
+    "Claude Desktop",
+    "Codex",
+    "ChatGPT",
+    "Other MCP client",
+    "REST API",
+]
 
 
 def test_help_opens_from_the_user_menu(authenticated_page, user):
@@ -28,9 +36,9 @@ def test_only_one_client_is_shown_and_the_choice_is_remembered(authenticated_pag
     page.goto(f"{live_server.url}/help/")
     section = page.locator("#assistants")
     expect(section.get_by_role("tab")).to_have_text(CLIENTS)
-    expect(section.get_by_role("tab", name="Claude Code")).to_have_attribute("aria-selected", "true")
+    expect(section.get_by_role("tab", name="Claude (web & phone)")).to_have_attribute("aria-selected", "true")
     expect(section.get_by_role("tabpanel")).to_have_count(1)
-    expect(section.get_by_role("tabpanel")).to_contain_text("claude mcp add")
+    expect(section.get_by_role("tabpanel")).to_contain_text("Add custom connector")
 
     section.get_by_role("tab", name="Codex").click()
     expect(section.get_by_role("tabpanel")).to_have_count(1)
@@ -47,7 +55,7 @@ def test_snippets_contain_the_token_only_while_it_is_revealed(authenticated_page
     page = authenticated_page
     page.goto(f"{live_server.url}/help/")
     section = page.locator("#assistants")
-    snippet = section.locator("#api-snippet-claude-code")
+    snippet = section.locator("#api-snippet-claude-web-header")
     expect(snippet).to_contain_text("Bearer <your-token>")
     expect(section.locator("[data-api-token]")).not_to_contain_text(key)
 
