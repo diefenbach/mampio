@@ -14,6 +14,7 @@ import json
 from math import ceil
 from datetime import date as Date
 from functools import wraps
+from pathlib import Path
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Annotated, Any
 
@@ -28,6 +29,7 @@ if not settings.configured:
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "project.settings.production")
     django.setup()
 
+from mcp.server.apps import Apps, ResourceCsp
 from mcp.server.mcpserver import Context, Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
@@ -102,6 +104,28 @@ logger = logging.getLogger(__name__)
 CHAT_PICTURE_SIDE = 600
 CHAT_PICTURE_QUALITY = 80
 
+RECIPE_CARD_URI = "ui://mampio/recipe-card.html"
+# On a tool: the host draws its result with this card.
+RECIPE_CARD_META = {"ui": {"resourceUri": RECIPE_CARD_URI}}
+
+
+def _chat_cards() -> Apps:
+    """Return the MCP Apps extension with the recipe card, which hosts that support it draw in the chat.
+
+    The card is a static page without user data; it receives the tool result from the host.
+    """
+    apps = Apps()
+    apps.add_html_resource(
+        RECIPE_CARD_URI,
+        (Path(__file__).parent / "mcp_recipe_card.html").read_text(encoding="utf-8"),
+        name="recipe-card",
+        title="Mampio recipe card",
+        # The picture comes embedded in the tool result; the domain is for hosts that drop image blocks.
+        csp=ResourceCsp(resource_domains=["https://app.mampio.com"]),
+        prefers_border=False,
+    )
+    return apps
+
 
 class StrictMCPServer(MCPServer):
     """Keep the SDK's generated tool-argument schemas strict at one boundary."""
@@ -130,6 +154,7 @@ class StrictMCPServer(MCPServer):
 mcp = StrictMCPServer(
     "Mampio",
     version="0.8.0",
+    extensions=[_chat_cards()],
     instructions=(
         "Read and change shopping lists and recipes for the user authenticated by the request token. "
         "Do not invent a user id. Confirm the title, date, and items before creating a list. "
@@ -559,7 +584,7 @@ def set_recipe_image(recipe_id: RecordID, image_base64: Annotated[str, Field(min
     return _run_operation(ctx, operation)
 
 
-@mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=True))
+@mcp.tool(meta=RECIPE_CARD_META, annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=True))
 def generate_recipe_image(recipe_id: RecordID, ctx: Context) -> dict | list[dict | Image]:
     """Generate an AI photo of the dish from an owned recipe's title and ingredient names and store it as its picture, marked as AI-generated. Call it right after create_recipe when the user did not provide a picture. Takes up to half a minute. Replaces an earlier generated picture, never the user's own; at most 3 per user and day. Returns the updated recipe and the picture."""
     def operation(user):
@@ -657,7 +682,7 @@ def list_recipes(
     return [_recipe_payload(recipe, summary=summary) for recipe in records]
 
 
-@mcp.tool(annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False))
+@mcp.tool(meta=RECIPE_CARD_META, annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False))
 def get_recipe(recipe_id: RecordID, ctx: Context) -> dict | list[dict | Image]:
     """Read one owned recipe by ID, including ingredients, steps, nutrition and image metadata. If the recipe has a picture, the result also carries it as an image, so there is no need to search the web for one."""
     return _payload_with_picture(_run_operation(ctx, get_owned_recipe, recipe_id=recipe_id))

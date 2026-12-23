@@ -82,6 +82,17 @@ Record responses include positions and timestamps; recipe children include IDs a
 
 `generate_recipe_image` has Google's Gemini model make a photo from the recipe's title and ingredient names, usually within ten seconds. The server instructions ask assistants to call it right after `create_recipe` when the user provided no picture. It replaces an earlier generated picture, but never the user's own: remove that first with `clear_recipe_image`. Each user can generate up to 3 pictures a day by default (the operator can change this for each user) and all users together 50 (days in Europe/Berlin); a failed attempt does not count. Over a limit, without `GEMINI_API_KEY` on the server, and when Gemini fails, the tool returns an error with a readable `message` (a different one for a user whose limit is 0, for the user's own limit and for the total) and the recipe stays unchanged.
 
+## Recipe card in the chat
+
+`get_recipe` and `generate_recipe_image` show their result as a card in the chat: the picture, title, servings, preparation time and ingredients, and a button that opens the recipe in Mampio. This is an [MCP App](https://modelcontextprotocol.io/extensions/apps/overview): both tools name the resource `ui://mampio/recipe-card.html` in `_meta.ui.resourceUri`, and the client draws that page (`src/mampio/mcp_recipe_card.html`) in a sandboxed frame and hands it the tool result.
+
+- **Where it appears:** in clients that support MCP Apps, among them Claude on the web, on the desktop and in the phone apps. Claude Code, Codex and other clients without that support ignore the metadata; the tool result itself is the same for every client.
+- **Data:** the page is the same for everyone and contains no user data. It shows what the tool returned, picture included, and sends nothing anywhere. The one outside address it may load from is `https://app.mampio.com`, for the picture when a client leaves it out of the result.
+- **Language:** German when the client reports a German locale (or, without one, the browser does), otherwise English. The texts are in the page itself, not in `django.po`, because the client loads the page without knowing the Mampio user.
+- **Errors:** when the tool fails, the card shows the error's `message`.
+
+See {doc}`adr/0015-recipe-card-in-the-chat-with-mcp-apps` for the reasons.
+
 ## Rate limits
 
 Every tool call counts against the token owner's limits, the same as for the REST API: at most **120 calls per minute** and **5,000 per day**. A call over a limit fails with the tool error `Too many requests, try again in N seconds.` and changes nothing; wait that long, then retry. The MCP server counts on its own, separately from the REST API, and a restart resets the counts. See {doc}`api` for the HTTP behaviour.
