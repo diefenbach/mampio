@@ -104,7 +104,7 @@ def test_examples_name_the_real_addresses(client, user):
     assert "https://testserver/api/v1/" in content
 
 
-def test_claude_on_the_web_opens_first_with_the_url_and_header_value_to_paste(client, user):
+def test_claude_on_the_web_opens_first_with_the_url_and_token_to_paste(client, user):
     client.force_login(user)
 
     section = _assistants(client.get(HELP, secure=True).content.decode())
@@ -116,9 +116,10 @@ def test_claude_on_the_web_opens_first_with_the_url_and_header_value_to_paste(cl
     # The copy buttons take a whole snippet, so each holds exactly what goes into one field of Claude's dialog.
     assert [re.sub(r"<[^>]+>", "", snippet) for snippet in _snippets(pane)] == [
         "https://testserver/mcp",
-        f"Bearer {PLACEHOLDER}",
+        PLACEHOLDER,
     ]
-    assert f"Bearer <span data-api-token-slot>{PLACEHOLDER}</span>" in pane
+    assert f"<code><span data-api-token-slot>{PLACEHOLDER}</span></code>" in pane
+    assert 'href="https://mampio.com/claude.html"' in pane
     copied = re.findall(r'data-api-copy-target="([^"]+)"', pane)
     assert copied == re.findall(r'<pre id="([^"]+)"', pane)
 
@@ -132,7 +133,8 @@ def test_help_page_in_german(client, user):
     assert ">Hilfe</h1>" in content
     assert "KI-Assistenten verbinden" in content
     assert ">Claude (Web &amp; Handy)</button>" in content
-    assert "Der Connector erscheint danach auch in den Claude-Apps" in content
+    assert "Öffne „Einstellungen“ → „Plugins“ → „+“ und wähle „Benutzerdefinierten Konnektor hinzufügen“." in content
+    assert 'href="https://mampio.com/de/claude.html"' in content
     assert "Erstelle oder zeige dein Token in den Einstellungen" in content
 
 

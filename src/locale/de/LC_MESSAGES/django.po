@@ -1885,29 +1885,32 @@ msgstr "Anderer MCP-Client"
 msgid "Claude (web &amp; phone)"
 msgstr "Claude (Web &amp; Handy)"
 
-msgid "Add Mampio as a custom connector on claude.ai, in the browser on a computer."
-msgstr "Füge Mampio auf claude.ai als eigenen Connector hinzu, im Browser am Computer."
+msgid "Add Mampio as a custom connector, in the Claude app on your phone or on claude.ai in the browser."
+msgstr "Füge Mampio als eigenen Konnektor hinzu, in der Claude-App auf dem Handy oder auf claude.ai im Browser."
 
-msgid "Open Settings → Connectors (in some versions: Customize or Plugins) and choose Add custom connector."
-msgstr "Öffne „Settings“ → „Connectors“ (in manchen Versionen: „Customize“ oder „Plugins“) und wähle „Add custom connector“."
+msgid "Step-by-step guide"
+msgstr "Schritt-für-Schritt-Anleitung"
 
-msgid "Enter this server URL:"
-msgstr "Gib diese Server-URL ein:"
+msgid "Open Settings → Plugins → + and choose Add custom connector."
+msgstr "Öffne „Einstellungen“ → „Plugins“ → „+“ und wähle „Benutzerdefinierten Konnektor hinzufügen“."
 
-msgid "Under Request headers, choose the authorization header and enter this value, with the space after Bearer:"
-msgstr "Wähle unter „Request headers“ den Header „authorization“ und gib diesen Wert ein, mit dem Leerzeichen nach „Bearer“:"
+msgid "Enter this server URL and continue. The name Mampio is filled in for you."
+msgstr "Gib diese Server-URL ein und wähle „Weiter“. Der Name „Mampio“ ist dann schon eingetragen."
 
-msgid "If the dialog adds Bearer itself (for example API key, sent as Authorization: Bearer), paste only your token."
-msgstr "Wenn der Dialog „Bearer“ selbst ergänzt (zum Beispiel „API key“, gesendet als „Authorization: Bearer“), füge nur dein Token ein."
+msgid "Under Authentication, choose API key instead of the detected No sign-in, and paste your token:"
+msgstr "Wähle als Anmeldemethode „API-Schlüssel“ statt der erkannten „Keine Anmeldung“ und füge dein Token ein:"
+
+msgid "Leave Send as at Authorization: Bearer."
+msgstr "Lass „Senden als“ auf „Authorization: Bearer“."
 
 msgid "Choose Add."
-msgstr "Wähle „Add“."
+msgstr "Wähle „Hinzufügen“."
 
-msgid "The connector then also shows in the Claude apps for iPhone and Android. It cannot be added in the phone app itself."
-msgstr "Der Connector erscheint danach auch in den Claude-Apps für iPhone und Android. In der Handy-App selbst lässt er sich nicht hinzufügen."
+msgid "You add it only once: the connector belongs to your Claude account and then works on the web and in the phone apps."
+msgstr "Du fügst ihn nur einmal hinzu: Der Konnektor gehört zu deinem Claude-Konto und funktioniert dann im Web und in den Handy-Apps."
 
-msgid "Claude's Free plan allows one custom connector. If the dialog offers neither request headers nor an API key, use Claude Desktop instead (see its tab)."
-msgstr "Der Free-Plan von Claude erlaubt einen eigenen Connector. Wenn der Dialog weder „Request headers“ noch „API key“ anbietet, nutze stattdessen Claude Desktop (siehe dessen Tab)."
+msgid "Claude's Free plan allows one custom connector. If the dialog offers no API key, use Claude Desktop instead (see its tab)."
+msgstr "Der Free-Plan von Claude erlaubt einen eigenen Konnektor. Wenn der Dialog keinen „API-Schlüssel“ anbietet, nutze stattdessen Claude Desktop (siehe dessen Tab)."
 
 msgid "Run this once in a terminal. Claude Code then offers the Mampio tools in every project."
 msgstr "Führe das einmal im Terminal aus. Claude Code bietet die Mampio-Werkzeuge dann in jedem Projekt an."

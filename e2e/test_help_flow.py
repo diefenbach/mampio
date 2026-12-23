@@ -55,17 +55,16 @@ def test_snippets_contain_the_token_only_while_it_is_revealed(authenticated_page
     page = authenticated_page
     page.goto(f"{live_server.url}/help/")
     section = page.locator("#assistants")
-    snippet = section.locator("#api-snippet-claude-web-header")
-    expect(snippet).to_contain_text("Bearer <your-token>")
+    snippet = section.locator("#api-snippet-claude-web-token")
+    expect(snippet).to_have_text("<your-token>")
     expect(section.locator("[data-api-token]")).not_to_contain_text(key)
 
     section.get_by_role("button", name="Show").click()
-    expect(snippet).to_contain_text(f"Bearer {key}")
+    expect(snippet).to_have_text(key)
     expect(section.locator("[data-api-token]")).to_have_text(key)
 
     section.get_by_role("button", name="Hide").click()
-    expect(snippet).to_contain_text("Bearer <your-token>")
-    expect(snippet).not_to_contain_text(key)
+    expect(snippet).to_have_text("<your-token>")
 
 
 def test_without_a_token_the_help_page_leads_to_the_settings(authenticated_page, live_server):

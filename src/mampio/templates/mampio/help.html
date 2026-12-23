@@ -33,29 +33,32 @@
       </ul>
       <div class="tab-content small">
         <div class="tab-pane fade show active" id="api-client-claude-web" role="tabpanel" tabindex="0">
-          <p class="mb-2">{% translate "Add Mampio as a custom connector on claude.ai, in the browser on a computer." %}</p>
+          <p class="mb-2">{% translate "Add Mampio as a custom connector, in the Claude app on your phone or on claude.ai in the browser." %}</p>
           <ol class="api-steps">
-            <li>{% translate "Open Settings → Connectors (in some versions: Customize or Plugins) and choose Add custom connector." %}</li>
+            <li>{% translate "Open Settings → Plugins → + and choose Add custom connector." %}</li>
             <li>
-              {% translate "Enter this server URL:" %}
+              {% translate "Enter this server URL and continue. The name Mampio is filled in for you." %}
               <div class="api-snippet mt-1">
                 <pre id="api-snippet-claude-web-url"><code>{{ mcp_url }}</code></pre>
                 {% with snippet_id="api-snippet-claude-web-url" %}{% partial copy_button %}{% endwith %}
               </div>
             </li>
             <li>
-              {% translate "Under Request headers, choose the authorization header and enter this value, with the space after Bearer:" %}
+              {% translate "Under Authentication, choose API key instead of the detected No sign-in, and paste your token:" %}
               <div class="api-snippet my-1">
-                <pre id="api-snippet-claude-web-header"><code>Bearer <span data-api-token-slot>&lt;your-token&gt;</span></code></pre>
-                {% with snippet_id="api-snippet-claude-web-header" %}{% partial copy_button %}{% endwith %}
+                <pre id="api-snippet-claude-web-token"><code><span data-api-token-slot>&lt;your-token&gt;</span></code></pre>
+                {% with snippet_id="api-snippet-claude-web-token" %}{% partial copy_button %}{% endwith %}
               </div>
-              {% translate "If the dialog adds Bearer itself (for example API key, sent as Authorization: Bearer), paste only your token." %}
+              {% translate "Leave Send as at Authorization: Bearer." %}
             </li>
             <li>{% translate "Choose Add." %}</li>
           </ol>
-          <p class="mb-2">{% translate "The connector then also shows in the Claude apps for iPhone and Android. It cannot be added in the phone app itself." %}</p>
-          <p class="mb-0">{% translate "Claude's Free plan allows one custom connector. If the dialog offers neither request headers nor an API key, use Claude Desktop instead (see its tab)." %}</p>
-          <p class="mt-2 mb-0"><a href="https://docs.mampio.com/mcp.html" target="_blank" rel="noopener">{% translate "MCP documentation" %} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></p>
+          <p class="mb-2">{% translate "You add it only once: the connector belongs to your Claude account and then works on the web and in the phone apps." %}</p>
+          <p class="mb-0">{% translate "Claude's Free plan allows one custom connector. If the dialog offers no API key, use Claude Desktop instead (see its tab)." %}</p>
+          <div class="d-flex flex-wrap gap-3 mt-2">
+            <a href="{{ claude_guide_url }}" target="_blank" rel="noopener">{% translate "Step-by-step guide" %} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+            <a href="https://docs.mampio.com/mcp.html" target="_blank" rel="noopener">{% translate "MCP documentation" %} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+          </div>
         </div>
 
         <div class="tab-pane fade" id="api-client-claude-code" role="tabpanel" tabindex="0">
