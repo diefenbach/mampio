@@ -6,6 +6,8 @@ Sign in with a Django account. Every list, recipe, and article belongs to that u
 
 Sign in with your email address and password, with **Continue with Apple** or **Continue with Google**, or with a passkey (Face ID, fingerprint, or the device lock). A passkey is one more way to sign in, not a second step: password, Google, and Apple keep working on their own.
 
+Mampio is for people aged 18 and over. Creating an account asks you to confirm **I confirm that I am at least 18 years old.**, on the sign-up form and also after your first sign-in with Apple or Google; without it no account is created. Signing in to an existing account does not ask.
+
 - **Sign in with a passkey** below the Apple and Google buttons asks the browser for one of your passkeys.
 - Where the browser supports it, clicking into the email field also lists your saved passkeys; picking one signs you in at once.
 - Right after you sign in with your password, browsers that can (such as Safari 18, Chrome 136, or a password manager like 1Password) may offer to save a passkey for Mampio, or save one quietly. Nothing changes where they cannot.
@@ -107,7 +109,7 @@ The user menu holds **Settings**, **Help** and **Log out**. The settings page ha
 
 ## Help
 
-Open **Help** in the user menu. Its first section, **Connect an AI assistant**, shows in one tab per client how to connect Mampio: **Claude Code**, **Claude Desktop**, **Codex**, **ChatGPT** (a private custom GPT with an action), **Other MCP client**, and the **REST API**. The examples contain the real addresses of this installation and show `<your-token>` in place of the token. With a token, **Show** puts it into the examples (and **Hide** takes it out again); without one, a link leads to the settings to create it. The page remembers the last tab in the browser. See {doc}`mcp` and {doc}`api`.
+Open **Help** in the user menu. Its first section, **Connect an AI assistant**, shows in one tab per client how to connect Mampio: **Claude (web & phone)** (a custom connector, added in the Claude phone app or on claude.ai; [step-by-step guide](https://mampio.com/help/claude.html)), **Claude Code**, **Claude Desktop**, **Codex**, **ChatGPT** (a private custom GPT with an action), **Other MCP client**, and the **REST API**. The examples contain the real addresses of this installation and show `<your-token>` in place of the token. With a token, **Show** puts it into the examples (and **Hide** takes it out again); without one, a link leads to the settings to create it. The page remembers the last tab in the browser. See {doc}`mcp` and {doc}`api`.
 
 The second section, **Keyboard shortcuts**, lists the keys of the recipe page and the [cooking mode](#cooking-mode) in the interface language (**C** and **D** in English, **K** and **F** in German, the same letters the buttons show), and the arrow keys, Enter and Esc for the suggestions while you type an article on a shopping list or a recipe in the meal planner.
 

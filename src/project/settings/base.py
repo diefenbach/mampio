@@ -93,7 +93,9 @@ AUTHENTICATION_BACKENDS = [
 TRUSTED_PROXY_COUNT = 1
 ALLAUTH_TRUSTED_PROXY_COUNT = TRUSTED_PROXY_COUNT
 ACCOUNT_ADAPTER = "accounts.adapter.AccountAdapter"
+SOCIALACCOUNT_ADAPTER = "accounts.adapter.SocialAccountAdapter"
 ACCOUNT_FORMS = {"login": "accounts.forms.PasskeyAutofillLoginForm"}
+ACCOUNT_SIGNUP_FORM_CLASS = "accounts.signup_form.AgeConfirmationForm"
 ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_USER_MODEL_USERNAME_FIELD = None
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
@@ -108,7 +110,8 @@ ACCOUNT_EMAIL_SUBJECT_PREFIX = "[Mampio] "
 # "Hide My Email" relay address matches no account and so creates a new one.
 SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
 SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
-SOCIALACCOUNT_AUTO_SIGNUP = True
+# A first Google or Apple sign-in stops at the sign-up form, which asks for the age, before it creates an account.
+SOCIALACCOUNT_AUTO_SIGNUP = False
 # Passkeys are one more way to sign in, not a second factor (docs/adr/0011-passkeys.md): no TOTP, no recovery codes,
 # no passkey sign-up. Adding one asks for the password again, or for a code sent by email when there is none.
 MFA_SUPPORTED_TYPES = ["webauthn"]

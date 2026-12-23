@@ -1636,6 +1636,13 @@ msgstr "Datenschutz"
 msgid "Terms of use"
 msgstr "Nutzungsbedingungen"
 
+msgid "I confirm that I am at least 18 years old."
+msgstr "Ich bestätige, dass ich mindestens 18 Jahre alt bin."
+
+#, python-format
+msgid "One last step before you can use Mampio with your %(provider)s account."
+msgstr "Noch ein letzter Schritt, bevor du Mampio mit deinem %(provider)s-Konto nutzen kannst."
+
 #, python-format
 msgid ""
 "By signing up you accept the <a href=\"%(terms_url)s\">terms of use</a>. How we "
@@ -1881,6 +1888,36 @@ msgstr "Ersetze <your-token> durch dein Token, sobald du eins erstellt hast."
 
 msgid "Other MCP client"
 msgstr "Anderer MCP-Client"
+
+msgid "Claude (web &amp; phone)"
+msgstr "Claude (Web &amp; Handy)"
+
+msgid "Add Mampio as a custom connector, in the Claude app on your phone or on claude.ai in the browser."
+msgstr "Füge Mampio als eigenen Konnektor hinzu, in der Claude-App auf dem Handy oder auf claude.ai im Browser."
+
+msgid "Step-by-step guide"
+msgstr "Schritt-für-Schritt-Anleitung"
+
+msgid "Open Settings → Plugins → + and choose Add custom connector."
+msgstr "Öffne „Einstellungen“ → „Plugins“ → „+“ und wähle „Benutzerdefinierten Konnektor hinzufügen“."
+
+msgid "Enter this server URL and continue. The name Mampio is filled in for you."
+msgstr "Gib diese Server-URL ein und wähle „Weiter“. Der Name „Mampio“ ist dann schon eingetragen."
+
+msgid "Under Authentication, choose API key instead of the detected No sign-in, and paste your token:"
+msgstr "Wähle als Anmeldemethode „API-Schlüssel“ statt der erkannten „Keine Anmeldung“ und füge dein Token ein:"
+
+msgid "Leave Send as at Authorization: Bearer."
+msgstr "Lass „Senden als“ auf „Authorization: Bearer“."
+
+msgid "Choose Add."
+msgstr "Wähle „Hinzufügen“."
+
+msgid "You add it only once: the connector belongs to your Claude account and then works on the web and in the phone apps."
+msgstr "Du fügst ihn nur einmal hinzu: Der Konnektor gehört zu deinem Claude-Konto und funktioniert dann im Web und in den Handy-Apps."
+
+msgid "Claude's Free plan allows one custom connector. If the dialog offers no API key, use Claude Desktop instead (see its tab)."
+msgstr "Der Free-Plan von Claude erlaubt einen eigenen Konnektor. Wenn der Dialog keinen „API-Schlüssel“ anbietet, nutze stattdessen Claude Desktop (siehe dessen Tab)."
 
 msgid "Run this once in a terminal. Claude Code then offers the Mampio tools in every project."
 msgstr "Führe das einmal im Terminal aus. Claude Code bietet die Mampio-Werkzeuge dann in jedem Projekt an."

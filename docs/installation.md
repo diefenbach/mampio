@@ -19,7 +19,7 @@ bin/run     # app at http://127.0.0.1:8050, MCP server at http://127.0.0.1:8051/
 
 ## Accounts
 
-People sign up at `/accounts/signup/` with their email address and a password, and sign in with their email address. Sign-up sends a confirmation link, and nobody can sign in before confirming. Locally the mail is printed in the `runserver` terminal. **Forgot password?** on the sign-in page sends a reset link. The Django admin also signs in with the email address.
+People sign up at `/accounts/signup/` with their email address and a password, and sign in with their email address. Sign-up sends a confirmation link, and nobody can sign in before confirming. Every way to create an account requires the box "I confirm that I am at least 18 years old." (`accounts.signup_form.AgeConfirmationForm`), the minimum age in the terms of use; the answer is not stored. Locally the mail is printed in the `runserver` terminal. **Forgot password?** on the sign-in page sends a reset link. The Django admin also signs in with the email address.
 
 The user model is `accounts.User`: the email address is the login and is unique ignoring case, and there is no username. `createsuperuser` asks for an email address. An account created with `createsuperuser` has no confirmed address yet, so confirm it once through the link that the first sign-in sends.
 
@@ -34,7 +34,7 @@ http://127.0.0.1:8050/accounts/google/login/callback/
 https://app.mampio.com/accounts/google/login/callback/
 ```
 
-A Google sign-in with an address that already has an account signs in to that account and links Google to it. Otherwise it creates a new, confirmed account.
+A Google sign-in with an address that already has an account signs in to that account and links Google to it. Otherwise a sign-up page asks to confirm the minimum age and then creates a new, confirmed account.
 
 ### Apple sign-in
 
@@ -53,7 +53,7 @@ Apple sends its answer as a cross-site `POST` to that URL; allauth keeps the sta
 
 Apple accepts neither `localhost` nor `127.0.0.1` as a domain or return URL, so the real flow can only be tried on production. Locally, the tests cover it with Apple's token endpoint and key check replaced.
 
-An Apple sign-in with an address that already has an account signs in to that account and links Apple to it, as with Google. A user who chooses *Hide My Email* gets an address at `privaterelay.appleid.com`; it matches no account, so Apple sign-in then creates a new, confirmed account. Apple forwards mail to these addresses only from registered senders: under *Services → Sign in with Apple for Email Communication*, register the domain `mampio.com` and the sender `noreply@mampio.com` (the `DJANGO_DEFAULT_FROM_EMAIL`), and make sure the domain passes SPF; otherwise password-reset and other mails never arrive.
+An Apple sign-in with an address that already has an account signs in to that account and links Apple to it, as with Google. A user who chooses *Hide My Email* gets an address at `privaterelay.appleid.com`; it matches no account, so Apple sign-in then creates a new, confirmed account after the same sign-up page. Apple forwards mail to these addresses only from registered senders: under *Services → Sign in with Apple for Email Communication*, register the domain `mampio.com` and the sender `noreply@mampio.com` (the `DJANGO_DEFAULT_FROM_EMAIL`), and make sure the domain passes SPF; otherwise password-reset and other mails never arrive.
 
 ### Passkeys
 
