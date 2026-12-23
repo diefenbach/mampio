@@ -36,6 +36,7 @@ from mampio.tests.test_recipe_editor import editor_data
 pytestmark = pytest.mark.django_db(transaction=True)
 
 LIMIT_REACHED = "Daily limit for generated pictures reached, try again tomorrow."
+TOTAL_LIMIT_REACHED = "No more pictures can be generated today, try again tomorrow."
 FAILED = "The picture could not be generated. Please try again later."
 
 
@@ -157,7 +158,7 @@ def test_all_users_together_get_fifty_pictures_a_day(gemini, user, recipe):
     GeneratedPicture.objects.bulk_create(pictures[:49])
 
     generate_recipe_image(user, recipe.pk)
-    with pytest.raises(ServiceError, match=LIMIT_REACHED):
+    with pytest.raises(ServiceError, match=TOTAL_LIMIT_REACHED):
         generate_recipe_image(user, recipe.pk)
 
     assert len(gemini.requests) == 1
@@ -295,6 +296,54 @@ def test_the_button_generates_the_picture_and_answers_the_marked_picture(gemini,
     assert f'src="{recipe.image.url}"' in content
     assert "AI-generated" in content and "Generate again" in content
     assert "AI-generated" in client.get(reverse("mampio:recipes")).content.decode()
+
+
+def button_and_hint(html: str) -> tuple[bool, str]:
+    """Whether the button to generate a picture is disabled, and the hint beside it."""
+    form = html.split('class="generate-picture"')[1].split("</form>")[0]
+    hint = form.split('class="generate-picture-hint">')[1].split("</span>")[0]
+    return " disabled" in form.split("<button")[1].split(">")[0], hint
+
+
+def test_the_button_shows_how_many_pictures_are_left_today(gemini, client, user, recipe):
+    client.force_login(user)
+    seen = [button_and_hint(detail(client, recipe))]
+    for _ in range(3):
+        answer = client.post(generate_url(recipe), headers={"HX-Request": "true"}).content.decode()
+        seen.append(button_and_hint(answer))
+
+    limit = (True, "Daily limit reached, try again tomorrow")
+    assert seen == [(False, "3 left today"), (False, "2 left today"), (False, "1 left today"), limit]
+    assert button_and_hint(detail(client, recipe)) == limit
+
+
+def test_the_remaining_pictures_are_german_for_german_users(gemini, client, user, recipe):
+    client.force_login(user)
+    with browser_language(client, "de"):
+        assert button_and_hint(detail(client, recipe)) == (False, "noch 3 heute")
+        GeneratedPicture.objects.bulk_create(GeneratedPicture(user=user) for _ in range(3))
+        assert button_and_hint(detail(client, recipe)) == (True, "Tageslimit erreicht, morgen geht's wieder")
+
+
+@pytest.mark.parametrize("entry", ["web", "mcp"])
+@pytest.mark.parametrize(("own", "others", "message"), [(3, 0, LIMIT_REACHED), (0, 50, TOTAL_LIMIT_REACHED)])
+def test_the_message_tells_the_users_limit_from_the_total_limit(
+    gemini, client, user, other_user, recipe, entry, own, others, message
+):
+    GeneratedPicture.objects.bulk_create(
+        [GeneratedPicture(user=user) for _ in range(own)] + [GeneratedPicture(user=other_user) for _ in range(others)]
+    )
+
+    if entry == "web":
+        client.force_login(user)
+        shown = client.post(generate_url(recipe), headers={"HX-Request": "true"}).content.decode()
+    else:
+        with pytest.raises(ToolError) as error:
+            call_tool(user, recipe)
+        shown = str(error.value)
+
+    assert message in shown
+    assert gemini.requests == []
 
 
 def test_the_button_works_without_javascript(gemini, client, user, recipe):

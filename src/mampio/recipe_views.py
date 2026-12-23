@@ -36,6 +36,7 @@ from .services import (
     copy_recipe_to_list,
     delete_file_on_commit,
     generate_recipe_image,
+    generated_pictures_left,
     match_step_ingredients,
     public_picture_url,
     recipe_servings,
@@ -351,7 +352,7 @@ class RecipeDetailView(UserRecipeMixin, View):
         steps = list(recipe.steps.all())
         return {
             **_share_context(request, recipe),
-            "can_generate_picture": _can_generate_picture(recipe),
+            **_generate_picture_context(request, recipe),
             "servings": servings,
             "step_lines": list(zip(steps, _step_ingredients(ingredients, steps))),
             "step_rows": (len(steps) + 1) // 2,
@@ -416,9 +417,13 @@ def _share_context(request: HttpRequest, recipe: Recipe) -> dict[str, object]:
     return {"recipe": recipe, "share_url": share_url, "share_links": _share_links(request, recipe, share_url)}
 
 
-def _can_generate_picture(recipe: Recipe) -> bool:
-    """Whether to offer generating a picture: a key is set up and the recipe has no picture of the user's own."""
-    return bool(settings.GEMINI_API_KEY) and (not recipe.image or recipe.image_ai_generated)
+def _generate_picture_context(request: HttpRequest, recipe: Recipe) -> dict[str, object]:
+    """Return whether to offer generating a picture (a key is set up and the recipe has no picture of the user's
+    own) and how many the user has left today.
+    """
+    if not settings.GEMINI_API_KEY or (recipe.image and not recipe.image_ai_generated):
+        return {"can_generate_picture": False}
+    return {"can_generate_picture": True, "pictures_left": generated_pictures_left(signed_in_user(request))}
 
 
 class RecipeGeneratePictureView(UserRecipeMixin, View):
@@ -438,8 +443,7 @@ class RecipeGeneratePictureView(UserRecipeMixin, View):
             error_message = str(error)
         if request.headers.get("HX-Request") == "true":
             return render(request, "mampio/recipes/detail.html#picture", {
-                "recipe": recipe, "can_generate_picture": _can_generate_picture(recipe),
-                "picture_error": error_message,
+                "recipe": recipe, **_generate_picture_context(request, recipe), "picture_error": error_message,
             })
         if error_message:
             messages.error(request, error_message)

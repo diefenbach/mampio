@@ -560,7 +560,11 @@ textarea:focus,
 .recipe-picture { aspect-ratio: 3 / 2; max-height: 18rem; }
 .recipe-picture { border-bottom-left-radius: var(--bs-border-radius); border-bottom-right-radius: var(--bs-border-radius); }
 .ai-badge { position: absolute; right: .75rem; bottom: .75rem; background: rgba(0, 0, 0, .65); color: #fff; font-weight: 500; }
-.generate-picture { position: absolute; left: .75rem; bottom: .75rem; }
+/* The width leaves room for the AI badge in the other corner; a long hint wraps below the button. */
+.generate-picture { position: absolute; left: .75rem; bottom: .75rem; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; max-width: calc(100% - 8rem); }
+.generate-picture .btn:disabled { opacity: .85; }
+.generate-picture-hint { padding: .1rem .45rem; border-radius: .375rem; background: rgba(255, 253, 251, .85); color: var(--ek-ink); font-size: .75rem; }
+.generate-picture.htmx-request .generate-picture-hint { display: none; }
 .generate-picture:not(.htmx-request) .generate-picture-busy, .generate-picture.htmx-request .generate-picture-idle { display: none; }
 #steps { counter-reset: step; }
 #steps .step-number::before { counter-increment: step; content: counter(step) "."; margin-inline-end: .35rem; }

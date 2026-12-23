@@ -19,6 +19,7 @@ def test_generating_a_picture_shows_progress_errors_and_the_marked_picture(
     picture = page.locator("#recipe-picture")
     button = picture.get_by_role("button", name="Generate picture")
 
+    expect(picture.get_by_text("3 left today")).to_be_visible()
     button.click()
     expect(picture.get_by_role("alert")).to_contain_text("The picture could not be generated.")
 
@@ -31,6 +32,7 @@ def test_generating_a_picture_shows_progress_errors_and_the_marked_picture(
     expect(picture.get_by_text("AI-generated")).to_be_visible()
     expect(picture.get_by_role("button", name="Generate again")).to_be_enabled()
     expect(picture.get_by_role("alert")).to_have_count(0)
+    expect(picture.get_by_text("2 left today")).to_be_visible()
     recipe = Recipe.objects.get(pk=recipe.pk)
     assert recipe.image_ai_generated
     expect(picture.locator("img")).to_have_attribute("src", re.compile(re.escape(recipe.image.name)))

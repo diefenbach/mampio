@@ -1057,15 +1057,24 @@ def _recipe_for_generated_image(user: User, recipe_id: int) -> Recipe:
     return recipe
 
 
+def _pictures_generated_today() -> QuerySet[GeneratedPicture]:
+    return GeneratedPicture.objects.filter(created_at__date=timezone.localdate())
+
+
+def generated_pictures_left(user: User) -> int:
+    """Return how many pictures the user may still generate today; the total limit of all users is not included."""
+    return max(0, GENERATED_PICTURES_PER_USER - _pictures_generated_today().filter(user=user).count())
+
+
 def _reserve_generated_picture(user: User) -> GeneratedPicture:
     """Count one generated picture for today; ServiceError when the user's or the total daily limit is reached."""
     with transaction.atomic():
         # Parallel requests of one user take turns; the total may be exceeded by a few, which only costs cents.
         lock_owner_positions(user.pk)
-        today = GeneratedPicture.objects.filter(created_at__date=timezone.localdate())
-        if (today.filter(user=user).count() >= GENERATED_PICTURES_PER_USER
-                or today.count() >= GENERATED_PICTURES_TOTAL):
+        if not generated_pictures_left(user):
             raise ServiceError(_("Daily limit for generated pictures reached, try again tomorrow."), field="image")
+        if _pictures_generated_today().count() >= GENERATED_PICTURES_TOTAL:
+            raise ServiceError(_("No more pictures can be generated today, try again tomorrow."), field="image")
         return GeneratedPicture.objects.create(user=user)
 
 

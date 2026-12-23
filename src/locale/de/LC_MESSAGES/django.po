@@ -2273,3 +2273,17 @@ msgstr "Ein Rezept ohne Bild zeigt auf seiner Seite <strong>Bild erzeugen</stron
 
 msgid "Only the recipe's title and the names of its ingredients are sent to Google for this. Generated pictures are marked as AI-generated, and your own pictures are never replaced."
 msgstr "Dafür gehen nur der Titel des Rezepts und die Namen der Zutaten an Google. Erzeugte Bilder sind als KI-generiert gekennzeichnet, und deine eigenen Bilder werden nie ersetzt."
+
+#: src/mampio/services.py
+msgid "No more pictures can be generated today, try again tomorrow."
+msgstr "Heute können keine Bilder mehr erzeugt werden, versuch es morgen wieder."
+
+#: src/mampio/templates/mampio/recipes/detail.html
+#, python-format
+msgid "%(left)s left today"
+msgid_plural "%(left)s left today"
+msgstr[0] "noch %(left)s heute"
+msgstr[1] "noch %(left)s heute"
+
+msgid "Daily limit reached, try again tomorrow"
+msgstr "Tageslimit erreicht, morgen geht's wieder"
