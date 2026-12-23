@@ -106,7 +106,7 @@ class HelpView(LoginRequiredMixin, TemplateView):
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Add the user's token, the addresses an API client or an MCP assistant connects to, and the user's
-        daily limit of generated pictures (0, or None without a Gemini key, hides that section)."""
+        daily limit of generated pictures (0, or None without a Gemini key, hides those texts)."""
         request = self.request
         user = signed_in_user(request)
         return {

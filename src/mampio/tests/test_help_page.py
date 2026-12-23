@@ -217,3 +217,24 @@ def test_the_help_shows_the_users_own_picture_limit(client, user, settings, limi
 
     assert (f"at most {limit} a day" in content) is explained
     assert ('id="pictures"' in content) is explained
+
+
+@pytest.mark.parametrize(("limit", "explained"), [(5, True), (0, False)])
+def test_the_claude_tab_says_that_mampio_generates_the_pictures(client, user, settings, limit, explained):
+    settings.GEMINI_API_KEY = "key"
+    user.generated_pictures_per_day = limit
+    user.save()
+    client.force_login(user)
+
+    def claude_tab() -> str:
+        page = client.get(HELP).content.decode()
+        return page.split('id="api-client-claude-web"')[1].split('id="api-client-claude-code"')[0]
+
+    english = claude_tab()
+    with browser_language(client, "de"):
+        german = claude_tab()
+
+    assert ("Claude cannot generate pictures itself." in english) is explained
+    assert (f"Google Gemini and saves it, marked as AI-generated, up to {limit} a day per account." in english) is explained
+    assert ("Claude kann selbst keine Bilder erzeugen." in german) is explained
+    assert (f"bis zu {limit} am Tag pro Konto." in german) is explained

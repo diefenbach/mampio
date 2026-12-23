@@ -1919,6 +1919,10 @@ msgstr "Du fügst ihn nur einmal hinzu: Der Konnektor gehört zu deinem Claude-K
 msgid "Claude's Free plan allows one custom connector. If the dialog offers no API key, use Claude Desktop instead (see its tab)."
 msgstr "Der Free-Plan von Claude erlaubt einen eigenen Konnektor. Wenn der Dialog keinen „API-Schlüssel“ anbietet, nutze stattdessen Claude Desktop (siehe dessen Tab)."
 
+#, python-format
+msgid "Claude cannot generate pictures itself. When you ask it for a picture of a recipe, Mampio generates one with Google Gemini and saves it, marked as AI-generated, up to %(limit)s a day per account."
+msgstr "Claude kann selbst keine Bilder erzeugen. Wenn du Claude um ein Bild zu einem Rezept bittest, erzeugt Mampio es mit Google Gemini und speichert es, als KI-generiert gekennzeichnet, bis zu %(limit)s am Tag pro Konto."
+
 msgid "Run this once in a terminal. Claude Code then offers the Mampio tools in every project."
 msgstr "Führe das einmal im Terminal aus. Claude Code bietet die Mampio-Werkzeuge dann in jedem Projekt an."
 
