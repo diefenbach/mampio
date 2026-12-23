@@ -192,3 +192,15 @@ def test_shortcuts_section_shows_the_german_keys_of_the_buttons(client, user):
             (["Esc"], "Vorschläge schließen"),
         ],
     }
+
+
+def test_generated_pictures_are_explained_only_when_a_key_is_set_up(client, user, settings):
+    client.force_login(user)
+
+    settings.GEMINI_API_KEY = ""
+    without_key = client.get(HELP).content.decode()
+    settings.GEMINI_API_KEY = "key"
+    with_key = client.get(HELP).content.decode()
+
+    assert 'id="pictures"' not in without_key
+    assert "up to 3 times a day" in with_key

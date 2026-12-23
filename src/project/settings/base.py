@@ -202,7 +202,7 @@ def apple_app_id_from_environment() -> str:
 # Named in /.well-known/apple-app-site-association, so the app may use the site's passkeys.
 APPLE_APP_ID = apple_app_id_from_environment()
 
-# Google AI Studio key for generate_recipe_image; empty means the command refuses to run.
+# Google AI Studio key for generated recipe pictures; empty hides the feature and the command refuses to run.
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 REST_FRAMEWORK = {
     # The DRF token as the standard `Authorization: Bearer <token>`; DRF's own `Token <token>` is not accepted.

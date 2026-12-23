@@ -115,7 +115,7 @@ APPLE_PRIVATE_KEY=-----BEGIN PRIVATE KEY-----\n<key-lines>\n-----END PRIVATE KEY
 # Optional: native sign-in from the iPhone app (see "The iPhone app").
 APPLE_APP_CLIENT_ID=com.mampio.app
 GOOGLE_APP_CLIENT_ID=<ios-client-id>
-# Optional: enables generate_recipe_image.
+# Optional: generated recipe pictures; without it the feature is hidden.
 GEMINI_API_KEY=<ai-studio-key>
 # Optional: reports errors to Sentry.
 SENTRY_DSN=<dsn>
@@ -141,7 +141,13 @@ docker exec mampio python manage.py download_recipe_images             # downloa
 
 ### Generated recipe pictures
 
-`generate_recipe_image` asks Google's Gemini image model (`gemini-2.5-flash-image`) for a realistic photo of a recipe, built from its title and ingredients, and stores it like an uploaded picture (WebP of at most 1600 px; a replaced file is deleted). It needs `GEMINI_API_KEY`, a key from [Google AI Studio](https://aistudio.google.com/) whose project has billing enabled: the free tier allows no image generation. At the time of writing an image costs about 4 US cents; check [Google's pricing](https://ai.google.dev/gemini-api/docs/pricing) before generating many.
+Users can have a picture generated for a recipe, with the button on its page or through an AI assistant. Mampio asks Google's Gemini image model (`gemini-3.1-flash-image`) for a realistic photo, built from the recipe's title and ingredient names, stores it like an uploaded picture (WebP of at most 1600 px; a replaced file is deleted), and marks it as AI-generated.
+
+The feature is optional and needs `GEMINI_API_KEY` in the production `.env`, read by both `mampio` and `mampio-mcp`; restart both after changing it. Without the key the button and the help section are hidden and the MCP tool answers with an error. Create the key in [Google AI Studio](https://aistudio.google.com/) in a Google project of its own for Mampio, with billing enabled: the paid tier does not use the prompts for training, and costs and quota stay visible per app. Check [Google's pricing](https://ai.google.dev/gemini-api/docs/pricing) for the cost per picture. The limits of 3 pictures per user and 50 in total per day are constants in `src/mampio/services.py`; set a budget alert in the Google project as well.
+
+A request to Gemini is given up after 25 seconds, below gunicorn's default worker timeout of 30 seconds.
+
+The management command `generate_recipe_image` does the same for the operator. It is not bound to the daily limits and replaces any picture of the given recipe:
 
 ```bash
 python manage.py generate_recipe_image 42 --user 1                   # replace the picture of recipe 42

@@ -68,13 +68,19 @@ bearer_token_env_var = "MAMPIO_TOKEN"
 }
 ```
 
-Every REST business action has an MCP equivalent, currently 37 tools in total. The route-to-tool mapping is checked automatically by tests, so adding a REST action without its MCP counterpart fails the parity check. Swagger/OpenAPI documentation and HTTP-specific methods are transport facilities rather than additional business tools.
+Every REST business action has an MCP equivalent, currently 40 tools in total; `generate_recipe_image` is the one business tool without a REST route. The route-to-tool mapping is checked automatically by tests, so adding a REST action without its MCP counterpart fails the parity check. Swagger/OpenAPI documentation and HTTP-specific methods are transport facilities rather than additional business tools.
 
 ## Shared contract
 
 The REST and MCP adapters share business validation, partial recipe updates and public record projections. Tool argument schemas reject unknown fields. Names/titles and ingredient/step content must contain non-whitespace text. Descriptions are limited to 5,000 characters; nutrition/preparation values are null or whole numbers from 0 to 2,147,483,647. Boolean flags require actual JSON booleans. See {doc}`api` for the full shared input, metadata and error contract.
 
 Record responses include positions and timestamps; recipe children include IDs and positions, and recipe responses expose only the selected `picture_url`. External `image_url` remains accepted as input for creation, editing and imports, but is not returned: Mampio downloads it once and stores it, and `picture_url` points to the stored file. When the download fails, the tool still succeeds and the recipe response carries `image_download_error`. Item responses use the same shape across listing, addition, update and checked-state tools. Business errors carry stable JSON `code` and `message` fields. Existing human-readable messages remain in those errors. Each registered MCP call closes its worker's database connections after returning or failing.
+
+## Pictures
+
+`get_recipe` and `generate_recipe_image` return two content blocks when the recipe has a picture: the recipe as JSON text, as always the first block, and the stored picture as MCP image content (`image/webp`, at most 800 px per side). The assistant thus sees the user's own photo; whether it also shows it to the user is up to the client. Without a picture, or when its file cannot be read (logged on the server), only the text block is returned. `list_recipes` returns no images.
+
+`generate_recipe_image` has Google's Gemini model make a photo from the recipe's title and ingredient names, usually within ten seconds. The server instructions ask assistants to call it right after `create_recipe` when the user provided no picture. It replaces an earlier generated picture, but never the user's own: remove that first with `clear_recipe_image`. Each user can generate 3 pictures a day and all users together 50 (days in Europe/Berlin); a failed attempt does not count. Over a limit, without `GEMINI_API_KEY` on the server, and when Gemini fails, the tool returns an error with a readable `message` (a different one for the user's own limit and for the total) and the recipe stays unchanged.
 
 ## Rate limits
 
@@ -99,7 +105,7 @@ The checked-state convenience tool and general item update use the same service 
 | `list_shopping_lists` | Read the token owner's lists and items. |
 | `list_recipes` | Read the token owner's recipes, ingredients, and steps. |
 | `list_shopping_items` | Read entries across all owned shopping lists, including their list IDs. |
-| `get_recipe` | Read one owned `recipe_id`, including ingredients, steps, nutrition (`calories`, `protein`, `carbohydrates`, `fiber`, `fat`) and metadata. |
+| `get_recipe` | Read one owned `recipe_id`, including ingredients, steps, nutrition (`calories`, `protein`, `carbohydrates`, `fiber`, `fat`) and metadata, plus its picture as an image (see [Pictures](#pictures)). |
 | `get_shopping_list` | Read one existing owned `list_id`, including items. Never creates a list. |
 | `get_shopping_item` | Read one owned list entry by `item_id`. |
 | `get_article` | Read one owned saved article by `article_id`. |
@@ -124,6 +130,7 @@ The checked-state convenience tool and general item update use the same service 
 | `update_article` | Edit an owned `article_id` using `changes` (`name`, `department`). Existing shopping-list entries are preserved. |
 | `update_department` | Rename an owned `department_id` using `changes: {"name": "..."}`. Its stable code and references are preserved. |
 | `set_recipe_image` | Set the picture of an owned `recipe_id` from `image_base64`: the plain base64 of a JPEG, PNG, WebP or GIF file (no `data:` prefix, no line breaks), at most 5 MB decoded. Use it for files and generated images without a public URL. Re-encoded as WebP of at most 1600 px; replaces the current picture and keeps `image_url`. Invalid base64, too large data and non-images return an error. |
+| `generate_recipe_image` | Generate an AI photo of the dish for an owned `recipe_id` and store it as its picture (see [Pictures](#pictures)). Returns the recipe and the picture. |
 | `clear_recipe_image` | Remove the picture of an owned `recipe_id` (uploaded or downloaded). `image_url` is kept. |
 | `set_recipe_favorite` | Set `is_favorite` to `true` or `false` for an owned `recipe_id` or unique `recipe_title`. |
 | `set_item_checked` | Set checked state by owned `item_id` (preferred), or an unambiguous `name` and optional `list_id`. Duplicate names are rejected. `checked` defaults to `true`. |

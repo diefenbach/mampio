@@ -35,7 +35,10 @@
     {% for recipe in recipes %}
       <div class="col-12 col-md-6 col-xxl-4" data-list-id="{{ recipe.pk }}">
         <article class="card h-100 shadow-sm list-card position-relative">
-          <img class="card-img-top recipe-card-picture" src="{% if recipe.picture_url %}{{ recipe.picture_url }}{% else %}{% static 'mampio/recipe-placeholder.svg' %}{% endif %}" alt="">
+          <div class="position-relative">
+            <img class="card-img-top recipe-card-picture" src="{% if recipe.picture_url %}{{ recipe.picture_url }}{% else %}{% static 'mampio/recipe-placeholder.svg' %}{% endif %}" alt="">
+            {% if recipe.image_ai_generated %}<span class="ai-badge badge">{% translate "AI-generated" %}</span>{% endif %}
+          </div>
           <div class="recipe-card-actions" role="group" aria-label="{% translate 'Use recipe' %}: {{ recipe.title }}">
             {% include "mampio/components/favorite_button.html" with favorite_return_to="overview" %}
             <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#add-to-list-modal" data-recipe-action="{% url 'mampio:recipe-add-to-list' recipe.pk %}" data-recipe-title="{{ recipe.title }}" aria-label="{% translate 'Add to a shopping list' %}" title="{% translate 'Add to a shopping list' %}">

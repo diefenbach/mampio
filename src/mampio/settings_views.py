@@ -5,6 +5,7 @@ from typing import Any
 
 from allauth.mfa.models import Authenticator
 from allauth.socialaccount.models import SocialAccount
+from django.conf import settings
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.forms.utils import ErrorList
 from django.http import Http404, HttpRequest, HttpResponse
@@ -19,6 +20,7 @@ from .authentication import signed_in_user
 from .forms import PlannedMealsForm
 from .errors import ObjectNotFoundError
 from .services import (
+    GENERATED_PICTURES_PER_USER,
     api_token,
     create_api_token,
     planned_meals,
@@ -104,7 +106,8 @@ class HelpView(LoginRequiredMixin, TemplateView):
     template_name = "mampio/help.html"
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        """Add the user's token and the addresses an API client or an MCP assistant connects to."""
+        """Add the user's token, the addresses an API client or an MCP assistant connects to, and the daily
+        limit of generated pictures (None hides that section when no Gemini key is set up)."""
         request = self.request
         return {
             **super().get_context_data(**kwargs),
@@ -112,6 +115,7 @@ class HelpView(LoginRequiredMixin, TemplateView):
             "api_base_url": request.build_absolute_uri(reverse("swagger-ui")),
             "chatgpt_schema_url": request.build_absolute_uri(reverse("api-schema-chatgpt")),
             "mcp_url": request.build_absolute_uri("/mcp"),
+            "generated_picture_limit": GENERATED_PICTURES_PER_USER if settings.GEMINI_API_KEY else None,
         }
 
 
