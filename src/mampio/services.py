@@ -61,8 +61,8 @@ logger = logging.getLogger(__name__)
 DOWNLOADED_IMAGE_DIR = "recipes/downloaded/"
 # Images uploaded through the API or MCP go where the editor's uploads go (Recipe.image upload_to).
 UPLOADED_IMAGE_DIR = "recipes/"
-# Generated pictures cost money: limits per calendar day.
-GENERATED_PICTURES_PER_USER = 3
+# Generated pictures cost money: the limit of all users together per calendar day. Each user's own limit is
+# User.generated_pictures_per_day.
 GENERATED_PICTURES_TOTAL = 50
 
 _QUANTITY_AMOUNT = re.compile(r"^(\d+(?:[.,]\d+)?)\s*([^\d/–-]*)$")
@@ -1063,7 +1063,7 @@ def _pictures_generated_today() -> QuerySet[GeneratedPicture]:
 
 def generated_pictures_left(user: User) -> int:
     """Return how many pictures the user may still generate today; the total limit of all users is not included."""
-    return max(0, GENERATED_PICTURES_PER_USER - _pictures_generated_today().filter(user=user).count())
+    return max(0, user.generated_pictures_per_day - _pictures_generated_today().filter(user=user).count())
 
 
 def _reserve_generated_picture(user: User) -> GeneratedPicture:

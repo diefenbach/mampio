@@ -203,4 +203,17 @@ def test_generated_pictures_are_explained_only_when_a_key_is_set_up(client, user
     with_key = client.get(HELP).content.decode()
 
     assert 'id="pictures"' not in without_key
-    assert "up to 3 times a day" in with_key
+    assert "at most 3 a day" in with_key
+
+
+@pytest.mark.parametrize(("limit", "explained"), [(5, True), (0, False)])
+def test_the_help_shows_the_users_own_picture_limit(client, user, settings, limit, explained):
+    settings.GEMINI_API_KEY = "key"
+    user.generated_pictures_per_day = limit
+    user.save()
+    client.force_login(user)
+
+    content = client.get(HELP).content.decode()
+
+    assert (f"at most {limit} a day" in content) is explained
+    assert ('id="pictures"' in content) is explained

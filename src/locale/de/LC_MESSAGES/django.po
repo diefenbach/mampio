@@ -2203,6 +2203,12 @@ msgstr "Ausblenden"
 msgid "passkey hint dismissed"
 msgstr "Passkey-Hinweis ausgeblendet"
 
+msgid "generated pictures per day"
+msgstr "Erzeugte Bilder pro Tag"
+
+msgid "0 means the user cannot generate pictures."
+msgstr "0 bedeutet: Der Benutzer kann keine Bilder erzeugen."
+
 # allauth's own German addresses the user as "Sie"; Mampio says "du".
 msgid "Please reauthenticate to safeguard your account."
 msgstr "Bitte bestätige zum Schutz deines Kontos, dass du es bist."
@@ -2305,8 +2311,8 @@ msgid "Generated recipe pictures"
 msgstr "Erzeugte Rezeptbilder"
 
 #, python-format
-msgid "A recipe without a picture shows <strong>Generate picture</strong> on its page: Mampio then has an AI make a photo of the dish, up to %(limit)s times a day. A connected AI assistant can do the same for a new recipe."
-msgstr "Ein Rezept ohne Bild zeigt auf seiner Seite <strong>Bild erzeugen</strong>: Mampio lässt dann eine KI ein Foto des Gerichts machen, bis zu %(limit)s-mal am Tag. Ein verbundener KI-Assistent kann das bei einem neuen Rezept auch."
+msgid "A recipe without a picture shows <strong>Generate picture</strong> on its page: Mampio then has an AI make a photo of the dish (at most %(limit)s a day). A connected AI assistant can do the same for a new recipe."
+msgstr "Ein Rezept ohne Bild zeigt auf seiner Seite <strong>Bild erzeugen</strong>: Mampio lässt dann eine KI ein Foto des Gerichts machen (höchstens %(limit)s am Tag). Ein verbundener KI-Assistent kann das bei einem neuen Rezept auch."
 
 msgid "Only the recipe's title and the names of its ingredients are sent to Google for this. Generated pictures are marked as AI-generated, and your own pictures are never replaced."
 msgstr "Dafür gehen nur der Titel des Rezepts und die Namen der Zutaten an Google. Erzeugte Bilder sind als KI-generiert gekennzeichnet, und deine eigenen Bilder werden nie ersetzt."
