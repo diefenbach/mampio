@@ -12,7 +12,7 @@
   <meta property="og:description" content="{{ recipe.description|default:_('A recipe on Mampio')|truncatechars:160 }}">
   <meta property="og:url" content="{{ page_url }}">
   <meta property="og:image" content="{{ share_image }}">
-  {% if not recipe.picture_url %}<meta property="og:image:width" content="1200">
+  {% if not picture_url %}<meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">{% endif %}
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{{ recipe.title }}">
@@ -36,7 +36,7 @@
     <h1 class="h2 mb-2">{{ recipe.title }}</h1>
     {% if recipe.description %}<p class="mb-0">{{ recipe.description|linebreaksbr }}</p>{% endif %}
   </div>
-  <img class="recipe-picture" src="{% if recipe.picture_url %}{{ recipe.picture_url }}{% else %}{% static 'mampio/recipe-placeholder.svg' %}{% endif %}" alt="">
+  <img class="recipe-picture" src="{% if picture_url %}{{ picture_url }}{% else %}{% static 'mampio/recipe-placeholder.svg' %}{% endif %}" alt="">
   {% include "mampio/components/recipe_facts.html" with facts_class="card-body pt-3" %}
 </header>
 

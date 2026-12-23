@@ -286,6 +286,25 @@ def test_public_page_shares_the_recipe_picture(client, user, recipe):
     assert "og:image:width" not in meta
 
 
+@pytest.mark.django_db(transaction=True)
+def test_a_picture_downloaded_from_an_image_url_is_not_published(client, user, image_server):
+    """It is usually someone else's photo: the owner sees it, the public page and the share links do not."""
+    recipe = create_recipe(user, title="Soup", image_url="https://example.com/soup.jpg")
+    recipe.refresh_from_db()
+    assert recipe.image.name.startswith("recipes/downloaded/")
+    recipe = share_recipe(user, recipe_id=recipe.pk)
+    client.force_login(user)
+
+    public = client.get(public_url(recipe))
+    owner = client.get(reverse("mampio:recipe-detail", args=[recipe.pk])).content.decode()
+
+    assert recipe.image.name not in public.content.decode()
+    assert "mampio/recipe-placeholder.svg" in public.content.decode()
+    assert parse(public).meta["og:image"] == "http://testserver/static/mampio/share-image.png"
+    assert f'src="{recipe.image.url}"' in owner
+    assert owner.count(recipe.image.name) == 1  # not in the Pinterest link either
+
+
 @pytest.mark.django_db
 def test_recipe_without_description_gets_a_generic_share_description(client, user):
     recipe = share_recipe(user, recipe_id=Recipe.objects.create(user=user, title="Plain rice").pk)

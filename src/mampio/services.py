@@ -963,6 +963,15 @@ def sync_recipe_image(recipe: Recipe, *, previous_url: str, uploaded: bool = Fal
     transaction.on_commit(lambda: download_recipe_image(recipe))
 
 
+def public_picture_url(recipe: Recipe) -> str:
+    """Return the URL of the picture for the recipe's public page, or "" for none.
+
+    A picture downloaded from an image URL is left out: it is usually someone else's photo, which the user
+    may keep for themselves but not publish.
+    """
+    return "" if _is_downloaded_image(recipe.image.name or "") else recipe.picture_url
+
+
 def check_image_size(size: int) -> None:
     """Raise ServiceError (field "image") when an image of `size` bytes is over the 5 MB limit.
 

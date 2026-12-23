@@ -35,6 +35,7 @@ from .services import (
     copy_recipe_to_list,
     delete_file_on_commit,
     match_step_ingredients,
+    public_picture_url,
     recipe_servings,
     scaled_ingredients,
     search_recipes,
@@ -366,8 +367,8 @@ SHARE_IMAGE = "mampio/share-image.png"
 
 
 def _share_image_url(request: HttpRequest, recipe: Recipe) -> str:
-    """Return the absolute URL of the recipe's picture, or of the Mampio share picture when it has none."""
-    return request.build_absolute_uri(recipe.picture_url or static(SHARE_IMAGE))
+    """Return the absolute URL of the recipe's public picture, or of the Mampio share picture when it has none."""
+    return request.build_absolute_uri(public_picture_url(recipe) or static(SHARE_IMAGE))
 
 
 class ShareLink(TypedDict):
@@ -448,6 +449,7 @@ class RecipePublicView(View):
         image = _share_image_url(request, recipe)
         return render(request, "mampio/recipes/public.html", {
             "recipe": recipe,
+            "picture_url": public_picture_url(recipe),
             "servings": recipe.servings,
             "ingredients": scaled_ingredients(recipe, recipe.servings),
             "step_lines": list(zip(steps, _step_ingredients(ingredients, steps))),
