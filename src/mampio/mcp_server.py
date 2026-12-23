@@ -173,6 +173,7 @@ mcp = StrictMCPServer(
         "Omitting a department keeps the article default; an empty string explicitly clears it. "
         "To give a recipe a picture from a file or a generated image without a public URL, call set_recipe_image with the image as base64 (JPEG, PNG, WebP or GIF, at most 5 MB); clear_recipe_image removes the picture. "
         "Right after create_recipe, when the user did not provide a picture, call generate_recipe_image: Mampio then generates a photo of the dish itself. If it reports a limit or an error, tell the user and carry on without a picture. "
+        "Show a Mampio recipe with the card and picture from get_recipe or generate_recipe_image; never search the web for pictures of it or show pictures from other sources. If it has no picture, offer generate_recipe_image instead. "
         "Use ISO dates. When copying a planned week, provide exactly one existing list_id or "
         "a title for a new list. Copying the week again adds the ingredients again."
     ),
