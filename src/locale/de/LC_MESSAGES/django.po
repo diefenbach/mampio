@@ -1636,6 +1636,13 @@ msgstr "Datenschutz"
 msgid "Terms of use"
 msgstr "Nutzungsbedingungen"
 
+msgid "I confirm that I am at least 18 years old."
+msgstr "Ich bestätige, dass ich mindestens 18 Jahre alt bin."
+
+#, python-format
+msgid "One last step before you can use Mampio with your %(provider)s account."
+msgstr "Noch ein letzter Schritt, bevor du Mampio mit deinem %(provider)s-Konto nutzen kannst."
+
 #, python-format
 msgid ""
 "By signing up you accept the <a href=\"%(terms_url)s\">terms of use</a>. How we "
