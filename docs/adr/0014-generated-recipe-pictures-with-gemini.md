@@ -18,6 +18,8 @@ dependency.
 
 - **Cost:** at most 3 pictures per user and 50 in total per calendar day, counted in the table `GeneratedPicture`, so
   the limits hold across the web workers, the MCP server and restarts. A failed attempt does not count.
+  *Note, 2026-12-23:* 3 is now the default of `User.generated_pictures_per_day`, which the operator changes per user in
+  the Django admin; the total stays a constant.
 - **Privacy:** only the recipe's title and ingredient names are sent, nothing about the user. The key belongs to the
   paid tier, where Google does not use inputs for training.
 - **Key:** `GEMINI_API_KEY` exists only on the server, from a Google project used for Mampio alone, so cost, quota and
