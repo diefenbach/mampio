@@ -163,13 +163,15 @@ def test_all_users_together_get_fifty_pictures_a_day(gemini, user, recipe):
     assert len(gemini.requests) == 1
 
 
-@pytest.mark.parametrize("failure", ["error", "timeout", "dropped"])
+@pytest.mark.parametrize("failure", ["error", "blocked", "timeout", "dropped"])
 def test_a_gemini_failure_is_logged_and_leaves_recipe_and_limit_unchanged(
     gemini, user, recipe, mocker, caplog, failure
 ):
     before = generate_recipe_image(user, recipe.pk)
     if failure == "error":
         gemini.answers = [error_answer(503, "The model is overloaded.")]
+    elif failure == "blocked":
+        gemini.answers = [(200, {"promptFeedback": {"blockReason": "PROHIBITED_CONTENT"}})]
     else:
         error = TimeoutError("timed out") if failure == "timeout" else http.client.IncompleteRead(b"")
         mocker.patch("mampio.image_generation.urllib.request.urlopen", side_effect=error)
@@ -182,6 +184,8 @@ def test_a_gemini_failure_is_logged_and_leaves_recipe_and_limit_unchanged(
     assert GeneratedPicture.objects.filter(user=user).count() == 1
     [record] = caplog.records
     assert str(recipe.pk) in record.getMessage() and record.exc_info
+    if failure == "blocked":
+        assert "PROHIBITED_CONTENT" in caplog.text
 
 
 def test_the_request_gives_up_before_gunicorn_kills_the_worker(gemini, user, recipe, mocker):

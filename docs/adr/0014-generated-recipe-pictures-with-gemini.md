@@ -22,6 +22,9 @@ dependency.
   paid tier, where Google does not use inputs for training.
 - **Key:** `GEMINI_API_KEY` exists only on the server, from a Google project used for Mampio alone, so cost, quota and
   a leaked key stay contained. Without it the feature is hidden.
+- **Misuse:** users write the title and the ingredient names. The prompt cuts them, marks them as data between tags and
+  puts the fixed rules (food and tableware only, no people, text or brands) last. Gemini's adjustable safety filters,
+  off by default, are set to `BLOCK_LOW_AND_ABOVE`.
 - **Honesty:** `Recipe.image_ai_generated` marks these pictures wherever the web app shows them large, and is reset when
   the picture is replaced or removed. A picture of the user's own is never replaced by a generated one.
 
