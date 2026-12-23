@@ -52,3 +52,14 @@ def test_reordering_requires_all_children_and_preserves_existing_positions(user,
     reorder(ids[::-1])
     assert list(manager.values_list("pk", flat=True)) == ids[::-1]
 
+
+@pytest.mark.django_db
+def test_create_recipe_keeps_lines_at_positions_from_zero_apart(user):
+    """Position 0 used to count as missing, so the first two lines were both stored at position 1."""
+    recipe = create_recipe(
+        user, title="Soup",
+        ingredients=[{"name": "A", "position": 0}, {"name": "B", "position": 1}, {"name": "C", "position": 2}],
+        steps=[{"text": "B", "position": 1}, {"text": "A", "position": 0}],
+    )
+    assert list(recipe.ingredients.values_list("name", "position")) == [("A", 1), ("B", 2), ("C", 3)]
+    assert list(recipe.steps.values_list("text", "position")) == [("A", 1), ("B", 2)]

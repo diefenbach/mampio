@@ -32,7 +32,8 @@ def call(request, user):
             response = getattr(client, method)(url, body, format="json")
             assert response.status_code == status, response.content
             return response.json() if response.content else None
-        arguments = {"list_id": pk, "changes": data} if tool == "update_shopping_list" else data or {}
+        selector = {"update_shopping_list": "list_id", "update_recipe": "recipe_id"}.get(tool)
+        arguments = {selector: pk, "changes": data} if selector else data or {}
         if status >= 400:
             with pytest.raises(ToolError):
                 async_to_sync(server.mcp._tool_manager.call_tool)(tool, arguments, ctx)
@@ -156,6 +157,36 @@ def test_batch_import_preserves_input_order_and_shifts_existing_records(call, us
     assert existing.position == 3
     foreign = other_user.recipes if kind == "recipes" else other_user.shopping_lists
     assert not foreign.exists()
+
+
+def _recipe_with_positions(positions):
+    """A recipe payload with one ingredient and step per position; None leaves the position out."""
+    lines = [{} if position is None else {"position": position} for position in positions]
+    return {"title": "Soup", "ingredients": [{"name": name, **line} for name, line in zip("ABC", lines, strict=True)],
+            "steps": [{"text": text, **line} for text, line in zip("ABC", lines, strict=True)]}
+
+
+@pytest.mark.parametrize("operation", ["create", "update", "import"])
+@pytest.mark.parametrize(("positions", "order"), [
+    ([0, 1, 2], "ABC"),
+    ([1, 0, 2], "BAC"),
+    ([2, 2, 1], "CAB"),
+    ([None, None, None], "ABC"),
+], ids=["from-zero", "from-zero-reordered", "duplicates", "omitted"])
+def test_recipe_lines_get_distinct_positions_in_the_given_order(call, user, operation, positions, order):
+    """Position 0 used to count as missing, so the first two lines were both stored at position 1."""
+    payload = _recipe_with_positions(positions)
+    if operation == "create":
+        call("create_recipe", "recipe-list", method="post", data=payload, status=201)
+    elif operation == "import":
+        call("import_recipes", "recipe-import-json", method="post", data={"recipes": [payload]}, status=201)
+    else:
+        recipe = create_recipe(user, title="Soup", ingredients=[{"name": "Old"}], steps=["Old"])
+        call("update_recipe", "recipe-detail", pk=recipe.pk, method="patch", data=payload)
+    recipe = user.recipes.get()
+    expected = list(zip(order, [1, 2, 3], strict=True))
+    assert list(recipe.ingredients.values_list("name", "position")) == expected
+    assert list(recipe.steps.values_list("text", "position")) == expected
 
 
 @pytest.mark.parametrize("kind", ["recipes", "shopping_lists"])

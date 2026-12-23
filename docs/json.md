@@ -87,9 +87,9 @@ The body is either an object with a `recipes` array or the array itself. Every r
 | `ingredients` | no | Ordered ingredients. Omit it for a recipe without ingredients. |
 | `ingredients[].name` | yes | Ingredient name |
 | `ingredients[].quantity` | no | Quantity text, for example `500 g` or `2`. An empty string is allowed. |
-| `ingredients[].position` | no | Order, starting at `1`. Ingredients keep the array order when this is omitted. |
+| `ingredients[].position` | no | Order; counting may start at `0` or `1`. It is stored renumbered from `1` without gaps. Ingredients keep the array order when this is omitted. |
 | `steps` | no | Ordered cooking steps |
 | `steps[].text` | yes | One step |
-| `steps[].position` | no | Order, starting at `1`. Steps keep the array order when this is omitted. |
+| `steps[].position` | no | Order; counting may start at `0` or `1`. It is stored renumbered from `1` without gaps. Steps keep the array order when this is omitted. |
 
 Recipe responses expose only `picture_url` for images: the address of the stored (uploaded or downloaded) file, or an empty string. When an `image_url` could not be downloaded, the response also contains `image_download_error`. `image_url` is a write-only input for creation, editing and imports. `id`, `picture_url`, `created_at`, and `updated_at` are read-only response metadata and must be omitted from imports.
