@@ -5,6 +5,7 @@ never appears in an error message.
 """
 
 import base64
+import http.client
 import json
 import urllib.error
 import urllib.request
@@ -14,9 +15,10 @@ from django.conf import settings
 
 from .models import Recipe
 
-MODEL = "gemini-2.5-flash-image"
+MODEL = "gemini-3.1-flash-image"
 ENDPOINT = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent"
-TIMEOUT = 120.0
+# Below gunicorn's 30 s worker timeout: the web request must end with an error message, not a killed worker.
+TIMEOUT = 25.0
 
 
 class ImageGenerationError(Exception):
@@ -24,11 +26,8 @@ class ImageGenerationError(Exception):
 
 
 def recipe_image_prompt(recipe: Recipe, extra: str = "") -> str:
-    """Build the image prompt from the recipe's title and ingredients plus optional extra hints."""
-    ingredients = ", ".join(
-        " ".join(part for part in (ingredient.quantity, ingredient.name) if part)
-        for ingredient in recipe.ingredients.all()
-    )
+    """Build the image prompt from the recipe's title and ingredient names plus optional extra hints."""
+    ingredients = ", ".join(ingredient.name for ingredient in recipe.ingredients.all())
     sentences = [
         f'An appetising, realistic food photograph of the finished dish "{recipe.title}".',
         f"Ingredients: {ingredients}." if ingredients else "",
@@ -84,7 +83,7 @@ def generate_image(prompt: str) -> bytes:
             answer = json.load(response)
     except urllib.error.HTTPError as error:
         raise ImageGenerationError(f"Gemini API error {error.code}: {_error_message(error)}") from None
-    except (urllib.error.URLError, TimeoutError, ValueError) as error:
+    except (OSError, http.client.HTTPException, ValueError) as error:
         reason = getattr(error, "reason", error)
         raise ImageGenerationError(f"Gemini API not reachable or answer unreadable: {reason}") from None
     image = _first_image(answer)

@@ -45,6 +45,7 @@ def test_an_explicit_recipe_gets_a_generated_image_processed_like_an_upload(gemi
     with default_storage.open(recipe.image.name) as stored, Image.open(stored) as image:
         assert image.format == "WEBP"
         assert max(image.size) == 1600
+    assert recipe.image_ai_generated is True
     assert gemini.requests[0]["key"] == API_KEY
     assert f"Recipe {recipe.pk}: image stored." in out
 
@@ -58,9 +59,9 @@ def test_the_prompt_holds_title_ingredients_and_hints_but_no_other_recipe(gemini
     run(str(recipe.pk), "--user", str(user.pk), "--prompt", "served in a blue bowl")
 
     [prompt] = gemini.prompts()
-    for expected in ("Chili sin carne", "400 g kidney beans", "1 onion", "served in a blue bowl", "No text"):
+    for expected in ("Chili sin carne", "kidney beans, onion", "served in a blue bowl", "No text"):
         assert expected in prompt
-    for foreign in ("Pancakes", "flour", "Secret stew", "mystery root", "other@example.com", "kai@example.com"):
+    for foreign in ("400 g", "Pancakes", "flour", "Secret stew", "mystery root", "other@example.com", "kai@example.com"):
         assert foreign not in prompt
 
 

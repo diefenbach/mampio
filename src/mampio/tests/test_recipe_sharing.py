@@ -12,7 +12,7 @@ from django.urls import reverse
 from PIL import Image
 
 from mampio.models import Recipe, ShoppingList
-from mampio.services import create_recipe, share_recipe
+from mampio.services import create_recipe, generate_recipe_image, share_recipe
 from mampio.tests.language import browser_language
 
 TOKEN = re.compile(r"^[A-Za-z0-9_-]{22,}$")
@@ -303,6 +303,17 @@ def test_a_picture_downloaded_from_an_image_url_is_not_published(client, user, i
     assert parse(public).meta["og:image"] == "http://testserver/static/mampio/share-image.png"
     assert f'src="{recipe.image.url}"' in owner
     assert owner.count(recipe.image.name) == 1  # not in the Pinterest link either
+
+
+@pytest.mark.django_db
+def test_a_generated_picture_is_published_and_marked(client, user, gemini):
+    recipe = generate_recipe_image(user, create_recipe(user, title="Soup").pk)
+    recipe = share_recipe(user, recipe_id=recipe.pk)
+
+    content = client.get(public_url(recipe)).content.decode()
+
+    assert f'src="{recipe.image.url}"' in content
+    assert "AI-generated" in content
 
 
 @pytest.mark.django_db

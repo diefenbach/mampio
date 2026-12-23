@@ -2236,3 +2236,40 @@ msgstr "%(name)s abmelden"
 
 msgid "No app signed in."
 msgstr "Keine App angemeldet."
+
+#: src/mampio/services.py
+msgid "This recipe already has its own picture. Remove it first to generate one."
+msgstr "Dieses Rezept hat schon ein eigenes Bild. Entferne es zuerst, wenn du eines erzeugen willst."
+
+msgid "Daily limit for generated pictures reached, try again tomorrow."
+msgstr "Das Tageslimit für erzeugte Bilder ist erreicht, versuch es morgen wieder."
+
+msgid "Generating pictures is not set up on this server."
+msgstr "Das Erzeugen von Bildern ist auf diesem Server nicht eingerichtet."
+
+msgid "The picture could not be generated. Please try again later."
+msgstr "Das Bild konnte nicht erzeugt werden. Bitte versuch es später noch einmal."
+
+#: src/mampio/templates/mampio/recipes/detail.html
+msgid "AI-generated"
+msgstr "KI-generiert"
+
+msgid "Generate picture"
+msgstr "Bild erzeugen"
+
+msgid "Generate again"
+msgstr "Neu erzeugen"
+
+msgid "Generating picture… this takes a moment"
+msgstr "Bild wird erzeugt … das dauert einen Moment"
+
+#: src/mampio/templates/mampio/help.html
+msgid "Generated recipe pictures"
+msgstr "Erzeugte Rezeptbilder"
+
+#, python-format
+msgid "A recipe without a picture shows <strong>Generate picture</strong> on its page: Mampio then has an AI make a photo of the dish, up to %(limit)s times a day. A connected AI assistant can do the same for a new recipe."
+msgstr "Ein Rezept ohne Bild zeigt auf seiner Seite <strong>Bild erzeugen</strong>: Mampio lässt dann eine KI ein Foto des Gerichts machen, bis zu %(limit)s-mal am Tag. Ein verbundener KI-Assistent kann das bei einem neuen Rezept auch."
+
+msgid "Only the recipe's title and the names of its ingredients are sent to Google for this. Generated pictures are marked as AI-generated, and your own pictures are never replaced."
+msgstr "Dafür gehen nur der Titel des Rezepts und die Namen der Zutaten an Google. Erzeugte Bilder sind als KI-generiert gekennzeichnet, und deine eigenen Bilder werden nie ersetzt."

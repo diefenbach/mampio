@@ -281,6 +281,7 @@ def test_every_rest_business_action_has_a_registered_mcp_equivalent():
             assert action in expected[name], f"Unmapped REST action: {name}.{action}"
             assert expected[name][action] in tools, f"Missing MCP equivalent: {name}.{action}"
     assert actual == {name: set(actions) for name, actions in expected.items()}
-    # The only convenience alias is covered by REST's shopping-item PATCH checked field.
+    # set_item_checked is an alias for REST's shopping-item PATCH checked field; generate_recipe_image is offered
+    # to assistants and in the web UI only.
     mapped_tools = {tool for actions in expected.values() for tool in actions.values()}
-    assert tools == mapped_tools | {"set_item_checked"}
+    assert tools == mapped_tools | {"set_item_checked", "generate_recipe_image"}

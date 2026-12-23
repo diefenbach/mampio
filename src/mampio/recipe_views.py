@@ -10,6 +10,7 @@ from typing import TypedDict
 from urllib.parse import urlencode
 
 from django import forms
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
@@ -34,6 +35,7 @@ from .views import save_form_fields
 from .services import (
     copy_recipe_to_list,
     delete_file_on_commit,
+    generate_recipe_image,
     match_step_ingredients,
     public_picture_url,
     recipe_servings,
@@ -201,6 +203,8 @@ class RecipeUpdateView(UserRecipeMixin, View):
                 steps.save_ordered()
                 if previous_image.name != recipe.image.name:
                     delete_file_on_commit(previous_image)
+                    recipe.image_ai_generated = False
+                    recipe.save(update_fields=["image_ai_generated"])
                 sync_recipe_image(recipe, previous_url=previous_url, uploaded=bool(request.FILES.get("image")))
             messages.success(request, _("Recipe updated."))
             if recipe.image_download_error:
@@ -347,6 +351,7 @@ class RecipeDetailView(UserRecipeMixin, View):
         steps = list(recipe.steps.all())
         return {
             **_share_context(request, recipe),
+            "can_generate_picture": _can_generate_picture(recipe),
             "servings": servings,
             "step_lines": list(zip(steps, _step_ingredients(ingredients, steps))),
             "step_rows": (len(steps) + 1) // 2,
@@ -409,6 +414,36 @@ def _share_context(request: HttpRequest, recipe: Recipe) -> dict[str, object]:
         return {"recipe": recipe, "share_url": "", "share_links": []}
     share_url = request.build_absolute_uri(reverse("recipe-public", args=[recipe.share_token]))
     return {"recipe": recipe, "share_url": share_url, "share_links": _share_links(request, recipe, share_url)}
+
+
+def _can_generate_picture(recipe: Recipe) -> bool:
+    """Whether to offer generating a picture: a key is set up and the recipe has no picture of the user's own."""
+    return bool(settings.GEMINI_API_KEY) and (not recipe.image or recipe.image_ai_generated)
+
+
+class RecipeGeneratePictureView(UserRecipeMixin, View):
+    """Generate an AI picture for an owned recipe.
+
+    An HTMX request gets the re-rendered picture, with the reason when it failed; a plain form post goes
+    back to the recipe page.
+    """
+
+    def post(self, request: HttpRequest, pk: int) -> HttpResponse:
+        """Generate and store the picture; other recipes than the user's answer 404."""
+        recipe = get_object_or_404(self.get_queryset(), pk=pk)
+        error_message = ""
+        try:
+            recipe = generate_recipe_image(signed_in_user(request), recipe.pk)
+        except ServiceError as error:
+            error_message = str(error)
+        if request.headers.get("HX-Request") == "true":
+            return render(request, "mampio/recipes/detail.html#picture", {
+                "recipe": recipe, "can_generate_picture": _can_generate_picture(recipe),
+                "picture_error": error_message,
+            })
+        if error_message:
+            messages.error(request, error_message)
+        return redirect("mampio:recipe-detail", pk=recipe.pk)
 
 
 class RecipeShareView(UserRecipeMixin, View):
