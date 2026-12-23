@@ -10,6 +10,7 @@ from typing import TypedDict
 from urllib.parse import urlencode
 
 from django import forms
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
@@ -34,7 +35,10 @@ from .views import save_form_fields
 from .services import (
     copy_recipe_to_list,
     delete_file_on_commit,
+    generate_recipe_image,
+    generated_pictures_left,
     match_step_ingredients,
+    public_picture_url,
     recipe_servings,
     scaled_ingredients,
     search_recipes,
@@ -200,6 +204,8 @@ class RecipeUpdateView(UserRecipeMixin, View):
                 steps.save_ordered()
                 if previous_image.name != recipe.image.name:
                     delete_file_on_commit(previous_image)
+                    recipe.image_ai_generated = False
+                    recipe.save(update_fields=["image_ai_generated"])
                 sync_recipe_image(recipe, previous_url=previous_url, uploaded=bool(request.FILES.get("image")))
             messages.success(request, _("Recipe updated."))
             if recipe.image_download_error:
@@ -346,6 +352,7 @@ class RecipeDetailView(UserRecipeMixin, View):
         steps = list(recipe.steps.all())
         return {
             **_share_context(request, recipe),
+            **_generate_picture_context(request, recipe),
             "servings": servings,
             "step_lines": list(zip(steps, _step_ingredients(ingredients, steps))),
             "step_rows": (len(steps) + 1) // 2,
@@ -366,8 +373,8 @@ SHARE_IMAGE = "mampio/share-image.png"
 
 
 def _share_image_url(request: HttpRequest, recipe: Recipe) -> str:
-    """Return the absolute URL of the recipe's picture, or of the Mampio share picture when it has none."""
-    return request.build_absolute_uri(recipe.picture_url or static(SHARE_IMAGE))
+    """Return the absolute URL of the recipe's public picture, or of the Mampio share picture when it has none."""
+    return request.build_absolute_uri(public_picture_url(recipe) or static(SHARE_IMAGE))
 
 
 class ShareLink(TypedDict):
@@ -410,6 +417,39 @@ def _share_context(request: HttpRequest, recipe: Recipe) -> dict[str, object]:
     return {"recipe": recipe, "share_url": share_url, "share_links": _share_links(request, recipe, share_url)}
 
 
+def _generate_picture_context(request: HttpRequest, recipe: Recipe) -> dict[str, object]:
+    """Return whether to offer generating a picture (a key is set up and the recipe has no picture of the user's
+    own) and how many the user has left today.
+    """
+    if not settings.GEMINI_API_KEY or (recipe.image and not recipe.image_ai_generated):
+        return {"can_generate_picture": False}
+    return {"can_generate_picture": True, "pictures_left": generated_pictures_left(signed_in_user(request))}
+
+
+class RecipeGeneratePictureView(UserRecipeMixin, View):
+    """Generate an AI picture for an owned recipe.
+
+    An HTMX request gets the re-rendered picture, with the reason when it failed; a plain form post goes
+    back to the recipe page.
+    """
+
+    def post(self, request: HttpRequest, pk: int) -> HttpResponse:
+        """Generate and store the picture; other recipes than the user's answer 404."""
+        recipe = get_object_or_404(self.get_queryset(), pk=pk)
+        error_message = ""
+        try:
+            recipe = generate_recipe_image(signed_in_user(request), recipe.pk)
+        except ServiceError as error:
+            error_message = str(error)
+        if request.headers.get("HX-Request") == "true":
+            return render(request, "mampio/recipes/detail.html#picture", {
+                "recipe": recipe, **_generate_picture_context(request, recipe), "picture_error": error_message,
+            })
+        if error_message:
+            messages.error(request, error_message)
+        return redirect("mampio:recipe-detail", pk=recipe.pk)
+
+
 class RecipeShareView(UserRecipeMixin, View):
     """Start (`action=share`) or stop (`action=unshare`) sharing an owned recipe through a public link.
 
@@ -448,6 +488,7 @@ class RecipePublicView(View):
         image = _share_image_url(request, recipe)
         return render(request, "mampio/recipes/public.html", {
             "recipe": recipe,
+            "picture_url": public_picture_url(recipe),
             "servings": recipe.servings,
             "ingredients": scaled_ingredients(recipe, recipe.servings),
             "step_lines": list(zip(steps, _step_ingredients(ingredients, steps))),

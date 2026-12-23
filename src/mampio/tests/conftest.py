@@ -16,6 +16,7 @@ from django.utils.translation import gettext_lazy as _
 
 from mampio.image_download import ImageDownloadError
 from mampio.models import ShoppingList
+from mampio.tests.gemini import gemini as gemini
 
 
 def _without_running_event_loop() -> Generator[None, object, object]:

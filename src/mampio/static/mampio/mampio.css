@@ -559,6 +559,14 @@ textarea:focus,
 .recipe-card-picture { aspect-ratio: 3 / 2; }
 .recipe-picture { aspect-ratio: 3 / 2; max-height: 18rem; }
 .recipe-picture { border-bottom-left-radius: var(--bs-border-radius); border-bottom-right-radius: var(--bs-border-radius); }
+.ai-badge { position: absolute; right: .75rem; bottom: .75rem; background: rgba(0, 0, 0, .65); color: #fff; font-weight: 500; }
+/* The width leaves room for the AI badge in the other corner; a long hint wraps below the button. */
+.generate-picture { position: absolute; left: .75rem; bottom: .75rem; display: flex; flex-wrap: wrap; align-items: stretch; gap: .35rem .5rem; max-width: calc(100% - 7.5rem); }
+.generate-picture .btn:disabled { opacity: .85; }
+/* Same height, colour, corners and shadow as the btn-sm btn-light shadow-sm button beside it. */
+.generate-picture-hint { display: inline-flex; align-items: center; padding: .25rem .5rem; border: var(--bs-border-width) solid var(--bs-light); border-radius: var(--bs-border-radius-sm); background: var(--bs-light); box-shadow: var(--bs-box-shadow-sm); color: var(--ek-ink); font-size: .875rem; line-height: 1.5; }
+.generate-picture.htmx-request .generate-picture-hint { display: none; }
+.generate-picture:not(.htmx-request) .generate-picture-busy, .generate-picture.htmx-request .generate-picture-idle { display: none; }
 #steps { counter-reset: step; }
 #steps .step-number::before { counter-increment: step; content: counter(step) "."; margin-inline-end: .35rem; }
 .errorlist { color: #b02a37; list-style: none; padding: 0; font-size: .875rem; }
@@ -714,8 +722,8 @@ textarea:focus,
 }
 
 /* A save or cancel that takes a moment: its button swaps the icon for a spinner (see the pending lock in mampio.js). */
-.btn.is-pending .bi { display: none; }
-.btn.is-pending::before {
+.btn.is-pending .bi, .generate-picture.htmx-request .bi { display: none; }
+.btn.is-pending::before, .generate-picture.htmx-request .btn::before {
   animation: mampio-spin .75s linear infinite;
   border: .15em solid currentColor;
   border-radius: 50%;

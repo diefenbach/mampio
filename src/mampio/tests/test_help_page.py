@@ -14,7 +14,15 @@ pytestmark = pytest.mark.django_db
 HELP = reverse_lazy("mampio:help")
 SETTINGS = reverse_lazy("mampio:settings")
 PLACEHOLDER = "&lt;your-token&gt;"
-CLIENT_TABS = ["Claude Code", "Claude Desktop", "Codex", "ChatGPT", "Other MCP client", "REST API"]
+CLIENT_TABS = [
+    "Claude (web &amp; phone)",
+    "Claude Code",
+    "Claude Desktop",
+    "Codex",
+    "ChatGPT",
+    "Other MCP client",
+    "REST API",
+]
 
 
 def _snippets(content: str) -> list[str]:
@@ -96,6 +104,26 @@ def test_examples_name_the_real_addresses(client, user):
     assert "https://testserver/api/v1/" in content
 
 
+def test_claude_on_the_web_opens_first_with_the_url_and_token_to_paste(client, user):
+    client.force_login(user)
+
+    section = _assistants(client.get(HELP, secure=True).content.decode())
+
+    panes = re.findall(r'<div class="tab-pane([^"]*)" id="([^"]+)"', section)
+    assert [pane for classes, pane in panes if "active" in classes] == ["api-client-claude-web"]
+    assert re.findall(r'data-api-client="([^"]+)"[^>]*aria-selected="true"', section) == ["claude-web"]
+    pane = section.split('id="api-client-claude-web"', 1)[1].split('<div class="tab-pane', 1)[0]
+    # The copy buttons take a whole snippet, so each holds exactly what goes into one field of Claude's dialog.
+    assert [re.sub(r"<[^>]+>", "", snippet) for snippet in _snippets(pane)] == [
+        "https://testserver/mcp",
+        PLACEHOLDER,
+    ]
+    assert f"<code><span data-api-token-slot>{PLACEHOLDER}</span></code>" in pane
+    assert 'href="https://mampio.com/help/claude.html"' in pane
+    copied = re.findall(r'data-api-copy-target="([^"]+)"', pane)
+    assert copied == re.findall(r'<pre id="([^"]+)"', pane)
+
+
 def test_help_page_in_german(client, user):
     client.force_login(user)
 
@@ -104,6 +132,9 @@ def test_help_page_in_german(client, user):
 
     assert ">Hilfe</h1>" in content
     assert "KI-Assistenten verbinden" in content
+    assert ">Claude (Web &amp; Handy)</button>" in content
+    assert "Öffne „Einstellungen“ → „Plugins“ → „+“ und wähle „Benutzerdefinierten Konnektor hinzufügen“." in content
+    assert 'href="https://mampio.com/de/hilfe/claude.html"' in content
     assert "Erstelle oder zeige dein Token in den Einstellungen" in content
 
 
@@ -161,3 +192,49 @@ def test_shortcuts_section_shows_the_german_keys_of_the_buttons(client, user):
             (["Esc"], "Vorschläge schließen"),
         ],
     }
+
+
+def test_generated_pictures_are_explained_only_when_a_key_is_set_up(client, user, settings):
+    client.force_login(user)
+
+    settings.GEMINI_API_KEY = ""
+    without_key = client.get(HELP).content.decode()
+    settings.GEMINI_API_KEY = "key"
+    with_key = client.get(HELP).content.decode()
+
+    assert 'id="pictures"' not in without_key
+    assert "at most 3 a day" in with_key
+
+
+@pytest.mark.parametrize(("limit", "explained"), [(5, True), (0, False)])
+def test_the_help_shows_the_users_own_picture_limit(client, user, settings, limit, explained):
+    settings.GEMINI_API_KEY = "key"
+    user.generated_pictures_per_day = limit
+    user.save()
+    client.force_login(user)
+
+    content = client.get(HELP).content.decode()
+
+    assert (f"at most {limit} a day" in content) is explained
+    assert ('id="pictures"' in content) is explained
+
+
+@pytest.mark.parametrize(("limit", "explained"), [(5, True), (0, False)])
+def test_the_claude_tab_says_that_mampio_generates_the_pictures(client, user, settings, limit, explained):
+    settings.GEMINI_API_KEY = "key"
+    user.generated_pictures_per_day = limit
+    user.save()
+    client.force_login(user)
+
+    def claude_tab() -> str:
+        page = client.get(HELP).content.decode()
+        return page.split('id="api-client-claude-web"')[1].split('id="api-client-claude-code"')[0]
+
+    english = claude_tab()
+    with browser_language(client, "de"):
+        german = claude_tab()
+
+    assert ("Claude cannot generate pictures itself." in english) is explained
+    assert (f"Google Gemini and saves it, marked as AI-generated, up to {limit} a day per account." in english) is explained
+    assert ("Claude kann selbst keine Bilder erzeugen." in german) is explained
+    assert (f"bis zu {limit} am Tag pro Konto." in german) is explained

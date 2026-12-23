@@ -23,7 +23,8 @@
 
       {% partialdef copy_button %}<button class="btn btn-sm btn-outline-secondary api-snippet-copy" type="button" data-api-copy-target="{{ snippet_id }}" aria-label="{% translate 'Copy' %}"><i class="bi bi-clipboard" aria-hidden="true"></i> <span class="api-swap"><span data-label-copy>{% translate "Copy" %}</span><span data-label-copied>{% translate "Copied" %}</span></span></button>{% endpartialdef %}
       <ul class="nav nav-pills api-client-tabs mb-3" role="tablist">
-        <li class="nav-item" role="presentation"><button class="nav-link active" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-claude-code" data-api-client="claude-code" aria-controls="api-client-claude-code" aria-selected="true">Claude Code</button></li>
+        <li class="nav-item" role="presentation"><button class="nav-link active" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-claude-web" data-api-client="claude-web" aria-controls="api-client-claude-web" aria-selected="true">{% translate "Claude (web &amp; phone)" %}</button></li>
+        <li class="nav-item" role="presentation"><button class="nav-link" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-claude-code" data-api-client="claude-code" aria-controls="api-client-claude-code" aria-selected="false">Claude Code</button></li>
         <li class="nav-item" role="presentation"><button class="nav-link" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-claude-desktop" data-api-client="claude-desktop" aria-controls="api-client-claude-desktop" aria-selected="false">Claude Desktop</button></li>
         <li class="nav-item" role="presentation"><button class="nav-link" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-codex" data-api-client="codex" aria-controls="api-client-codex" aria-selected="false">Codex</button></li>
         <li class="nav-item" role="presentation"><button class="nav-link" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-chatgpt" data-api-client="chatgpt" aria-controls="api-client-chatgpt" aria-selected="false">ChatGPT</button></li>
@@ -31,7 +32,37 @@
         <li class="nav-item" role="presentation"><button class="nav-link" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-rest" data-api-client="rest" aria-controls="api-client-rest" aria-selected="false">REST API</button></li>
       </ul>
       <div class="tab-content small">
-        <div class="tab-pane fade show active" id="api-client-claude-code" role="tabpanel" tabindex="0">
+        <div class="tab-pane fade show active" id="api-client-claude-web" role="tabpanel" tabindex="0">
+          <p class="mb-2">{% translate "Add Mampio as a custom connector, in the Claude app on your phone or on claude.ai in the browser." %}</p>
+          <ol class="api-steps">
+            <li>{% translate "Open Settings → Plugins → + and choose Add custom connector." %}</li>
+            <li>
+              {% translate "Enter this server URL and continue. The name Mampio is filled in for you." %}
+              <div class="api-snippet mt-1">
+                <pre id="api-snippet-claude-web-url"><code>{{ mcp_url }}</code></pre>
+                {% with snippet_id="api-snippet-claude-web-url" %}{% partial copy_button %}{% endwith %}
+              </div>
+            </li>
+            <li>
+              {% translate "Under Authentication, choose API key instead of the detected No sign-in, and paste your token:" %}
+              <div class="api-snippet my-1">
+                <pre id="api-snippet-claude-web-token"><code><span data-api-token-slot>&lt;your-token&gt;</span></code></pre>
+                {% with snippet_id="api-snippet-claude-web-token" %}{% partial copy_button %}{% endwith %}
+              </div>
+              {% translate "Leave Send as at Authorization: Bearer." %}
+            </li>
+            <li>{% translate "Choose Add." %}</li>
+          </ol>
+          <p class="mb-2">{% translate "You add it only once: the connector belongs to your Claude account and then works on the web and in the phone apps." %}</p>
+          <p class="mb-0">{% translate "Claude's Free plan allows one custom connector. If the dialog offers no API key, use Claude Desktop instead (see its tab)." %}</p>
+          {% if generated_picture_limit %}<p class="mt-2 mb-0">{% blocktranslate with limit=generated_picture_limit trimmed %}Claude cannot generate pictures itself. When you ask it for a picture of a recipe, Mampio generates one with Google Gemini and saves it, marked as AI-generated, up to {{ limit }} a day per account.{% endblocktranslate %}</p>{% endif %}
+          <div class="d-flex flex-wrap gap-3 mt-2">
+            <a href="{{ claude_guide_url }}" target="_blank" rel="noopener">{% translate "Step-by-step guide" %} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+            <a href="https://docs.mampio.com/mcp.html" target="_blank" rel="noopener">{% translate "MCP documentation" %} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+          </div>
+        </div>
+
+        <div class="tab-pane fade" id="api-client-claude-code" role="tabpanel" tabindex="0">
           <p class="mb-2">{% translate "Run this once in a terminal. Claude Code then offers the Mampio tools in every project." %}</p>
           <div class="api-snippet">
             <pre id="api-snippet-claude-code"><code>claude mcp add --transport http mampio {{ mcp_url }} --header "Authorization: Bearer <span data-api-token-slot>&lt;your-token&gt;</span>"</code></pre>
@@ -153,6 +184,15 @@ Never reveal or request the API token.</code></pre>
       </div>
     </div>
   </section>
+  {% if generated_picture_limit %}
+  <section class="card settings-card" id="pictures" aria-labelledby="help-pictures-title">
+    <div class="card-body">
+      <h2 id="help-pictures-title" class="settings-card-title"><i class="bi bi-stars" aria-hidden="true"></i> {% translate "Generated recipe pictures" %}</h2>
+      <p class="mb-2">{% blocktranslate with limit=generated_picture_limit trimmed %}A recipe without a picture shows <strong>Generate picture</strong> on its page: Mampio then has an AI make a photo of the dish (at most {{ limit }} a day). A connected AI assistant can do the same for a new recipe.{% endblocktranslate %}</p>
+      <p class="text-secondary small mb-0">{% translate "Only the recipe's title and the names of its ingredients are sent to Google for this. Generated pictures are marked as AI-generated, and your own pictures are never replaced." %}</p>
+    </div>
+  </section>
+  {% endif %}
   <section class="card settings-card" id="shortcuts" aria-labelledby="help-shortcuts-title">
     <div class="card-body">
       <h2 id="help-shortcuts-title" class="settings-card-title"><i class="bi bi-keyboard" aria-hidden="true"></i> {% translate "Keyboard shortcuts" %}</h2>

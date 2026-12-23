@@ -1636,6 +1636,13 @@ msgstr "Datenschutz"
 msgid "Terms of use"
 msgstr "Nutzungsbedingungen"
 
+msgid "I confirm that I am at least 18 years old."
+msgstr "Ich bestätige, dass ich mindestens 18 Jahre alt bin."
+
+#, python-format
+msgid "One last step before you can use Mampio with your %(provider)s account."
+msgstr "Noch ein letzter Schritt, bevor du Mampio mit deinem %(provider)s-Konto nutzen kannst."
+
 #, python-format
 msgid ""
 "By signing up you accept the <a href=\"%(terms_url)s\">terms of use</a>. How we "
@@ -1881,6 +1888,40 @@ msgstr "Ersetze <your-token> durch dein Token, sobald du eins erstellt hast."
 
 msgid "Other MCP client"
 msgstr "Anderer MCP-Client"
+
+msgid "Claude (web &amp; phone)"
+msgstr "Claude (Web &amp; Handy)"
+
+msgid "Add Mampio as a custom connector, in the Claude app on your phone or on claude.ai in the browser."
+msgstr "Füge Mampio als eigenen Konnektor hinzu, in der Claude-App auf dem Handy oder auf claude.ai im Browser."
+
+msgid "Step-by-step guide"
+msgstr "Schritt-für-Schritt-Anleitung"
+
+msgid "Open Settings → Plugins → + and choose Add custom connector."
+msgstr "Öffne „Einstellungen“ → „Plugins“ → „+“ und wähle „Benutzerdefinierten Konnektor hinzufügen“."
+
+msgid "Enter this server URL and continue. The name Mampio is filled in for you."
+msgstr "Gib diese Server-URL ein und wähle „Weiter“. Der Name „Mampio“ ist dann schon eingetragen."
+
+msgid "Under Authentication, choose API key instead of the detected No sign-in, and paste your token:"
+msgstr "Wähle als Anmeldemethode „API-Schlüssel“ statt der erkannten „Keine Anmeldung“ und füge dein Token ein:"
+
+msgid "Leave Send as at Authorization: Bearer."
+msgstr "Lass „Senden als“ auf „Authorization: Bearer“."
+
+msgid "Choose Add."
+msgstr "Wähle „Hinzufügen“."
+
+msgid "You add it only once: the connector belongs to your Claude account and then works on the web and in the phone apps."
+msgstr "Du fügst ihn nur einmal hinzu: Der Konnektor gehört zu deinem Claude-Konto und funktioniert dann im Web und in den Handy-Apps."
+
+msgid "Claude's Free plan allows one custom connector. If the dialog offers no API key, use Claude Desktop instead (see its tab)."
+msgstr "Der Free-Plan von Claude erlaubt einen eigenen Konnektor. Wenn der Dialog keinen „API-Schlüssel“ anbietet, nutze stattdessen Claude Desktop (siehe dessen Tab)."
+
+#, python-format
+msgid "Claude cannot generate pictures itself. When you ask it for a picture of a recipe, Mampio generates one with Google Gemini and saves it, marked as AI-generated, up to %(limit)s a day per account."
+msgstr "Claude kann selbst keine Bilder erzeugen. Wenn du Claude um ein Bild zu einem Rezept bittest, erzeugt Mampio es mit Google Gemini und speichert es, als KI-generiert gekennzeichnet, bis zu %(limit)s am Tag pro Konto."
 
 msgid "Run this once in a terminal. Claude Code then offers the Mampio tools in every project."
 msgstr "Führe das einmal im Terminal aus. Claude Code bietet die Mampio-Werkzeuge dann in jedem Projekt an."
@@ -2166,6 +2207,12 @@ msgstr "Ausblenden"
 msgid "passkey hint dismissed"
 msgstr "Passkey-Hinweis ausgeblendet"
 
+msgid "generated pictures per day"
+msgstr "Erzeugte Bilder pro Tag"
+
+msgid "0 means the user cannot generate pictures."
+msgstr "0 bedeutet: Der Benutzer kann keine Bilder erzeugen."
+
 # allauth's own German addresses the user as "Sie"; Mampio says "du".
 msgid "Please reauthenticate to safeguard your account."
 msgstr "Bitte bestätige zum Schutz deines Kontos, dass du es bist."
@@ -2236,3 +2283,57 @@ msgstr "%(name)s abmelden"
 
 msgid "No app signed in."
 msgstr "Keine App angemeldet."
+
+#: src/mampio/services.py
+msgid "This recipe already has its own picture. Remove it first to generate one."
+msgstr "Dieses Rezept hat schon ein eigenes Bild. Entferne es zuerst, wenn du eines erzeugen willst."
+
+msgid "Daily limit for generated pictures reached, try again tomorrow."
+msgstr "Das Tageslimit für erzeugte Bilder ist erreicht, versuch es morgen wieder."
+
+msgid "Generating pictures is not enabled for your account."
+msgstr "Bilder erzeugen ist für dein Konto nicht freigeschaltet."
+
+msgid "Generating pictures is not set up on this server."
+msgstr "Das Erzeugen von Bildern ist auf diesem Server nicht eingerichtet."
+
+msgid "The picture could not be generated. Please try again later."
+msgstr "Das Bild konnte nicht erzeugt werden. Bitte versuch es später noch einmal."
+
+#: src/mampio/templates/mampio/recipes/detail.html
+msgid "AI-generated"
+msgstr "KI-generiert"
+
+msgid "Generate picture"
+msgstr "Bild erzeugen"
+
+msgid "Generate again"
+msgstr "Neu erzeugen"
+
+msgid "Generating picture… this takes a moment"
+msgstr "Bild wird erzeugt … das dauert einen Moment"
+
+#: src/mampio/templates/mampio/help.html
+msgid "Generated recipe pictures"
+msgstr "Erzeugte Rezeptbilder"
+
+#, python-format
+msgid "A recipe without a picture shows <strong>Generate picture</strong> on its page: Mampio then has an AI make a photo of the dish (at most %(limit)s a day). A connected AI assistant can do the same for a new recipe."
+msgstr "Ein Rezept ohne Bild zeigt auf seiner Seite <strong>Bild erzeugen</strong>: Mampio lässt dann eine KI ein Foto des Gerichts machen (höchstens %(limit)s am Tag). Ein verbundener KI-Assistent kann das bei einem neuen Rezept auch."
+
+msgid "Only the recipe's title and the names of its ingredients are sent to Google for this. Generated pictures are marked as AI-generated, and your own pictures are never replaced."
+msgstr "Dafür gehen nur der Titel des Rezepts und die Namen der Zutaten an Google. Erzeugte Bilder sind als KI-generiert gekennzeichnet, und deine eigenen Bilder werden nie ersetzt."
+
+#: src/mampio/services.py
+msgid "No more pictures can be generated today, try again tomorrow."
+msgstr "Heute können keine Bilder mehr erzeugt werden, versuch es morgen wieder."
+
+#: src/mampio/templates/mampio/recipes/detail.html
+#, python-format
+msgid "%(left)s left today"
+msgid_plural "%(left)s left today"
+msgstr[0] "noch %(left)s heute"
+msgstr[1] "noch %(left)s heute"
+
+msgid "Daily limit reached, try again tomorrow"
+msgstr "Tageslimit erreicht, morgen geht's wieder"

@@ -19,7 +19,7 @@ bin/run     # app at http://127.0.0.1:8050, MCP server at http://127.0.0.1:8051/
 
 ## Accounts
 
-People sign up at `/accounts/signup/` with their email address and a password, and sign in with their email address. Sign-up sends a confirmation link, and nobody can sign in before confirming. Locally the mail is printed in the `runserver` terminal. **Forgot password?** on the sign-in page sends a reset link. The Django admin also signs in with the email address.
+People sign up at `/accounts/signup/` with their email address and a password, and sign in with their email address. Sign-up sends a confirmation link, and nobody can sign in before confirming. Every way to create an account requires the box "I confirm that I am at least 18 years old." (`accounts.signup_form.AgeConfirmationForm`), the minimum age in the terms of use; the answer is not stored. Locally the mail is printed in the `runserver` terminal. **Forgot password?** on the sign-in page sends a reset link. The Django admin also signs in with the email address.
 
 The user model is `accounts.User`: the email address is the login and is unique ignoring case, and there is no username. `createsuperuser` asks for an email address. An account created with `createsuperuser` has no confirmed address yet, so confirm it once through the link that the first sign-in sends.
 
@@ -34,7 +34,7 @@ http://127.0.0.1:8050/accounts/google/login/callback/
 https://app.mampio.com/accounts/google/login/callback/
 ```
 
-A Google sign-in with an address that already has an account signs in to that account and links Google to it. Otherwise it creates a new, confirmed account.
+A Google sign-in with an address that already has an account signs in to that account and links Google to it. Otherwise a sign-up page asks to confirm the minimum age and then creates a new, confirmed account.
 
 ### Apple sign-in
 
@@ -53,7 +53,7 @@ Apple sends its answer as a cross-site `POST` to that URL; allauth keeps the sta
 
 Apple accepts neither `localhost` nor `127.0.0.1` as a domain or return URL, so the real flow can only be tried on production. Locally, the tests cover it with Apple's token endpoint and key check replaced.
 
-An Apple sign-in with an address that already has an account signs in to that account and links Apple to it, as with Google. A user who chooses *Hide My Email* gets an address at `privaterelay.appleid.com`; it matches no account, so Apple sign-in then creates a new, confirmed account. Apple forwards mail to these addresses only from registered senders: under *Services → Sign in with Apple for Email Communication*, register the domain `mampio.com` and the sender `noreply@mampio.com` (the `DJANGO_DEFAULT_FROM_EMAIL`), and make sure the domain passes SPF; otherwise password-reset and other mails never arrive.
+An Apple sign-in with an address that already has an account signs in to that account and links Apple to it, as with Google. A user who chooses *Hide My Email* gets an address at `privaterelay.appleid.com`; it matches no account, so Apple sign-in then creates a new, confirmed account after the same sign-up page. Apple forwards mail to these addresses only from registered senders: under *Services → Sign in with Apple for Email Communication*, register the domain `mampio.com` and the sender `noreply@mampio.com` (the `DJANGO_DEFAULT_FROM_EMAIL`), and make sure the domain passes SPF; otherwise password-reset and other mails never arrive.
 
 ### Passkeys
 
@@ -115,7 +115,7 @@ APPLE_PRIVATE_KEY=-----BEGIN PRIVATE KEY-----\n<key-lines>\n-----END PRIVATE KEY
 # Optional: native sign-in from the iPhone app (see "The iPhone app").
 APPLE_APP_CLIENT_ID=com.mampio.app
 GOOGLE_APP_CLIENT_ID=<ios-client-id>
-# Optional: enables generate_recipe_image.
+# Optional: generated recipe pictures; without it the feature is hidden.
 GEMINI_API_KEY=<ai-studio-key>
 # Optional: reports errors to Sentry.
 SENTRY_DSN=<dsn>
@@ -141,7 +141,13 @@ docker exec mampio python manage.py download_recipe_images             # downloa
 
 ### Generated recipe pictures
 
-`generate_recipe_image` asks Google's Gemini image model (`gemini-2.5-flash-image`) for a realistic photo of a recipe, built from its title and ingredients, and stores it like an uploaded picture (WebP of at most 1600 px; a replaced file is deleted). It needs `GEMINI_API_KEY`, a key from [Google AI Studio](https://aistudio.google.com/) whose project has billing enabled: the free tier allows no image generation. At the time of writing an image costs about 4 US cents; check [Google's pricing](https://ai.google.dev/gemini-api/docs/pricing) before generating many.
+Users can have a picture generated for a recipe, with the button on its page or through an AI assistant. Mampio asks Google's Gemini image model (`gemini-3.1-flash-image`) for a realistic photo, built from the recipe's title and ingredient names, stores it like an uploaded picture (WebP of at most 1600 px; a replaced file is deleted), and marks it as AI-generated.
+
+The feature is optional and needs `GEMINI_API_KEY` in the production `.env`, read by both `mampio` and `mampio-mcp`; restart both after changing it. Without the key the button and the help section are hidden and the MCP tool answers with an error. Create the key in [Google AI Studio](https://aistudio.google.com/) in a Google project of its own for Mampio, with billing enabled: the paid tier does not use the prompts for training, and costs and quota stay visible per app. Check [Google's pricing](https://ai.google.dev/gemini-api/docs/pricing) for the cost per picture. Each user can generate 3 pictures per day; change this for one user in the Django admin under **Users**, field **Generated pictures per day** (0 means none). The limit of 50 per day for all users together is a constant in `src/mampio/services.py`; set a budget alert in the Google project as well.
+
+A request to Gemini is given up after 25 seconds, below gunicorn's default worker timeout of 30 seconds.
+
+The management command `generate_recipe_image` does the same for the operator. It is not bound to the daily limits and replaces any picture of the given recipe:
 
 ```bash
 python manage.py generate_recipe_image 42 --user 1                   # replace the picture of recipe 42

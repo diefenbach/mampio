@@ -33,6 +33,7 @@ from accounts.models import DeviceToken, User
 from .departments import DEFAULT_DEPARTMENTS
 from .quantities import scale_quantity
 from .image_download import MAX_BYTES as MAX_IMAGE_BYTES, ImageDownloadError, NotAnImageError, download_image, reencode_image
+from .image_generation import ImageGenerationError, generate_image, recipe_image_prompt
 from .errors import ObjectNotFoundError, QuantityOverflowError, SelectionMismatchError, ServiceError
 from .validation import (
     NAME_LIMIT, QUANTITY_LIMIT, RECIPE_FIELDS, COUNT_LIMIT, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT,
@@ -41,6 +42,7 @@ from .validation import (
 from .models import (
     Article,
     Department,
+    GeneratedPicture,
     MealPlanEntry,
     Recipe,
     RecipeIngredient,
@@ -59,6 +61,9 @@ logger = logging.getLogger(__name__)
 DOWNLOADED_IMAGE_DIR = "recipes/downloaded/"
 # Images uploaded through the API or MCP go where the editor's uploads go (Recipe.image upload_to).
 UPLOADED_IMAGE_DIR = "recipes/"
+# Generated pictures cost money: the limit of all users together per calendar day. Each user's own limit is
+# User.generated_pictures_per_day.
+GENERATED_PICTURES_TOTAL = 50
 
 _QUANTITY_AMOUNT = re.compile(r"^(\d+(?:[.,]\d+)?)\s*([^\d/–-]*)$")
 _INGREDIENT_AMOUNT = r"\d+(?:[.,]\d+)?(?:/\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?"
@@ -910,12 +915,14 @@ def _store_downloaded_image(recipe: Recipe, url: str, image_name: str, data: byt
             if replaces_download:
                 delete_file_on_commit(current.image)
             current.image.name = new_name
-            current.save(update_fields=["image", "updated_at"])
+            current.image_ai_generated = False
+            current.save(update_fields=["image", "image_ai_generated", "updated_at"])
     except Exception:
         if new_name:
             recipe.image.storage.delete(new_name)
         raise
     recipe.image.name = new_name
+    recipe.image_ai_generated = False
     recipe.updated_at = current.updated_at
 
 
@@ -963,6 +970,15 @@ def sync_recipe_image(recipe: Recipe, *, previous_url: str, uploaded: bool = Fal
     transaction.on_commit(lambda: download_recipe_image(recipe))
 
 
+def public_picture_url(recipe: Recipe) -> str:
+    """Return the URL of the picture for the recipe's public page, or "" for none.
+
+    A picture downloaded from an image URL is left out: it is usually someone else's photo, which the user
+    may keep for themselves but not publish.
+    """
+    return "" if _is_downloaded_image(recipe.image.name or "") else recipe.picture_url
+
+
 def check_image_size(size: int) -> None:
     """Raise ServiceError (field "image") when an image of `size` bytes is over the 5 MB limit.
 
@@ -985,7 +1001,7 @@ def _reencoded_upload(data: bytes) -> bytes:
         raise ServiceError(str(error), field="image") from None
 
 
-def set_owned_recipe_image(user: User, *, recipe_id: int, data: bytes) -> Recipe:
+def set_owned_recipe_image(user: User, *, recipe_id: int, data: bytes, ai_generated: bool = False) -> Recipe:
     """Store image bytes as the picture of the user's recipe; shared by the REST API and MCP.
 
     The data is processed like a downloaded image: at most 5 MB, only JPEG, PNG, WebP or GIF,
@@ -1006,7 +1022,8 @@ def set_owned_recipe_image(user: User, *, recipe_id: int, data: bytes) -> Recipe
         try:
             delete_file_on_commit(recipe.image)
             recipe.image.name = new_name
-            recipe.save(update_fields=["image", "updated_at"])
+            recipe.image_ai_generated = ai_generated
+            recipe.save(update_fields=["image", "image_ai_generated", "updated_at"])
         except Exception:
             storage.delete(new_name)
             raise
@@ -1027,8 +1044,62 @@ def clear_owned_recipe_image(user: User, *, recipe_id: int) -> Recipe:
     if recipe.image:
         delete_file_on_commit(recipe.image)
         recipe.image.name = ""
-        recipe.save(update_fields=["image", "updated_at"])
+        recipe.image_ai_generated = False
+        recipe.save(update_fields=["image", "image_ai_generated", "updated_at"])
     return recipe
+
+
+def _recipe_for_generated_image(user: User, recipe_id: int) -> Recipe:
+    """Return the user's recipe; ServiceError when it has a picture of the user's own, which is never replaced."""
+    recipe = get_owned_recipe(user, recipe_id=recipe_id)
+    if recipe.image and not recipe.image_ai_generated:
+        raise ServiceError(_("This recipe already has its own picture. Remove it first to generate one."), field="image")
+    return recipe
+
+
+def _pictures_generated_today() -> QuerySet[GeneratedPicture]:
+    return GeneratedPicture.objects.filter(created_at__date=timezone.localdate())
+
+
+def generated_pictures_left(user: User) -> int:
+    """Return how many pictures the user may still generate today; the total limit of all users is not included."""
+    return max(0, user.generated_pictures_per_day - _pictures_generated_today().filter(user=user).count())
+
+
+def _reserve_generated_picture(user: User) -> GeneratedPicture:
+    """Count one generated picture for today; ServiceError when the user may generate none or a limit is reached."""
+    with transaction.atomic():
+        # Parallel requests of one user take turns; the total may be exceeded by a few, which only costs cents.
+        lock_owner_positions(user.pk)
+        if not user.generated_pictures_per_day:
+            raise ServiceError(_("Generating pictures is not enabled for your account."), field="image")
+        if not generated_pictures_left(user):
+            raise ServiceError(_("Daily limit for generated pictures reached, try again tomorrow."), field="image")
+        if _pictures_generated_today().count() >= GENERATED_PICTURES_TOTAL:
+            raise ServiceError(_("No more pictures can be generated today, try again tomorrow."), field="image")
+        return GeneratedPicture.objects.create(user=user)
+
+
+def generate_recipe_image(user: User, recipe_id: int) -> Recipe:
+    """Generate a picture for the user's recipe with Gemini, store it and mark it as AI-generated.
+
+    Only the recipe's title and ingredient names are sent. Replaces an earlier generated picture, never the
+    user's own. Takes up to half a minute and holds no lock meanwhile; a failed attempt does not count against
+    the daily limits. Raises ObjectNotFoundError for unknown or foreign ids and ServiceError (field
+    "image") without a configured key, over a limit, or when no picture could be generated.
+    """
+    recipe = _recipe_for_generated_image(user, recipe_id)
+    if not settings.GEMINI_API_KEY:
+        raise ServiceError(_("Generating pictures is not set up on this server."), field="image")
+    reserved = _reserve_generated_picture(user)
+    try:
+        data = generate_image(recipe_image_prompt(recipe))
+        _recipe_for_generated_image(user, recipe_id)  # the user may have added a picture meanwhile
+        return set_owned_recipe_image(user, recipe_id=recipe_id, data=data, ai_generated=True)
+    except ImageGenerationError:
+        reserved.delete()
+        logger.exception("Recipe %s: generating a picture failed", recipe_id)
+        raise ServiceError(_("The picture could not be generated. Please try again later."), field="image") from None
 
 
 @transaction.atomic
