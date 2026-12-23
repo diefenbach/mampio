@@ -98,7 +98,9 @@ from mampio.services import set_item_checked as mark_item_checked
 
 logger = logging.getLogger(__name__)
 
-CHAT_PICTURE_SIDE = 800
+# Claude takes tool results above about 150,000 characters out of the chat.
+CHAT_PICTURE_SIDE = 600
+CHAT_PICTURE_QUALITY = 80
 
 
 class StrictMCPServer(MCPServer):
@@ -323,7 +325,7 @@ def _chat_picture(recipe: Recipe) -> Image | None:
         return None
     try:
         with recipe.image.open("rb") as stored:
-            data = reencode_image(stored.read(), max_side=CHAT_PICTURE_SIDE)
+            data = reencode_image(stored.read(), max_side=CHAT_PICTURE_SIDE, quality=CHAT_PICTURE_QUALITY)
     except (OSError, ImageDownloadError):
         logger.exception("Could not read the picture of recipe %s", recipe.pk)
         return None
