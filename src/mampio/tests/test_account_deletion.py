@@ -221,6 +221,25 @@ def test_the_app_confirms_an_account_without_password_with_its_email_address(cli
     assert not get_user_model().objects.filter(pk=user.pk).exists()
 
 
+def test_the_app_can_delete_the_account_with_an_idempotency_key(client, user):
+    headers = {"Authorization": f"Bearer {DeviceToken.issue(user)}", "Idempotency-Key": "delete-me"}
+
+    response = client.post(API_URL, {"confirmation": "test-password"}, content_type="application/json",
+                           headers=headers)
+
+    assert response.status_code == 204
+    assert not get_user_model().objects.filter(pk=user.pk).exists()
+
+
+def test_a_wrong_confirmation_does_not_use_up_the_idempotency_key(client, user):
+    headers = {"Authorization": f"Bearer {DeviceToken.issue(user)}", "Idempotency-Key": "delete-me"}
+
+    wrong = client.post(API_URL, {"confirmation": "wrong"}, content_type="application/json", headers=headers)
+    right = client.post(API_URL, {"confirmation": "test-password"}, content_type="application/json", headers=headers)
+
+    assert (wrong.status_code, right.status_code) == (400, 204)
+
+
 def test_deleting_through_the_api_needs_a_token(client, user):
     response = client.post(API_URL, {"confirmation": "test-password"}, content_type="application/json")
 

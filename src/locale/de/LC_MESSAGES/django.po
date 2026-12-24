@@ -2269,9 +2269,6 @@ msgstr "Ein Idempotency-Key besteht aus 1 bis 255 sichtbaren ASCII-Zeichen."
 msgid "This idempotency key was already used for another request."
 msgstr "Dieser Idempotency-Key wurde schon für eine andere Anfrage benutzt."
 
-msgid "A request with this idempotency key is still running. Try again shortly."
-msgstr "Eine Anfrage mit diesem Idempotency-Key läuft noch. Versuche es gleich noch einmal."
-
 msgid "Invalid token."
 msgstr "Ungültiges Token."
 

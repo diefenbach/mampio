@@ -1268,10 +1268,15 @@ def update_owned_recipe(
     return _save_recipe_changes(recipe, clean_recipe_changes(changes))
 
 
+@transaction.atomic
 def owned_or_today_list(
     user: User, *, list_id: int | None = None, title: str = ""
 ) -> ShoppingList:
-    """Return a list by id or title, or today's list, creating it when needed."""
+    """Return a list by id or title, or today's list, creating it when needed.
+
+    Without an id it takes the owner lock before looking, so parallel calls find the list the first one created
+    instead of each creating their own.
+    """
     if list_id is not None:
         shopping_list = user.shopping_lists.filter(pk=list_id).first()
         if shopping_list is None:
@@ -1279,6 +1284,7 @@ def owned_or_today_list(
         if title.strip() and _normalized_name(title).casefold() != _normalized_name(shopping_list.title).casefold():
             raise SelectionMismatchError(_("The supplied ID and title do not match."), field="list_title")
         return shopping_list
+    lock_owner_positions(user.pk)
     title = _normalized_name(title)
     if title:
         matches = [
