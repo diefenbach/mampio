@@ -10,10 +10,11 @@ import re
 import secrets
 import unicodedata
 from difflib import SequenceMatcher
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from fractions import Fraction
+from functools import cache
 from typing import Any, Literal, TypedDict
 from uuid import uuid4
 
@@ -1939,21 +1940,51 @@ def _word_forms(word: str) -> set[str]:
     return {_word_stem(word), word.lower()}
 
 
-def _key_matches_word(key: str, word: str) -> bool:
-    """Match a key on one step word in a compound that means the same ingredient.
+class _KeyIndex:
+    """Finds the ingredients (by their key sets) that a step word names.
 
-    Kirschtomaten matches tomat, Reis matches Basmatireis, Knoblauch matches Knoblauchzehen and the other way round.
-    A compound with another meaning does not: Tomaten is not Tomatenmark, Soße is not Sojasoße.
+    Looks words up instead of comparing every key with every word: with long names and steps that comparison took
+    minutes for one page.
     """
-    for form in _word_forms(word):
-        if (
-            (len(key) >= 4 and form.endswith(key))
-            or (len(form) >= 4 and form not in _GENERIC_TAILS and key.endswith(form))
-            or (form.startswith(key) and form[len(key):] in _PART_WORDS)
-            or (key.startswith(form) and key[len(form):] in _PART_WORDS)
-        ):
-            return True
-    return False
+
+    def __init__(self, key_sets: Iterable[frozenset[str]]) -> None:
+        self._exact: dict[str, set[int]] = {}
+        self._endings: dict[str, set[int]] = {}
+        self._without_part: dict[str, set[int]] = {}
+        self._key_sets = list(key_sets)
+        for number, key_set in enumerate(self._key_sets):
+            for key in key_set:
+                self._exact.setdefault(key, set()).add(number)
+                for start in range(len(key) - 3):
+                    self._endings.setdefault(key[start:], set()).add(number)
+                for part in _PART_WORDS:
+                    if key.endswith(part):
+                        self._without_part.setdefault(key[:-len(part)], set()).add(number)
+        self._longest = max((len(key) for key in self._exact), default=0)
+
+    def named_by(self, word: str) -> list[frozenset[str]]:
+        """Return the key sets the word names: those with exactly this word, otherwise those it is a compound of."""
+        forms = _word_forms(word)
+        found = set().union(*(self._exact.get(form, ()) for form in forms))
+        if not found:
+            found = set().union(*(self._in_compound(form) for form in forms))
+        return [self._key_sets[number] for number in sorted(found)]
+
+    def _in_compound(self, form: str) -> set[int]:
+        """Match one word form in a compound that means the same ingredient.
+
+        Kirschtomaten matches tomat, Reis matches Basmatireis, Knoblauch matches Knoblauchzehen and the other way
+        round. A compound with another meaning does not: Tomaten is not Tomatenmark, Soße is not Sojasoße.
+        """
+        found = set(self._without_part.get(form, ()))
+        if len(form) >= 4 and form not in _GENERIC_TAILS:
+            found |= self._endings.get(form, set())
+        for start in range(max(0, len(form) - self._longest), len(form) - 3):
+            found |= self._exact.get(form[start:], set())
+        for part in _PART_WORDS:
+            if form.endswith(part):
+                found |= self._exact.get(form[:-len(part)], set())
+        return found
 
 
 # Seasonings that nearly every step uses; they would crowd the chips.
@@ -1995,14 +2026,13 @@ def _step_quantity(text: str, start: int, end: int) -> str | None:
     return f"{amount} {groups['unit']}" if groups.get("unit") else amount
 
 
-def _quantity_fits(step_quantity: str, quantity: str) -> bool:
-    """Tell whether a step's quantity ("300 ml") is the stored quantity or lies in its range ("300–400 ml")."""
-    step_numbers = _NUMBER.findall(step_quantity)
+def _quantity_range(quantity: str) -> tuple[list[str], float, float] | None:
+    """Return the first word and the lowest and highest number of a stored quantity ("300–400 ml"), if it has one."""
     numbers = _NUMBER.findall(_INGREDIENT_NOTE.sub(" ", quantity))
-    if not step_numbers or not numbers or _WORD.findall(step_quantity)[:1] != _WORD.findall(quantity)[:1]:
-        return False
-    value, low, high = (float(n.replace(",", ".")) for n in (step_numbers[0], numbers[0], numbers[:2][-1]))
-    return low <= value <= high
+    if not numbers:
+        return None
+    low, high = (float(n.replace(",", ".")) for n in (numbers[0], numbers[:2][-1]))
+    return _WORD.findall(quantity)[:1], low, high
 
 
 def _qualifiers(name: str, keys: frozenset[str]) -> set[str]:
@@ -2010,22 +2040,36 @@ def _qualifiers(name: str, keys: frozenset[str]) -> set[str]:
     return {_word_stem(word) for word in _WORD.findall(name) if len(word) >= 4 and not _word_forms(word) & keys}
 
 
-def _pick_same_named(
-    group: list[int],
-    neighbours: set[str],
-    quantity: str | None,
-    qualifiers: dict[int, set[str]],
-    ingredient_quantities: Sequence[str],
-    fallback: int,
-) -> int:
-    """Pick which of several same-named ingredients one mention means: by a word next to it, then by quantity."""
-    for index in group:
-        if any(neighbour.startswith(q) for q in qualifiers[index] for neighbour in neighbours):
-            return index
-    for index in group:
-        if quantity and index < len(ingredient_quantities) and _quantity_fits(quantity, ingredient_quantities[index]):
-            return index
-    return fallback
+class _SameNamed:
+    """Ingredients of one recipe with the same name; picks the one a mention means."""
+
+    def __init__(self, group: list[int], names: Sequence[str], quantities: Sequence[str], keys: frozenset[str]) -> None:
+        self.last_used = group[0]
+        # The first ingredient with each qualifier.
+        self._qualifiers: dict[str, int] = {}
+        self._ranges: list[tuple[int, tuple[list[str], float, float]]] = []
+        for index in group:
+            for qualifier in _qualifiers(names[index], keys):
+                self._qualifiers.setdefault(qualifier, index)
+            if index < len(quantities) and (stored := _quantity_range(quantities[index])):
+                self._ranges.append((index, stored))
+        self._longest = max(map(len, self._qualifiers), default=0)
+
+    def pick(self, neighbours: Iterable[str], quantity: str | None) -> int:
+        """Pick by a word next to the mention, then by its quantity; otherwise the one used last, or the first."""
+        qualified = [
+            self._qualifiers[neighbour[:end]] for neighbour in neighbours
+            for end in range(1, min(len(neighbour), self._longest) + 1) if neighbour[:end] in self._qualifiers
+        ]
+        if qualified:
+            self.last_used = min(qualified)
+        elif quantity and (numbers := _NUMBER.findall(quantity)):
+            value, unit = float(numbers[0].replace(",", ".")), _WORD.findall(quantity)[:1]
+            self.last_used = next(
+                (index for index, (word, low, high) in self._ranges if word == unit and low <= value <= high),
+                self.last_used,
+            )
+        return self.last_used
 
 
 class StepIngredient(TypedDict):
@@ -2052,35 +2096,37 @@ def match_step_ingredients(
     (`ingredient_quantities`, in the same order as the names) fits the step's, else the one used last, else the first.
     """
     keys = [_ingredient_keys(name) for name in ingredient_names]
-    usable = [index for index, key_set in enumerate(keys) if key_set and not key_set & _SEASONING_KEYS]
-    same_named: dict[frozenset[str], list[int]] = {}
-    for index in usable:
-        same_named.setdefault(keys[index], []).append(index)
-    qualifiers = {
-        index: _qualifiers(ingredient_names[index], keys[index]) for group in same_named.values() if len(group) > 1
-        for index in group
+    groups: dict[frozenset[str], list[int]] = {}
+    for index, key_set in enumerate(keys):
+        if key_set and not key_set & _SEASONING_KEYS:
+            groups.setdefault(key_set, []).append(index)
+    same_named = {
+        key_set: _SameNamed(group, ingredient_names, ingredient_quantities, key_set)
+        for key_set, group in groups.items() if len(group) > 1
     }
-    last_used: dict[frozenset[str], int] = {}
+    key_index = _KeyIndex(groups)
+    named_by = cache(key_index.named_by)
     matches: list[list[StepIngredient]] = []
     for text in step_texts:
         words = list(_WORD.finditer(text))
-        hits: dict[int, list[str | None]] = {}
+        hits: dict[int, str | None] = {}
+        seen: dict[str, str | None] = {}
         for position, word in enumerate(words):
-            forms = _word_forms(word.group())
-            exact = [key_set for key_set in same_named if forms & key_set]
-            named = exact or [
-                key_set for key_set in same_named if any(_key_matches_word(key, word.group()) for key in key_set)
-            ]
-            quantity = _step_quantity(text, word.start(), word.end()) if named else None
-            neighbours = {_word_stem(w.group()) for w in words[max(0, position - 1):position + 2] if w is not word}
+            named = named_by(word.group())
+            if not named:
+                continue
+            # Without same-named ingredients to choose from, a repeated word only adds a quantity still missing.
+            repeated = word.group() in seen and same_named.keys().isdisjoint(named)
+            if repeated and seen[word.group()]:
+                continue
+            quantity = _step_quantity(text, word.start(), word.end())
+            if repeated and not quantity:
+                continue
+            seen[word.group()] = quantity
+            neighbours = [_word_stem(w.group()) for w in words[max(0, position - 1):position + 2] if w is not word]
             for key_set in named:
-                group = same_named[key_set]
-                index = group[0] if len(group) == 1 else _pick_same_named(
-                    group, neighbours, quantity, qualifiers, ingredient_quantities, last_used.get(key_set, group[0])
-                )
-                last_used[key_set] = index
-                hits.setdefault(index, []).append(quantity)
-        matches.append([
-            {"index": index, "quantity": next((q for q in hits[index] if q), None)} for index in sorted(hits)
-        ])
+                same = same_named.get(key_set)
+                index = same.pick(neighbours, quantity) if same else groups[key_set][0]
+                hits[index] = hits.get(index) or quantity
+        matches.append([{"index": index, "quantity": hits[index]} for index in sorted(hits)])
     return matches
