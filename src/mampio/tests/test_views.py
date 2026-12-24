@@ -593,6 +593,18 @@ def test_status_messages_are_marked_to_hide_after_three_seconds(client, user):
 
 
 @pytest.mark.django_db
+def test_an_error_message_is_red_and_does_not_hide_by_itself(client, user):
+    client.force_login(user)
+
+    response = client.post(reverse("mampio:planner-clear", args=["2026-02-30"]), follow=True)
+
+    content = response.content.decode()
+    assert "Invalid date." in content
+    assert "alert alert-danger alert-dismissible fade show" in content
+    assert "data-autohide" not in content
+
+
+@pytest.mark.django_db
 def test_list_views_show_a_status_message_after_create_update_and_delete(client, user):
     client.force_login(user)
 

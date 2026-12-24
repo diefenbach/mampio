@@ -79,10 +79,18 @@
     </div>
   </nav>{% endblock %}
   <main class="container pb-5">
-    <div id="save-error" class="alert alert-danger" hidden>{% translate "Your changes could not be saved. Please try again." %}</div>
+    {# Filled and shown by showError in mampio.js when an action fails. #}
+    <div id="save-error" class="alert alert-danger alert-dismissible" hidden
+         data-save="{% translate 'Your changes could not be saved. Please try again.' %}"
+         data-load="{% translate 'This could not be loaded. Please try again.' %}"
+         data-copy="{% translate 'Copying did not work. Please select the text and copy it yourself.' %}">
+      <span data-error-text></span>
+      <button type="button" class="btn-close" aria-label="{% translate 'Close' %}"></button>
+    </div>
     {% if messages %}
       {% for message in messages %}
-        <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert" data-autohide="3000">
+        {# Only good news hides by itself; warnings and errors stay in view until they are closed. #}
+        <div class="alert alert-{% if message.level_tag == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show" role="alert"{% if message.level_tag == 'warning' or message.level_tag == 'error' %} data-sticky{% else %} data-autohide="3000"{% endif %}>
           {{ message }}
           <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{% translate 'Close' %}"></button>
         </div>

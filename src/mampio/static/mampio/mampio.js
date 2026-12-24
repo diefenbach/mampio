@@ -10,16 +10,36 @@ export async function postJson(url, body) {
     body: JSON.stringify(body),
   });
   if (!response.ok) throw new Error(`Request failed: ${response.status}`);
+  clearError();
   return response;
 }
 
-export function showSaveError() {
+// The one place that tells the user an action failed: #save-error in base.html, pinned to the top of the window.
+// kind is "save", "load" or "copy". The message stays until it is closed, main is replaced, or the same request
+// succeeds on a retry; without a request, any later success clears it.
+let failedRequest;
+export function showError(kind, request) {
   const alert = document.getElementById("save-error");
-  if (alert) {
-    alert.setAttribute("role", "alert");
-    alert.hidden = false;
-  }
+  if (!alert) return;
+  failedRequest = request;
+  alert.querySelector("[data-error-text]").textContent = alert.dataset[kind];
+  alert.setAttribute("role", "alert");
+  alert.hidden = false;
 }
+
+export function showSaveError() {
+  showError("save");
+}
+
+function clearError(request) {
+  const alert = document.getElementById("save-error");
+  if (alert && (!failedRequest || failedRequest === request)) alert.hidden = true;
+}
+
+document.addEventListener("click", (event) => {
+  const alert = event.target.closest("#save-error");
+  if (alert && event.target.closest(".btn-close")) alert.hidden = true;
+});
 
 // Sortable instances own their cleanup, regardless of the calling page.
 export function createSortable(element, options) {
@@ -214,10 +234,7 @@ document.addEventListener("htmx:beforeRequest", (event) => {
   form.dispatchEvent(new CustomEvent("mampio:pending", { detail: true }));
 });
 document.addEventListener("htmx:afterRequest", (event) => {
-  if (event.detail.successful) {
-    const alert = document.getElementById("save-error");
-    if (alert) alert.hidden = true;
-  }
+  if (event.detail.successful) clearError(requestKey(event.detail.requestConfig));
   const state = pendingForms.get(event.detail.xhr);
   if (!state) return;
   state.controls?.forEach((control, index) => {
@@ -230,9 +247,18 @@ document.addEventListener("htmx:afterRequest", (event) => {
   state.form.dispatchEvent(new CustomEvent("mampio:pending", { detail: false }));
   pendingForms.delete(event.detail.xhr);
 });
-for (const name of ["htmx:responseError", "htmx:sendError", "htmx:timeout"]) {
+function requestKey({ verb, path }) {
+  return `${verb} ${path}`;
+}
+// A live search fails quietly while typing: the next key press asks again.
+const quietTriggers = ["input", "search", "change"];
+export const requestFailures = ["htmx:responseError", "htmx:sendError", "htmx:timeout"];
+for (const name of requestFailures) {
   document.addEventListener(name, (event) => {
-    if (event.detail.requestConfig?.verb !== "get") showSaveError();
+    const request = event.detail.requestConfig;
+    const load = request.verb === "get";
+    if (load && quietTriggers.includes(request.triggeringEvent?.type)) return;
+    showError(load ? "load" : "save", requestKey(request));
   });
 }
 function clearPrivateHistory() {

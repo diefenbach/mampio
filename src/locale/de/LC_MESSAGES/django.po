@@ -1215,6 +1215,12 @@ msgstr "Deine ungespeicherten Änderungen an der Einkaufsliste verwerfen?"
 msgid "Your changes could not be saved. Please try again."
 msgstr "Deine Änderungen konnten nicht gespeichert werden. Bitte versuche es erneut."
 
+msgid "This could not be loaded. Please try again."
+msgstr "Das konnte nicht geladen werden. Bitte versuche es erneut."
+
+msgid "Copying did not work. Please select the text and copy it yourself."
+msgstr "Das Kopieren hat nicht geklappt. Bitte markiere den Text und kopiere ihn selbst."
+
 msgid "Department"
 msgstr "Abteilung"
 
