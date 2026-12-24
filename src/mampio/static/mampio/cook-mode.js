@@ -24,7 +24,8 @@ if (track) {
   const next = document.querySelector("[data-cook-next]");
   const done = document.querySelector("[data-cook-done]");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  let shown = Number(track.dataset.cookStart);
+  // The step the track rests on or is scrolling to, so that quick clicks and key presses add up.
+  let target = Number(track.dataset.cookStart);
 
   const visibleStep = () => {
     const distances = cards.map((card) => Math.abs(card.offsetLeft - track.scrollLeft));
@@ -32,9 +33,9 @@ if (track) {
   };
 
   const showStep = (number, smooth) => {
-    const card = cards[Math.min(Math.max(number, 1), cards.length) - 1];
+    target = Math.min(Math.max(number, 1), cards.length);
     track.scrollTo({
-      left: card.offsetLeft,
+      left: cards[target - 1].offsetLeft,
       behavior: smooth && !reducedMotion.matches ? "smooth" : "instant",
     });
   };
@@ -55,14 +56,14 @@ if (track) {
   };
 
   const sync = () => {
-    shown = visibleStep();
-    pointTo(previous, shown - 1);
-    pointTo(next, shown + 1);
-    done.hidden = shown < cards.length;
-    history.replaceState(null, "", `?step=${shown}`);
+    target = visibleStep(); // A swipe moves the track without setting the target.
+    pointTo(previous, target - 1);
+    pointTo(next, target + 1);
+    done.hidden = target < cards.length;
+    history.replaceState(null, "", `?step=${target}`);
   };
 
-  showStep(shown, false);
+  showStep(target, false);
   if ("onscrollend" in window) {
     track.addEventListener("scrollend", sync);
   } else {
@@ -75,21 +76,21 @@ if (track) {
 
   previous.addEventListener("click", (event) => {
     event.preventDefault();
-    showStep(shown - 1, true);
+    showStep(target - 1, true);
   });
   next.addEventListener("click", (event) => {
     event.preventDefault();
-    showStep(shown + 1, true);
+    showStep(target + 1, true);
   });
   document.addEventListener("keydown", (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key === "ArrowLeft") {
       event.preventDefault();
-      showStep(shown - 1, true);
+      showStep(target - 1, true);
     }
     if (event.key === "ArrowRight") {
       event.preventDefault();
-      showStep(shown + 1, true);
+      showStep(target + 1, true);
     }
     // The Done key (D in English, F in German, from the button) only works while Done is shown, on the last step.
     if (
