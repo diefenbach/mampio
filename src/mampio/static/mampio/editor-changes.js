@@ -96,11 +96,9 @@ function bindEditorChanges() {
   });
   form.addEventListener("input", update);
   form.addEventListener("change", update);
-  document.addEventListener("click", (event) => {
-    if (
-      form.isConnected &&
-      event.target.closest?.("[data-editor-add], [data-editor-add-proxy], .editor-line button")
-    )
+  // The side bar's buttons sit outside the form. main goes away with the form, and this listener with it.
+  form.closest("main").addEventListener("click", (event) => {
+    if (event.target.closest("[data-editor-add], [data-editor-add-proxy], .editor-line button"))
       setTimeout(update);
   });
   form.addEventListener("mampio:reordered", update);
