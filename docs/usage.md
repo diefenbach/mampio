@@ -105,7 +105,7 @@ The user menu holds **Settings**, **Help** and **Log out**. The settings page ha
 - **Data**: **Import JSON** and **Export JSON**.
 - **API & assistants**: your personal token for the REST API and the MCP server. **Create token** makes one; it is shown masked with **Show** and **Copy**. **Create new token** replaces it: as the card warns, the old token stops working at once, so every assistant and script that used it needs the new one. **Delete token** removes it. A link leads to the [help page](#help), which shows how to connect each client.
 - **Sign-in**: your passkeys, each with a bin icon to remove it (for example when a phone is lost; it asks before removing), a small **Add a passkey** link, and your connected Google and Apple accounts. **Manage connected accounts** lists them with a **Remove** button each, which asks for confirmation; Mampio refuses to remove your last way to sign in when your account has no password. **Signed-in apps** lists every phone signed in to the Mampio app, by device name and date; the sign-out icon signs that device out at once, for example when it is lost.
-- **Account**: your email address, **Log out**, and **Delete account**.
+- **Account**: your email address, **Change email address**, **Log out**, and **Delete account**. An account has one email address: Mampio sends a link to the new one, and it replaces the old one once you open the link; until then you can send the link again or cancel the change.
 
 ## Help
 

@@ -2127,6 +2127,31 @@ msgstr "Passkey hinzufügen"
 msgid "Back to settings"
 msgstr "Zurück zu den Einstellungen"
 
+msgid "Change email address"
+msgstr "E-Mail-Adresse ändern"
+
+msgid "You sign in with this address. A new one replaces it as soon as you confirm it."
+msgstr "Mit dieser Adresse meldest du dich an. Eine neue ersetzt sie, sobald du sie bestätigst."
+
+msgid "Current address"
+msgstr "Aktuelle Adresse"
+
+#, python-format
+msgid "Open the link in the email to %(email)s to finish the change. Until then your current address stays."
+msgstr "Öffne den Link in der E-Mail an %(email)s, um den Wechsel abzuschließen. Bis dahin bleibt deine aktuelle Adresse."
+
+msgid "Send again"
+msgstr "Nochmal senden"
+
+msgid "Cancel change"
+msgstr "Wechsel abbrechen"
+
+msgid "New email address"
+msgstr "Neue E-Mail-Adresse"
+
+msgid "Send confirmation email"
+msgstr "Bestätigungsmail senden"
+
 msgid "Your browser or password manager asks you to confirm with your fingerprint, face or device PIN."
 msgstr "Dein Browser oder Passwortmanager bittet dich, mit Fingerabdruck, Gesicht oder Geräte-PIN zu bestätigen."
 

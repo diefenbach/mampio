@@ -100,6 +100,8 @@ ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_USER_MODEL_USERNAME_FIELD = None
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
 ACCOUNT_UNIQUE_EMAIL = True
+# An account has one email address; a new one replaces it once confirmed (docs/adr/0017-one-email-address-per-account.md).
+ACCOUNT_CHANGE_EMAIL = True
 # "strict" lets the owner of an address sign up although another account holds it unconfirmed. Sign-up and password
 # reset still never tell whether an address has an account.
 ACCOUNT_PREVENT_ENUMERATION = "strict"
