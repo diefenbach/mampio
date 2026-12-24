@@ -142,11 +142,25 @@ def test_the_form_accepts_a_large_phone_photo_and_stores_it_scaled_down_without_
         assert not dict(image.getexif()) and "xmp" not in image.info
 
 
+@pytest.mark.parametrize("image_format", ["JPEG", "PNG"])
+def test_the_form_accepts_a_48_megapixel_photo_and_stores_it_scaled_down(user, client, image_format):
+    size = (8064, 6048)
+    data = photo(size) if image_format == "JPEG" else bitmap(size, "PNG")
+    client.force_login(user)
+
+    response = client.post(reverse("mampio:recipe-create"), {"title": "Soup", "image": upload(data)})
+
+    assert response.status_code == 302, response.context["form"].errors
+    with default_storage.open(Recipe.objects.get(user=user).image.name) as file, Image.open(file) as image:
+        # The phone photo is turned upright.
+        assert (image.format, image.size) == ("WEBP", (1200, 1600) if image_format == "JPEG" else (1600, 1200))
+
+
 @pytest.mark.parametrize(("data", "message"), [
     (padded(photo(), 20 * MEGABYTE + 1), "The image is too large."),
-    (bitmap((8000, 6000), "PNG"), "The image is too large."),
+    (bitmap((8200, 6200), "PNG"), "The image is too large."),
     (bitmap((8, 8), "BMP"), "The file is not a supported image (JPEG, PNG, WebP or GIF)."),
-], ids=["over-20-mb", "over-40-megapixels", "bmp"])
+], ids=["over-20-mb", "over-50-megapixels", "bmp"])
 def test_the_form_refuses_too_large_and_other_files_and_saves_nothing(user, client, data, message):
     client.force_login(user)
 

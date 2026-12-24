@@ -287,7 +287,7 @@ def test_the_allowed_formats_are_accepted(host, image_format):
 
 
 def test_an_image_with_too_many_pixels_is_refused_before_decoding(host):
-    host.body("/bomb.png", picture((8000, 6000), mode="1"))
+    host.body("/bomb.png", picture((8200, 6200), mode="1"))
 
     with pytest.raises(ImageDownloadError, match="too large"):
         download_image("http://images.test/bomb.png")

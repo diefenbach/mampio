@@ -22,7 +22,8 @@ MAX_REDIRECTS = 3
 CONNECT_TIMEOUT = 5.0
 TOTAL_TIMEOUT = 10.0
 MAX_BYTES = 5 * 1024 * 1024
-MAX_PIXELS = 40_000_000
+# Room for 48 megapixel phone photos. Below Pillow's own Image.MAX_IMAGE_PIXELS (89 million), which only warns.
+MAX_PIXELS = 50_000_000
 MAX_SIDE = 1600
 ALLOWED_FORMATS = ("JPEG", "PNG", "WEBP", "GIF")
 _CHUNK = 64 * 1024
@@ -170,6 +171,13 @@ def reencode_image(data: bytes, *, max_side: int = MAX_SIDE, quality: int = 85) 
             if image.width * image.height > MAX_PIXELS:
                 raise ImageDownloadError(_("The image is too large."))
             image.seek(0)
+            if image.mode in ("RGB", "RGBA", "L", "CMYK") and "transparency" not in image.info:
+                # Shrink before the steps below copy the picture: a 48 megapixel one takes about 200 MB per copy.
+                # Palette pictures would lose quality. draft() lets a JPEG be decoded at a fraction of its size (at
+                # least twice the target); thumbnail() alone asks for a square, which a 4:3 photo is too narrow for.
+                shrink = 2 * max_side / max(image.size)
+                image.draft(None, (int(image.width * shrink), int(image.height * shrink)))
+                image.thumbnail((max_side, max_side))
             picture = ImageOps.exif_transpose(image)
             has_alpha = picture.mode in ("RGBA", "LA", "PA") or "transparency" in picture.info
             picture = picture.convert("RGBA" if has_alpha else "RGB")
