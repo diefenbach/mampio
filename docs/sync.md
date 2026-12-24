@@ -254,12 +254,12 @@ Idempotency-Key: 6f1c7a52-3f4e-4a51-9a0e-6d0c1b9e2a11
   status and body and the header `Idempotent-Replayed: true`. This makes a retry after a lost response safe, also for
   `add-item`, which would otherwise add the quantity twice.
 - The same key with a different method, path or body answers HTTP 422 with `code` `idempotency_key_reused`.
-- A repeat that arrives while the first request is still running answers HTTP 409 with `code`
-  `idempotency_in_progress`; retry a moment later.
-- If the server was stopped in the middle of a request, no response is stored and the key answers 409 for **5
-  minutes**; after that a retry with the same key is carried out. In the rare case that the stopped request had
-  already written, the write happens twice (for `add-item`, the quantity is added again).
-- Responses with status 500 or above are not stored, so the write can be retried with the same key.
+- A repeat that arrives while the first request is still running waits for it and gets its response.
+- The write and its response are stored together. If the server fails or is stopped in the middle of a request, either
+  both are there and a retry gets the response, or neither is and a retry is carried out. Retry at once with the same
+  key. One detail can be missing in such a replay: a recipe picture from `image_url`, which is downloaded after the
+  recipe is stored; the changes bring it if it was stored later.
+- A response with status 500 or above normally means that nothing was written; retry with the same key.
 - A key is 1 to 255 visible ASCII characters; anything else answers 400 with `code` `invalid_idempotency_key`.
 - Keys belong to the user: two users never share a key's response. `GET` ignores the header.
 
@@ -298,7 +298,6 @@ The server keeps no versions; it applies writes in the order they arrive.
 | 401 | `unauthorized` | No access token, or it was revoked | Sign in again |
 | 403 | `forbidden` | Not allowed | Drop the write |
 | 404 | `not_found` | The record does not exist or is not the user's (also: was deleted) | Drop the write, remove the record |
-| 409 | `idempotency_in_progress` | The same key is still being processed, or its request was cut off less than 5 minutes ago | Retry later with the same key |
 | 410 | `cursor_expired` | The cursor is older than 90 days | Sync without `since` |
 | 422 | `idempotency_key_reused` | The key was used for another request | Bug in the client; drop the write |
 | 429 | — | Rate limit (120 requests per minute, 5,000 per day per user) | Wait `Retry-After` seconds |

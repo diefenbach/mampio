@@ -136,41 +136,76 @@ def test_keys_belong_to_one_user(client, token, shopping_list, other_user):
     assert their_list.items.get().name == "Milk"
 
 
-def test_a_request_still_running_with_the_key_answers_409(client, user, token, shopping_list):
-    IdempotencyRecord.objects.create(user=user, key=KEY, fingerprint="0" * 64)
+@pytest.mark.parametrize("statement", ['INSERT INTO "shopping_shoppingitem"', 'UPDATE "shopping_idempotencyrecord"'])
+def test_a_request_killed_before_or_after_its_write_leaves_nothing_and_frees_the_key(
+    client, token, shopping_list, statement
+):
+    """gunicorn ends a worker that hits the timeout with SystemExit, wherever the request is at that moment."""
+    def killed(execute, sql, params, many, context):
+        if sql.startswith(statement):
+            raise SystemExit(1)
+        return execute(sql, params, many, context)
 
-    response = add_milk(client, token, shopping_list)
-
-    assert response.status_code == 409
-    assert response.json()["code"] == "idempotency_in_progress"
+    with connection.execute_wrapper(killed), pytest.raises(SystemExit):
+        add_milk(client, token, shopping_list)
     assert not shopping_list.items.exists()
-
-
-def test_a_key_whose_request_was_killed_can_be_used_again_after_five_minutes(client, user, token, shopping_list):
-    """A killed worker never stores a response or releases the key."""
-    IdempotencyRecord.objects.create(user=user, key=KEY, fingerprint="0" * 64,
-                                     created_at=timezone.now() - datetime.timedelta(minutes=6))
-
-    first = add_milk(client, token, shopping_list)
     retry = add_milk(client, token, shopping_list)
 
-    assert first.status_code == retry.status_code == 200
-    assert not first.has_header("Idempotent-Replayed")
-    assert retry["Idempotent-Replayed"] == "true"
+    assert retry.status_code == 200
+    assert not retry.has_header("Idempotent-Replayed")
     assert list(shopping_list.items.values_list("name", "quantity")) == [("Milk", "1 l")]
 
 
-def test_a_key_stays_reserved_for_a_slow_request(client, user, token, shopping_list):
-    IdempotencyRecord.objects.create(user=user, key=KEY, fingerprint="0" * 64,
-                                     created_at=timezone.now() - datetime.timedelta(minutes=4))
+def test_a_reservation_left_by_an_earlier_version_does_not_block_the_key(client, user, token, shopping_list):
+    """Before ADR 0016 a reservation was committed first; a killed request left it without a response."""
+    IdempotencyRecord.objects.create(user=user, key=KEY, fingerprint="0" * 64)
 
-    response = add_milk(client, token, shopping_list)
-
-    assert response.status_code == 409
-    assert not shopping_list.items.exists()
+    assert add_milk(client, token, shopping_list).status_code == 200
+    assert add_milk(client, token, shopping_list)["Idempotent-Replayed"] == "true"
 
 
-def test_a_finished_response_is_still_replayed_after_five_minutes(client, token, shopping_list):
+def create_soup(client, token):
+    return send(client, "post", "/api/v1/recipes/", token,
+                {"title": "Soup", "image_url": "https://example.com/soup.jpg"})
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_request_killed_after_the_commit_is_replayed_not_repeated(client, user, token, fetch_image):
+    """The picture is downloaded after the commit, so a worker can die between the write and its response."""
+    fetch_image.side_effect = SystemExit(1)
+
+    with pytest.raises(SystemExit):
+        create_soup(client, token)
+    retry = create_soup(client, token)
+
+    assert retry.status_code == 201
+    assert retry["Idempotent-Replayed"] == "true"
+    assert retry.json()["id"] == Recipe.objects.get(user=user).pk
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("method, path", [
+    ("post", "/api/v1/recipes/"), ("patch", "/api/v1/recipes/{id}/"), ("post", "/api/v1/recipes/import_json/"),
+])
+def test_a_downloaded_picture_is_in_the_first_response_and_in_its_replay(
+    client, user, token, image_server, method, path
+):
+    recipe = Recipe.objects.create(user=user, title="Old")
+    soup = {"title": "Soup", "image_url": "https://example.com/soup.jpg"}
+    imports = "import" in path
+
+    def write():
+        return send(client, method, path.format(id=recipe.pk), token, [soup] if imports else soup)
+
+    first, retry = write(), write()
+
+    body = first.json()[0] if imports else first.json()
+    assert "/media/recipes/downloaded/" in body["picture_url"]
+    assert retry.json() == first.json()
+    assert image_server.call_count == 1
+
+
+def test_a_finished_response_is_replayed_for_weeks(client, token, shopping_list):
     add_milk(client, token, shopping_list)
     IdempotencyRecord.objects.update(created_at=timezone.now() - datetime.timedelta(days=29))
 

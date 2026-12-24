@@ -412,7 +412,7 @@ class Tombstone(models.Model):
 class IdempotencyRecord(models.Model):
     """The first response to an API write sent with an `Idempotency-Key`, so a retry gets it again (docs/sync.md).
 
-    `status_code` is empty while the first request is still running. Written and read by mampio.api.idempotency;
+    `status_code` is empty only inside the first request's transaction. Written and read by mampio.api.idempotency;
     records older than its RETENTION are removed when the user sends the next key.
     """
 
