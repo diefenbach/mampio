@@ -15,9 +15,8 @@ HELP = reverse_lazy("mampio:help")
 SETTINGS = reverse_lazy("mampio:settings")
 PLACEHOLDER = "&lt;your-token&gt;"
 CLIENT_TABS = [
-    "Claude (web &amp; phone)",
+    "Claude (web, desktop &amp; phone)",
     "Claude Code",
-    "Claude Desktop",
     "Codex",
     "ChatGPT",
     "Other MCP client",
@@ -99,7 +98,6 @@ def test_examples_name_the_real_addresses(client, user):
 
     assert "claude mcp add --transport http mampio https://testserver/mcp" in content
     assert "codex mcp add mampio --url https://testserver/mcp --bearer-token-env-var MAMPIO_TOKEN" in content
-    assert '"mcp-remote",\n        "https://testserver/mcp"' in content
     assert "https://testserver/api/v1/schema/chatgpt/" in content
     assert "https://testserver/api/v1/" in content
 
@@ -124,6 +122,16 @@ def test_claude_on_the_web_opens_first_with_the_url_and_token_to_paste(client, u
     assert copied == re.findall(r'<pre id="([^"]+)"', pane)
 
 
+def test_claude_desktop_uses_the_connector_instead_of_a_local_bridge(client, user):
+    client.force_login(user)
+
+    section = _assistants(client.get(HELP).content.decode())
+
+    assert "then works in the Claude web, desktop and phone apps." in section
+    assert "mcp-remote" not in section
+    assert "claude_desktop_config" not in section
+
+
 def test_help_page_in_german(client, user):
     client.force_login(user)
 
@@ -132,8 +140,9 @@ def test_help_page_in_german(client, user):
 
     assert ">Hilfe</h1>" in content
     assert "KI-Assistenten verbinden" in content
-    assert ">Claude (Web &amp; Handy)</button>" in content
-    assert "Öffne „Einstellungen“ → „Plugins“ → „+“ und wähle „Benutzerdefinierten Konnektor hinzufügen“." in content
+    assert ">Claude (Web, Desktop &amp; Handy)</button>" in content
+    assert "funktioniert dann in den Claude-Apps für Web, Desktop und Handy." in content
+    assert "Öffne „Einstellungen“ → „Plugins“ (oder „Konnektoren“) → „+“ und wähle „Benutzerdefinierten Konnektor hinzufügen“." in content
     assert 'href="https://mampio.com/de/hilfe/claude.html"' in content
     assert "Erstelle oder zeige dein Token in den Einstellungen" in content
 
