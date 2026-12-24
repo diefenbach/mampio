@@ -2118,6 +2118,43 @@ msgstr "Passkey hinzufügen"
 msgid "Back to settings"
 msgstr "Zurück zu den Einstellungen"
 
+msgid "Change email address"
+msgstr "E-Mail-Adresse ändern"
+
+msgid "You sign in with this address. A new one replaces it as soon as you confirm it."
+msgstr "Mit dieser Adresse meldest du dich an. Eine neue ersetzt sie, sobald du sie bestätigst."
+
+msgid "Current address"
+msgstr "Aktuelle Adresse"
+
+#, python-format
+msgid "Open the link in the email to %(email)s to finish the change. Until then your current address stays."
+msgstr "Öffne den Link in der E-Mail an %(email)s, um den Wechsel abzuschließen. Bis dahin bleibt deine aktuelle Adresse."
+
+msgid "Send again"
+msgstr "Nochmal senden"
+
+msgid "Cancel change"
+msgstr "Wechsel abbrechen"
+
+msgid "New email address"
+msgstr "Neue E-Mail-Adresse"
+
+msgid "Send confirmation email"
+msgstr "Bestätigungsmail senden"
+
+msgid "Change password"
+msgstr "Passwort ändern"
+
+msgid "Set password"
+msgstr "Passwort festlegen"
+
+msgid "You sign in with your email address and this password."
+msgstr "Du meldest dich mit deiner E-Mail-Adresse und diesem Passwort an."
+
+msgid "Then you can also sign in with your email address and a password, not only with Google, Apple or a passkey."
+msgstr "Danach kannst du dich auch mit E-Mail-Adresse und Passwort anmelden, nicht nur mit Google, Apple oder einem Passkey."
+
 msgid "Your browser or password manager asks you to confirm with your fingerprint, face or device PIN."
 msgstr "Dein Browser oder Passwortmanager bittet dich, mit Fingerabdruck, Gesicht oder Geräte-PIN zu bestätigen."
 
@@ -2379,3 +2416,58 @@ msgstr "API-Tokens"
 #: src/mampio/templates/account/messages/sign_ins_removed.txt
 msgid "Passkeys and connected Google or Apple accounts have been removed, in case somebody else added them. Sign in with your new password and add yours again in the settings."
 msgstr "Passkeys und verbundene Google- oder Apple-Konten wurden entfernt, falls jemand anderes sie hinzugefügt hat. Melde dich mit deinem neuen Passwort an und füge deine in den Einstellungen wieder hinzu."
+
+# Mails about account changes; the texts are allauth's, whose German translation is formal.
+#, python-format
+msgid "An email was just sent to %(email)s. Please wait a few minutes, then use “Send again”."
+msgstr "An %(email)s ging gerade erst eine E-Mail. Warte bitte ein paar Minuten und klicke dann auf „Nochmal senden“."
+
+msgid "Your password was reset"
+msgstr "Dein Passwort wurde zurückgesetzt"
+
+msgid "You are receiving this mail because the following change was made to your account:"
+msgstr "Du bekommst diese E-Mail, weil dein Konto geändert wurde:"
+
+#, python-format
+msgid "If you do not recognize this change then please take proper security precautions immediately. The change to your account originates from:\n\n- IP address: %(ip)s\n- Browser: %(user_agent)s\n- Date: %(timestamp)s"
+msgstr "Warst du das nicht? Dann setze sofort dein Passwort zurück und prüfe dein Konto. Die Änderung kam von:\n\n- IP-Adresse: %(ip)s\n- Browser: %(user_agent)s\n- Datum: %(timestamp)s"
+
+#, python-format
+msgid "Your email has been changed from %(from_email)s to %(to_email)s."
+msgstr "Deine E-Mail-Adresse wurde von %(from_email)s auf %(to_email)s geändert."
+
+msgid "Email Changed"
+msgstr "E-Mail-Adresse geändert"
+
+msgid "Your password has been reset."
+msgstr "Dein Passwort wurde zurückgesetzt."
+
+#, python-format
+msgid "Email address %(deleted_email)s has been removed from your account."
+msgstr "Die E-Mail-Adresse %(deleted_email)s wurde aus deinem Konto entfernt."
+
+#, python-format
+msgid "A third-party account from %(provider)s has been connected to your account."
+msgstr "Dein Konto ist jetzt mit %(provider)s verbunden."
+
+#, python-format
+msgid "A third-party account from %(provider)s has been disconnected from your account."
+msgstr "Dein Konto ist nicht mehr mit %(provider)s verbunden."
+
+msgid "Third-Party Account Connected"
+msgstr "Konto verbunden"
+
+msgid "Third-Party Account Disconnected"
+msgstr "Verbindung entfernt"
+
+msgid "A new security key has been added."
+msgstr "Ein neuer Passkey wurde hinzugefügt."
+
+msgid "A security key has been removed."
+msgstr "Ein Passkey wurde entfernt."
+
+msgid "Security Key Added"
+msgstr "Passkey hinzugefügt"
+
+msgid "Security Key Removed"
+msgstr "Passkey entfernt"

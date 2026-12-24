@@ -141,10 +141,18 @@
     </div>
   </section>
 
-  <section class="card settings-card" aria-labelledby="settings-account-title">
+  <section class="card settings-card" id="settings-account" aria-labelledby="settings-account-title">
     <div class="card-body settings-card-body">
       <h2 id="settings-account-title" class="settings-card-title"><i class="bi bi-person" aria-hidden="true"></i> {% translate "Account" %}</h2>
-      <p class="text-secondary small mb-3">{{ user.get_username }}</p>
+      <p class="text-secondary small mb-1">{{ user.get_username }}</p>
+      <p class="small mb-3 d-flex flex-wrap column-gap-3 row-gap-1">
+        <a href="{% url 'account_email' %}">{% translate "Change email address" %}</a>
+        {% if user.has_usable_password %}
+          <a href="{% url 'account_change_password' %}">{% translate "Change password" %}</a>
+        {% else %}
+          <a href="{% url 'account_set_password' %}">{% translate "Set password" %}</a>
+        {% endif %}
+      </p>
       <div class="settings-actions">
         <form method="post" action="{% url 'account_logout' %}" data-logout>
           {% csrf_token %}

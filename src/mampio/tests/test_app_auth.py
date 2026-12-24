@@ -166,9 +166,11 @@ def identity_keys(mocker):
     )
 
 
-def id_token(*, issuer: str, audience: str, email: str, subject: str = "sub-1") -> str:
+def id_token(
+    *, issuer: str, audience: str, email: str, subject: str = "sub-1", email_verified: bool = True
+) -> str:
     now = int(time.time())
-    claims = {"iss": issuer, "aud": audience, "sub": subject, "email": email, "email_verified": True,
+    claims = {"iss": issuer, "aud": audience, "sub": subject, "email": email, "email_verified": email_verified,
               "iat": now, "exp": now + 600}
     return jwt.encode(claims, SIGNING_KEY, algorithm="RS256", headers={"kid": "test"})
 

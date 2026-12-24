@@ -40,7 +40,7 @@ A successful sign-in answers HTTP 200 with the signed-in user and, in `meta`, bo
 ```
 
 - **`session_token`** identifies the allauth session. The app needs it only for allauth endpoints (signing out,
-  managing passkeys and email addresses). It expires like a web session (two weeks without use); an expired session
+  managing passkeys and changing the email address). It expires like a web session (two weeks without use); an expired session
   does not sign the device out of the REST API.
 - **`access_token`** is the device's token for `/api/v1/`. It starts with `mpa_`, does not expire, and stays valid
   until the app revokes it (`DELETE /api/v1/auth/token/`), the user signs the device out on the web (Settings →

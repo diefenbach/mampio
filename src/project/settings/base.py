@@ -101,6 +101,13 @@ ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_USER_MODEL_USERNAME_FIELD = None
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
 ACCOUNT_UNIQUE_EMAIL = True
+# An account has one email address; a new one replaces it once confirmed (docs/adr/0017-one-email-address-per-account.md).
+ACCOUNT_CHANGE_EMAIL = True
+# Mail the user when the password, email address, connected accounts or passkeys change; the old address hears of a new one.
+ACCOUNT_EMAIL_NOTIFICATIONS = True
+# "strict" lets the owner of an address sign up although another account holds it unconfirmed. Sign-up and password
+# reset still never tell whether an address has an account.
+ACCOUNT_PREVENT_ENUMERATION = "strict"
 ACCOUNT_EMAIL_VERIFICATION = "mandatory"
 ACCOUNT_CONFIRM_EMAIL_ON_GET = False
 ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True
@@ -110,8 +117,9 @@ ACCOUNT_SESSION_REMEMBER = True
 # most, so that a borrowed session cannot take over the account. The API token does the same (ApiTokenView).
 ACCOUNT_REAUTHENTICATION_REQUIRED = True
 ACCOUNT_EMAIL_SUBJECT_PREFIX = "[Mampio] "
-# Google and Apple verify addresses, so their login may sign in to the account with the same email. An Apple
-# "Hide My Email" relay address matches no account and so creates a new one.
+# Google and Apple verify addresses, so their login may sign in to the account with the same email, if that account
+# confirmed it (accounts.email_ownership). An Apple "Hide My Email" relay address matches no account and
+# so creates a new one.
 SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
 SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
 # A first Google or Apple sign-in stops at the sign-up form, which asks for the age, before it creates an account.
