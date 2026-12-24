@@ -2152,6 +2152,18 @@ msgstr "Neue E-Mail-Adresse"
 msgid "Send confirmation email"
 msgstr "Bestätigungsmail senden"
 
+msgid "Change password"
+msgstr "Passwort ändern"
+
+msgid "Set password"
+msgstr "Passwort festlegen"
+
+msgid "You sign in with your email address and this password."
+msgstr "Du meldest dich mit deiner E-Mail-Adresse und diesem Passwort an."
+
+msgid "Then you can also sign in with your email address and a password, not only with Google, Apple or a passkey."
+msgstr "Danach kannst du dich auch mit E-Mail-Adresse und Passwort anmelden, nicht nur mit Google, Apple oder einem Passkey."
+
 msgid "Your browser or password manager asks you to confirm with your fingerprint, face or device PIN."
 msgstr "Dein Browser oder Passwortmanager bittet dich, mit Fingerabdruck, Gesicht oder Geräte-PIN zu bestätigen."
 
