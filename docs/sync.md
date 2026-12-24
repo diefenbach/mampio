@@ -70,7 +70,8 @@ answers 401 with the pending flow `verify_email`; after confirming in the browse
 the app with email and password. Password reset: `POST /_allauth/app/v1/auth/password/request` with `{"email": ...}`;
 the link opens the web page that sets the new password. A new password, set on the web or in
 the app, ends the access tokens of all devices and their allauth sessions; a change made in the app answers with a new
-`session_token` for this device, which then signs in again for a new access token.
+`session_token` for this device, which then signs in again for a new access token. A reset also
+removes the account's passkeys and connected Google and Apple accounts.
 
 ### Sign in with Apple and Google (native)
 

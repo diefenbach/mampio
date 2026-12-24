@@ -14,6 +14,8 @@ Mampio is for people aged 18 and over. Creating an account asks you to confirm *
 
 A new password, whether you change it or reset it with **Forgot password?**, signs out every other browser and every phone with the Mampio app, and deletes your personal token for assistants and scripts. Create a new token in the [settings](#settings) and sign in again on your phone.
 
+A reset with **Forgot password?** also removes your passkeys, your connected Google and Apple accounts, and an email address you had not confirmed yet, because somebody who got into your account may have added them. Sign in with the new password and add yours again; a Google or Apple account with the same email address connects by itself when you sign in with it.
+
 To add a passkey yourself, use the hint on the [home page](#home-page) or **Add a passkey** in the [settings](#settings). Shortly after signing in this asks only for Face ID or your fingerprint; later, Mampio first asks for your password again, or sends a code to your email address if your account has no password (signed up with Google or Apple only).
 
 ## Home page
