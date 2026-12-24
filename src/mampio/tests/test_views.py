@@ -260,6 +260,19 @@ def test_htmx_item_create_and_toggle(client, user, shopping_list):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(("wanted", "expected"), [("true", True), ("false", False)])
+def test_item_toggle_sets_the_wanted_state_however_often_it_is_sent(client, user, shopping_list, wanted, expected):
+    item = ShoppingItem.objects.create(shopping_list=shopping_list, name="Tofu", checked=not expected)
+    client.force_login(user)
+    for _attempt in range(2):
+        client.post(
+            reverse("mampio:item-toggle", args=[shopping_list.pk, item.pk]), {"checked": wanted}, HTTP_HX_REQUEST="true",
+        )
+        item.refresh_from_db()
+        assert item.checked is expected
+
+
+@pytest.mark.django_db
 def test_item_toggle_requires_and_accepts_csrf_token(client, user, shopping_list):
     item = ShoppingItem.objects.create(shopping_list=shopping_list, name="Tofu")
     csrf_client = Client(enforce_csrf_checks=True)

@@ -6,6 +6,10 @@ import "./editor-side.js";
 import "./editor-changes.js";
 import "./article-suggestions.js";
 
+// What fillDepartment wrote into a select, and the choice it replaced.
+const filledDepartments = new WeakMap();
+
+// Fill the department of a saved article. Any other name keeps the user's choice, or brings it back.
 function fillDepartment(input) {
   const row = input.closest(".editor-line, form");
   const select = row?.querySelector('select[name="department"], select[name$="-department"]');
@@ -14,7 +18,13 @@ function fillDepartment(input) {
   const article = [...document.querySelectorAll("#articles option")].find(
     (option) => option.value.toLocaleLowerCase() === name,
   );
-  select.value = article?.dataset.department ?? "";
+  const filled = filledDepartments.get(select);
+  const chosen = filled?.value === select.value ? filled.chosen : select.value;
+  const value = article?.dataset.department ?? chosen;
+  if (article?.dataset.department) filledDepartments.set(select, { value, chosen });
+  else filledDepartments.delete(select);
+  if (select.value === value) return;
+  select.value = value;
   select.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
@@ -70,6 +80,22 @@ document.addEventListener("htmx:oobAfterSwap", (event) => {
   }
 });
 
+// While an add waits in the queue on #items, its form is not locked yet: ignore a repeated submit.
+const waitingForms = new WeakSet();
+document.addEventListener(
+  "submit",
+  (event) => {
+    if (!event.target.matches("#item-form form")) return;
+    if (waitingForms.has(event.target)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    waitingForms.add(event.target);
+  },
+  true,
+);
+document.addEventListener("htmx:afterRequest", (event) => waitingForms.delete(event.detail.elt));
+
 function syncDepartmentVisibility() {
   const container = document.getElementById("items");
   if (!container) return;
@@ -87,6 +113,20 @@ function bindShoppingList() {
   const itemsContainer = document.getElementById("items");
   if (!itemsContainer || boundLists.has(itemsContainer)) return;
   boundLists.add(itemsContainer);
+  // Send the state the user wants, not a toggle, so tapping a waiting item again does not undo it.
+  itemsContainer.addEventListener("click", (event) => {
+    const item = event.target.closest("button")?.closest(".shopping-item");
+    if (!item) return;
+    globalThis.htmx
+      .ajax("POST", item.dataset.toggleUrl, {
+        source: itemsContainer,
+        event,
+        target: itemsContainer,
+        swap: "innerHTML",
+        values: { checked: !item.classList.contains("checked") },
+      })
+      .catch(() => {}); // mampio.js shows failed saves.
+  });
   const checkedItemsToggle = document.getElementById("toggle-checked-items");
   // The add-item form starts collapsed to its button, unless it shows errors; opening it focuses the name.
   const itemFormPanel = document.querySelector(".item-form-panel");

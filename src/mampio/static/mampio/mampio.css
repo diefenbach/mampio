@@ -1016,6 +1016,10 @@ body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-in
 .footer-egg { position: relative; display: inline-block; cursor: default; outline-offset: 2px; }
 .footer-egg::after { content: attr(data-egg); position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, 4px); opacity: 0; pointer-events: none; padding: 1px 8px; border-radius: 999px; background: var(--ek-sage); color: #fff; font-size: .75rem; font-weight: 600; white-space: nowrap; }
 .footer-egg:hover::after, .footer-egg:focus::after { animation: footer-egg-rise 1.3s ease-out forwards; }
+/* The heart can end its line at the edge of a phone: its sign grows to the left there, so the page never scrolls sideways. */
+@media (max-width: 767.98px) {
+  .footer-egg:last-child::after { left: auto; right: 0; translate: 50%; }
+}
 @keyframes footer-egg-rise { 0% { opacity: 0; transform: translate(-50%, 4px); } 20% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -22px); } }
 @media (prefers-reduced-motion: reduce) {
   @keyframes footer-egg-rise { 0%, 100% { opacity: 0; transform: translate(-50%, -6px); } 20%, 70% { opacity: 1; transform: translate(-50%, -6px); } }
