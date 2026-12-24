@@ -24,7 +24,7 @@ from rest_framework.authtoken.models import Token
 from mampio import mcp_server as server
 from mampio.image_download import ImageDownloadError
 from mampio.models import Recipe
-from mampio.services import create_recipe
+from mampio.services import create_recipe, delete_account, set_owned_recipe_image
 from mampio.tests.test_mcp import authorization_context
 from mampio.tests.test_recipe_editor import editor_data
 
@@ -369,6 +369,53 @@ def test_replacing_or_clearing_an_uploaded_image_deletes_the_old_file(client, us
     assert bool(recipe.image) is (change == "replace")
     if recipe.image:
         assert default_storage.exists(recipe.image.name)
+
+
+@pytest.mark.parametrize("ai_generated", [False, True], ids=["uploaded", "generated"])
+def test_a_picture_from_a_url_deletes_the_uploaded_or_generated_file_it_replaces(
+    api, user, image_server, media_folder, ai_generated
+):
+    recipe = create_recipe(user, title="Soup")
+    old = set_owned_recipe_image(
+        user, recipe_id=recipe.pk, data=image_server.return_value, ai_generated=ai_generated
+    ).image.name
+
+    response = api("patch", reverse("recipe-detail", args=[recipe.pk]), {"image_url": "https://example.com/soup.jpg"})
+
+    assert response.status_code == 200, response.content
+    recipe.refresh_from_db()
+    assert recipe.image.name.startswith("recipes/downloaded/")
+    assert default_storage.exists(recipe.image.name)
+    assert not default_storage.exists(old)
+    delete_account(user)
+    assert [path for path in media_folder.rglob("*") if path.is_file()] == []
+
+
+def test_a_failed_download_keeps_the_uploaded_picture(api, user):
+    recipe = create_recipe(user, title="Soup")
+    old = set_owned_recipe_image(user, recipe_id=recipe.pk, data=upload().read()).image.name
+
+    body = api("patch", reverse("recipe-detail", args=[recipe.pk]), {"image_url": "https://example.com/soup.jpg"}).json()
+
+    assert body["image_download_error"] == FAILED
+    recipe.refresh_from_db()
+    assert recipe.image.name == old
+    assert default_storage.exists(old)
+
+
+def test_a_file_that_cannot_be_deleted_does_not_keep_the_other_files_of_a_deleted_account(user, media_folder, caplog):
+    recipes = [create_recipe(user, title=title) for title in ("Soup", "Stew", "Salad")]
+    paths = [
+        media_folder / set_owned_recipe_image(user, recipe_id=recipe.pk, data=upload().read()).image.name
+        for recipe in recipes
+    ]
+    paths[1].unlink()
+    (paths[1] / "blocked").mkdir(parents=True)  # a folder that is not empty cannot be deleted
+
+    delete_account(user)
+
+    assert [path.exists() for path in paths] == [False, True, False]
+    assert any(record.levelname == "ERROR" and record.exc_info for record in caplog.records)
 
 
 def test_an_editor_save_that_fails_validation_keeps_the_old_file(client, user):

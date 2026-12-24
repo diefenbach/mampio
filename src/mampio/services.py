@@ -883,12 +883,14 @@ def delete_file_on_commit(file: FieldFile | None) -> None:
     """Delete a stored file from its storage once the current transaction commits.
 
     A rollback keeps the file, so the row that still points to it stays valid. Outside a
-    transaction the file is deleted at once. Does nothing for an empty file field.
+    transaction the file is deleted at once. A file that cannot be deleted is logged and does not stop
+    what else runs after the commit, such as deleting the other files of a deleted account. Does nothing
+    for an empty file field.
     """
     if not file or not file.name:
         return
     name, storage = file.name, file.storage
-    transaction.on_commit(lambda: storage.delete(name))
+    transaction.on_commit(lambda: storage.delete(name), robust=True)
 
 
 def _is_downloaded_image(name: str) -> bool:
@@ -901,7 +903,7 @@ def _store_downloaded_image(recipe: Recipe, url: str, image_name: str, data: byt
 
     Only applies when the recipe still exists with the same image URL and image as when the
     download started; otherwise nothing changes and the new file is dropped. The replaced
-    downloaded file is deleted after the commit.
+    file (uploaded, generated or downloaded) is deleted after the commit.
     """
     new_name = ""
     if data is not None:
@@ -915,11 +917,9 @@ def _store_downloaded_image(recipe: Recipe, url: str, image_name: str, data: byt
                 if new_name:
                     recipe.image.storage.delete(new_name)
                 return
-            replaces_download = bool(image_name) and _is_downloaded_image(image_name)
-            if not new_name and not replaces_download:
+            if not new_name and not _is_downloaded_image(image_name):
                 return  # nothing to remove; an uploaded image stays
-            if replaces_download:
-                delete_file_on_commit(current.image)
+            delete_file_on_commit(current.image)
             current.image.name = new_name
             current.image_ai_generated = False
             current.save(update_fields=["image", "image_ai_generated", "updated_at"])
