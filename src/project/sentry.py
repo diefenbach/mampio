@@ -37,8 +37,8 @@ SECRETS = (
 def scrub_event(event: "Event", hint: "Hint") -> "Event":
     """Return the event without secrets and personal data; for Sentry's before_send and before_send_transaction.
 
-    Of the request only method, address without query, and harmless headers stay. In all other texts, such as error
-    messages, log records and breadcrumbs, tokens, secret links, and email addresses are replaced.
+    Of the request only method, address without query, and harmless headers stay; the command line goes. In all other
+    texts, such as error messages, log records and breadcrumbs, tokens, secret links, and email addresses are replaced.
     """
     request = event.get("request")
     if request:
@@ -48,6 +48,8 @@ def scrub_event(event: "Event", hint: "Hint") -> "Event":
             kept["headers"] = {name: value for name, value in headers.items() if name.lower() in REPORTED_HEADERS}
         event["request"] = kept
     event.pop("user", None)
+    # The command line: `manage.py shell -c "..."` would send the whole program the operator typed.
+    event.get("extra", {}).pop("sys.argv", None)
     return _scrub(event)
 
 

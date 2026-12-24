@@ -174,6 +174,18 @@ def test_the_query_of_an_outgoing_request_is_not_reported(sentry, db):
     assert SESSION_TOKEN not in sentry.text()
 
 
+def test_the_command_line_is_not_reported(sentry, db, monkeypatch):
+    """`manage.py shell -c` has a whole program in it, with whatever names and passwords the operator typed."""
+    command = f"User.objects.get(first_name='Annegret').set_password('{PASSWORD}')"
+    monkeypatch.setattr("sys.argv", ["manage.py", "shell", "-c", command])
+
+    send(RequestFactory().get("/fail/"))
+
+    assert sentry.errors()
+    assert PASSWORD not in sentry.text()
+    assert "Annegret" not in sentry.text()
+
+
 def test_the_report_still_says_what_failed_and_where(sentry, db):
     send(RequestFactory().post("/fail/", {"confirmation": PASSWORD}, headers={"User-Agent": "Safari"}))
 
