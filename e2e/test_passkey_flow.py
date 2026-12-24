@@ -78,3 +78,68 @@ def test_the_button_signs_in_with_the_passkey(authenticated_page, virtual_authen
     page.get_by_role("button", name="Sign in with a passkey").click()
 
     expect(page.get_by_role("heading", name="Shopping lists")).to_be_visible()
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+def test_the_sign_in_page_says_when_the_passkey_sign_in_fails(page, live_server):
+    page.route("**/2fa/webauthn/login/", lambda route: route.fulfill(status=500, body="Server error"))
+    page.goto(f"{live_server.url}/accounts/login/")
+    error = page.get_by_role("alert").filter(has_text="Signing in with a passkey did not work.")
+    expect(error).to_be_hidden()
+
+    page.get_by_role("button", name="Sign in with a passkey").click()
+
+    expect(error).to_be_visible()
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+def test_closing_the_browsers_prompt_shows_no_sign_in_error(page, live_server):
+    page.goto(f"{live_server.url}/accounts/login/")
+    page.evaluate(
+        """
+        () => {
+          const reasons = ["SecurityError", "NotAllowedError"];
+          navigator.credentials.get = async (options) => {
+            const reason = options.mediation === "conditional" ? "AbortError" : reasons.shift();
+            throw new DOMException("No passkey.", reason);
+          };
+        }
+        """
+    )
+    error = page.get_by_role("alert").filter(has_text="Signing in with a passkey did not work.")
+    button = page.get_by_role("button", name="Sign in with a passkey")
+    button.click()
+    expect(error).to_be_visible()
+
+    button.click()
+
+    expect(error).to_be_hidden()
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+def test_the_confirm_access_page_says_when_the_passkey_fails(authenticated_page, virtual_authenticator, live_server):
+    page = authenticated_page
+    add_passkey(page, live_server.url)
+    page.goto(f"{live_server.url}/accounts/2fa/webauthn/reauthenticate/")
+    page.evaluate(
+        """
+        () => {
+          const reasons = ["SecurityError", "NotAllowedError"];
+          navigator.credentials.get = async () => {
+            throw new DOMException("No passkey.", reasons.shift());
+          };
+        }
+        """
+    )
+    error = page.get_by_role("alert").filter(has_text="Confirming access with a passkey did not work.")
+    expect(error).to_be_hidden()
+    button = page.get_by_role("button", name="Use a security key")
+
+    button.click()
+    expect(error).to_be_visible()
+
+    button.click()  # The user closes the browser's prompt: no error.
+    expect(error).to_be_hidden()

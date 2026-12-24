@@ -1,3 +1,5 @@
+import { copyText } from "./clipboard.js";
+
 // Settings API card and help page: show or hide the personal token (also inside the connection snippets), copy
 // it, and remember which client's connection instructions were open last. Button labels swap through CSS
 // (data-revealed on the card, data-copied on the button), so no button changes its width.
@@ -16,12 +18,6 @@ function setRevealed(card, revealed) {
   card.toggleAttribute("data-revealed", revealed);
 }
 
-async function copy(button, text) {
-  await navigator.clipboard.writeText(text);
-  button.setAttribute("data-copied", "");
-  setTimeout(() => button.removeAttribute("data-copied"), 1500);
-}
-
 document.addEventListener("click", async (event) => {
   const card = event.target.closest("[data-api-card]");
   if (!card) return;
@@ -31,9 +27,14 @@ document.addEventListener("click", async (event) => {
   }
   const button = event.target.closest("[data-api-copy], [data-api-copy-target]");
   if (!button) return;
-  const text =
-    button.dataset.apiCopy ?? document.getElementById(button.dataset.apiCopyTarget).textContent;
-  await copy(button, text);
+  if (button.dataset.apiCopyTarget) {
+    const snippet = document.getElementById(button.dataset.apiCopyTarget);
+    await copyText(button, snippet.textContent, snippet);
+    return;
+  }
+  // A masked token shows only dots, so there is nothing useful to select.
+  const token = card.hasAttribute("data-revealed") ? card.querySelector("[data-api-token]") : null;
+  await copyText(button, button.dataset.apiCopy, token);
 });
 
 function restoreClient(card) {

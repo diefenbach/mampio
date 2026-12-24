@@ -25,11 +25,13 @@
   {% if passkey_login %}
     {# Submits the hidden form from mfa/webauthn/snippets/login_script.html after the browser's passkey prompt. #}
     <div class="d-grid">
-      <button class="btn btn-outline-secondary" type="submit" form="mfa_login" id="passkey_login" aria-describedby="passkey-login-hint">
+      <button class="btn btn-outline-secondary" type="submit" form="mfa_login" id="passkey_login" data-passkey-action aria-describedby="passkey-login-hint">
         <i class="bi bi-person-lock" aria-hidden="true"></i>
         {% translate "Sign in with a passkey" %}
       </button>
     </div>
     <p class="form-text text-center mt-1 mb-0" id="passkey-login-hint">{% translate "Face ID, fingerprint or device lock" %}</p>
+    <div class="alert alert-danger mt-3" role="alert" data-passkey-error hidden>{% translate "Signing in with a passkey did not work. Please try again, or sign in another way." %}</div>
+    <div class="text-center">{% include "mampio/components/passkey_unsupported.html" %}</div>
   {% endif %}
 {% endif %}

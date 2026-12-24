@@ -1,0 +1,4 @@
+{% comment %}Explains a missing or disabled passkey action in a browser without WebAuthn; passkey-support.js shows it.{% endcomment %}
+{% load i18n static %}
+<p class="text-secondary small mb-3" data-passkey-unsupported hidden>{% translate "This browser does not support passkeys." %}</p>
+<script type="module" src="{% static 'mampio/passkey-support.js' %}"></script>

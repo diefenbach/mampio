@@ -20,6 +20,7 @@ async function offerPasskeys() {
     credentialInput.value = JSON.stringify(credential);
     form.submit();
   } catch (error) {
+    // Stays silent on the page: this offer runs in the background, without the user having asked for a passkey.
     if (error.name !== "AbortError") console.error(error);
   }
 }
