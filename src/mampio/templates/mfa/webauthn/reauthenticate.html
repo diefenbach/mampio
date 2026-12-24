@@ -1,0 +1,6 @@
+{% extends "mfa/webauthn/reauthenticate.html" %}
+{% comment %}allauth's page for confirming access with a passkey, plus the explanation for browsers without WebAuthn.{% endcomment %}
+{% block reauthenticate_content %}
+{{ block.super }}
+{% include "mampio/components/passkey_unsupported.html" %}
+{% endblock reauthenticate_content %}

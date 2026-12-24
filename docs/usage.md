@@ -12,7 +12,7 @@ Mampio is for people aged 18 and over. Creating an account asks you to confirm *
 - Where the browser supports it, clicking into the email field also lists your saved passkeys; picking one signs you in at once.
 - Right after you sign in with your password, browsers that can (such as Safari 18, Chrome 136, or a password manager like 1Password) may offer to save a passkey for Mampio, or save one quietly. Nothing changes where they cannot.
 
-To add a passkey yourself, use the hint on the [home page](#home-page) or **Add a passkey** in the [settings](#settings). Shortly after signing in this asks only for Face ID or your fingerprint; later, Mampio first asks for your password again, or sends a code to your email address if your account has no password (signed up with Google or Apple only).
+To add a passkey yourself, use the hint on the [home page](#home-page) or **Add a passkey** in the [settings](#settings). Shortly after signing in this asks only for Face ID or your fingerprint; later, Mampio first asks for your password again, or sends a code to your email address if your account has no password (signed up with Google or Apple only). In a browser that does not support passkeys, Mampio says so instead of offering them.
 
 ## Home page
 

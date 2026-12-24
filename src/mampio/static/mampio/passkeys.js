@@ -29,8 +29,9 @@ async function createPasskey(url, csrf, mediation, signal) {
 }
 
 async function upgradeQuietly(marker) {
+  if (!supported) return;
   const capabilities = await PublicKeyCredential.getClientCapabilities?.();
-  if (!supported || !capabilities?.conditionalCreate) return;
+  if (!capabilities?.conditionalCreate) return;
   try {
     const response = await createPasskey(
       marker.dataset.passkeyUpgrade,
@@ -61,6 +62,9 @@ async function addWithOneClick(link) {
     console.error(error);
   }
 }
+
+// A browser without WebAuthn has no use for the hint; the settings explain why (passkey-support.js).
+if (!window.PublicKeyCredential) document.getElementById("passkey-hint")?.remove();
 
 const marker = document.querySelector("[data-passkey-upgrade]");
 if (marker) upgradeQuietly(marker);
