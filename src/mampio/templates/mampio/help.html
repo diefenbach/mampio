@@ -23,9 +23,8 @@
 
       {% partialdef copy_button %}<button class="btn btn-sm btn-outline-secondary api-snippet-copy" type="button" data-api-copy-target="{{ snippet_id }}" aria-label="{% translate 'Copy' %}"><i class="bi bi-clipboard" aria-hidden="true"></i> <span class="api-swap"><span data-label-copy>{% translate "Copy" %}</span><span data-label-copied>{% translate "Copied" %}</span></span></button>{% endpartialdef %}
       <ul class="nav nav-pills api-client-tabs mb-3" role="tablist">
-        <li class="nav-item" role="presentation"><button class="nav-link active" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-claude-web" data-api-client="claude-web" aria-controls="api-client-claude-web" aria-selected="true">{% translate "Claude (web &amp; phone)" %}</button></li>
+        <li class="nav-item" role="presentation"><button class="nav-link active" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-claude-web" data-api-client="claude-web" aria-controls="api-client-claude-web" aria-selected="true">{% translate "Claude (web, desktop &amp; phone)" %}</button></li>
         <li class="nav-item" role="presentation"><button class="nav-link" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-claude-code" data-api-client="claude-code" aria-controls="api-client-claude-code" aria-selected="false">Claude Code</button></li>
-        <li class="nav-item" role="presentation"><button class="nav-link" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-claude-desktop" data-api-client="claude-desktop" aria-controls="api-client-claude-desktop" aria-selected="false">Claude Desktop</button></li>
         <li class="nav-item" role="presentation"><button class="nav-link" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-codex" data-api-client="codex" aria-controls="api-client-codex" aria-selected="false">Codex</button></li>
         <li class="nav-item" role="presentation"><button class="nav-link" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-chatgpt" data-api-client="chatgpt" aria-controls="api-client-chatgpt" aria-selected="false">ChatGPT</button></li>
         <li class="nav-item" role="presentation"><button class="nav-link" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-mcp" data-api-client="mcp" aria-controls="api-client-mcp" aria-selected="false">{% translate "Other MCP client" %}</button></li>
@@ -33,9 +32,9 @@
       </ul>
       <div class="tab-content small">
         <div class="tab-pane fade show active" id="api-client-claude-web" role="tabpanel" tabindex="0">
-          <p class="mb-2">{% translate "Add Mampio as a custom connector, in the Claude app on your phone or on claude.ai in the browser." %}</p>
+          <p class="mb-2">{% translate "Add Mampio as a custom connector, on claude.ai in the browser or in the Claude app on your computer or phone." %}</p>
           <ol class="api-steps">
-            <li>{% translate "Open Settings → Plugins → + and choose Add custom connector." %}</li>
+            <li>{% translate "Open Settings → Plugins (or Connectors) → + and choose Add custom connector." %}</li>
             <li>
               {% translate "Enter this server URL and continue. The name Mampio is filled in for you." %}
               <div class="api-snippet mt-1">
@@ -53,8 +52,8 @@
             </li>
             <li>{% translate "Choose Add." %}</li>
           </ol>
-          <p class="mb-2">{% translate "You add it only once: the connector belongs to your Claude account and then works on the web and in the phone apps." %}</p>
-          <p class="mb-0">{% translate "Claude's Free plan allows one custom connector. If the dialog offers no API key, use Claude Desktop instead (see its tab)." %}</p>
+          <p class="mb-2">{% translate "You add it only once: the connector belongs to your Claude account and then works in the Claude web, desktop and phone apps." %}</p>
+          <p class="mb-0">{% translate "Claude's Free plan allows one custom connector." %}</p>
           {% if generated_picture_limit %}<p class="mt-2 mb-0">{% blocktranslate with limit=generated_picture_limit trimmed %}Claude cannot generate pictures itself. When you ask it for a picture of a recipe, Mampio generates one with Google Gemini and saves it, marked as AI-generated, up to {{ limit }} a day per account.{% endblocktranslate %}</p>{% endif %}
           <div class="d-flex flex-wrap gap-3 mt-2">
             <a href="{{ claude_guide_url }}" target="_blank" rel="noopener">{% translate "Step-by-step guide" %} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
@@ -69,35 +68,6 @@
             {% with snippet_id="api-snippet-claude-code" %}{% partial copy_button %}{% endwith %}
           </div>
           <p class="mt-2 mb-0"><a href="https://docs.mampio.com/mcp.html" target="_blank" rel="noopener">{% translate "MCP documentation" %} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></p>
-        </div>
-
-        <div class="tab-pane fade" id="api-client-claude-desktop" role="tabpanel" tabindex="0">
-          <p class="mb-2">{% translate "Claude Desktop connects through the mcp-remote bridge, which needs Node.js. Add this to claude_desktop_config.json and restart Claude Desktop." %}</p>
-          <div class="api-snippet">
-            <pre id="api-snippet-claude-desktop"><code>{
-  "mcpServers": {
-    "mampio": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "mcp-remote",
-        "{{ mcp_url }}",
-        "--header",
-        "Authorization:${AUTH_HEADER}"
-      ],
-      "env": {
-        "AUTH_HEADER": "Bearer <span data-api-token-slot>&lt;your-token&gt;</span>"
-      }
-    }
-  }
-}</code></pre>
-            {% with snippet_id="api-snippet-claude-desktop" %}{% partial copy_button %}{% endwith %}
-          </div>
-          <dl class="api-facts mt-2">
-            <dt>macOS</dt><dd><code>~/Library/Application Support/Claude/claude_desktop_config.json</code></dd>
-            <dt>Windows</dt><dd><code>%APPDATA%\Claude\claude_desktop_config.json</code></dd>
-          </dl>
-          <p class="mb-0"><a href="https://docs.mampio.com/mcp.html" target="_blank" rel="noopener">{% translate "MCP documentation" %} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></p>
         </div>
 
         <div class="tab-pane fade" id="api-client-codex" role="tabpanel" tabindex="0">
