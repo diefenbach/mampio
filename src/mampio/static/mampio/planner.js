@@ -31,6 +31,18 @@ function matchRecipe(recipe, terms) {
   return hits;
 }
 
+// A meal row swapped in later can offer a recipe created after the page loaded; it is found by its title only.
+function recipeDataFor(option) {
+  return (
+    recipeDataById.get(option.value) ?? {
+      title: option.textContent.toLocaleLowerCase(),
+      description: "",
+      ingredients: [],
+      pictureUrl: "",
+    }
+  );
+}
+
 function enhanceRecipeField(field) {
   const select = field.querySelector("select");
   const input = field.querySelector(".recipe-search");
@@ -61,7 +73,7 @@ function enhanceRecipeField(field) {
     const terms = input.value.toLocaleLowerCase().split(/\s+/).filter(Boolean);
     const ingredientHits = new Map();
     const matches = findSuggestions(recipes, (option) => {
-      const hits = matchRecipe(recipeDataById.get(option.value), terms);
+      const hits = matchRecipe(recipeDataFor(option), terms);
       if (hits) ingredientHits.set(option.value, hits);
       return hits !== null;
     });
@@ -91,7 +103,7 @@ function enhanceRecipeField(field) {
           },
           { once: true },
         );
-        picture.src = recipeDataById.get(option.value).pictureUrl || placeholderPicture;
+        picture.src = recipeDataFor(option).pictureUrl || placeholderPicture;
         const title = document.createElement("span");
         title.className = "recipe-suggestion-title";
         title.textContent = option.textContent;

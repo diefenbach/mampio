@@ -9,7 +9,7 @@
       <span class="d-none d-md-inline">{% translate "Back" %}</span>
     </a>
     <h1 class="h2 mb-4">{% if object %}{% translate "Edit recipe" %}{% else %}{% translate "New recipe" %}{% endif %}</h1>
-    <form id="recipe-create-form" data-bound="{{ form.is_bound|yesno:'true,false' }}" data-discard-message="{% translate 'Discard what you entered?' %}" method="post" enctype="multipart/form-data" class="card shadow-sm">
+    <form id="recipe-create-form" data-editor-form data-bound="{{ form.is_bound|yesno:'true,false' }}" data-discard-message="{% translate 'Discard what you entered?' %}" method="post" enctype="multipart/form-data" class="card shadow-sm">
       <div class="card-body">
         {% csrf_token %}
         <div class="row">

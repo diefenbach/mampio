@@ -470,13 +470,16 @@ class ItemToggleView(LoginRequiredMixin, View):
     """Mark one item completed or open again."""
 
     def post(self, request, list_pk, pk):
-        """Toggle the item's checked state; HTMX gets the regrouped items (completed items move down),
-        others are redirected to the list.
+        """Set the item's checked state to `checked` ("true" or "false"), or toggle it when that is missing.
+
+        Sending the wanted state makes a repeated tap harmless. HTMX gets the regrouped items
+        (completed items move down), others are redirected to the list.
         """
         item = get_object_or_404(
             ShoppingItem, pk=pk, shopping_list__pk=list_pk, shopping_list__user=request.user
         )
-        item.checked = not item.checked
+        wanted = request.POST.get("checked")
+        item.checked = not item.checked if wanted is None else wanted == "true"
         item.save(update_fields=["checked", "updated_at"])
         if request.headers.get("HX-Request"):
             return render(
