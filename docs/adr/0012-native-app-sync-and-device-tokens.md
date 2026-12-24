@@ -1,7 +1,8 @@
 # 0012. Native app: headless sign-in, device tokens and sync over the REST API
 
 **Status:** Accepted, 2026-12-17. Supersedes the "one token per user" part of
-[0005](0005-personal-api-token.md) for app devices.
+[0005](0005-personal-api-token.md) for app devices. The "Idempotency keys" part is superseded by
+[0016](0016-idempotency-in-one-transaction-and-owner-lock.md).
 
 ## Context
 
