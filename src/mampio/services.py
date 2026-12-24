@@ -997,8 +997,8 @@ def check_image_size(size: int) -> None:
         raise ServiceError(_("The image is too large."), field="image")
 
 
-def _reencoded_upload(data: bytes) -> bytes:
-    """Return uploaded image data as WebP; ServiceError (field "image") when too large or not an image."""
+def reencoded_upload(data: bytes) -> bytes:
+    """Return uploaded image data as WebP without metadata; ServiceError (field "image") when too large or not an image."""
     check_image_size(len(data))
     try:
         return reencode_image(data)
@@ -1020,7 +1020,7 @@ def set_owned_recipe_image(user: User, *, recipe_id: int, data: bytes, ai_genera
     ids and ServiceError (field "image") for data that is too large or not an image.
     """
     _owned_record(user.recipes, recipe_id, _("Recipe not found."))
-    webp = _reencoded_upload(data)  # outside the row lock: decoding can take a moment
+    webp = reencoded_upload(data)  # outside the row lock: decoding can take a moment
     with transaction.atomic():
         recipe = _owned_record(
             user.recipes.select_for_update().prefetch_related("ingredients", "steps"), recipe_id,

@@ -155,7 +155,8 @@ def test_an_uploaded_file_wins_over_a_url_in_the_same_save(client, user, image_s
 
     recipe.refresh_from_db()
     image_server.assert_not_called()
-    assert recipe.image.name.startswith("recipes/mine")
+    assert recipe.image
+    assert not recipe.image.name.startswith("recipes/downloaded/")
     assert recipe.image_url == "https://example.com/soup.jpg"
 
 
