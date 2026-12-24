@@ -1,4 +1,4 @@
-"""Browser tests that a failed action tells the user: loads, saves and warnings."""
+"""Browser tests that a failed action tells the user: loads, saves, servings and warnings."""
 
 import pytest
 from playwright.sync_api import expect
@@ -107,6 +107,25 @@ def test_a_failed_live_search_stays_quiet(authenticated_page, user, live_server)
         page.locator("#recipe-search").press_sequentially("cu")
 
     page.wait_for_timeout(200)
+    expect(page.get_by_role("alert")).to_have_count(0)
+
+
+@pytest.mark.parametrize("failure", [500, "offline"])
+def test_failed_servings_request_does_not_count(authenticated_page, user, live_server, failure):
+    recipe = create_recipe(user, title="Curry", servings=4, ingredients=[{"name": "Tofu", "quantity": "400 g"}])
+    page = authenticated_page
+    page.goto(f"{live_server.url}/recipes/{recipe.pk}/")
+    page.route("**/?servings=*", lambda route: fail(route, failure))
+    more = page.get_by_role("link", name="More servings", exact=True)
+    more.click()
+    expect(page.get_by_role("alert")).to_contain_text(LOAD_FAILED)
+    expect(page.locator(".servings-count")).to_have_text("4")
+    page.unroute("**/?servings=*")
+
+    more.click()
+
+    expect(page.locator(".servings-count")).to_have_text("5")
+    expect(page.locator("#ingredients")).to_contain_text("500 g")
     expect(page.get_by_role("alert")).to_have_count(0)
 
 
