@@ -18,6 +18,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
+    # Its table is empty: accounts.ApiToken replaced it. Installed only so that accounts.0007 can read old tokens.
     "rest_framework.authtoken",
     "drf_spectacular",
     "drf_spectacular_sidecar",

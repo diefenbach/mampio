@@ -38,10 +38,9 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StrictBool, 
 from django.http import HttpRequest
 from django.utils import timezone
 from django.utils.translation import gettext as _
-from rest_framework.authentication import TokenAuthentication
-from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.request import Request
 from rest_framework.views import APIView
+from accounts.models import ApiToken
 from mampio.models import MealPlanEntry, Recipe, ShoppingList
 from mampio.errors import ServiceError
 from mampio.image_download import ImageDownloadError, reencode_image
@@ -411,10 +410,9 @@ def user_from_authorization(authorization: str | None) -> User:
     key = key.strip()
     if not key:
         raise ToolError(message)
-    try:
-        user, _token = TokenAuthentication().authenticate_credentials(key)
-    except AuthenticationFailed:
-        raise ToolError("The Mampio token is invalid.") from None
+    user = ApiToken.user_for_key(key)
+    if user is None:
+        raise ToolError("The Mampio token is invalid.")
     wait = _seconds_until_allowed(user)
     if wait is not None:
         raise ToolError(f"Too many requests, try again in {wait} seconds.")

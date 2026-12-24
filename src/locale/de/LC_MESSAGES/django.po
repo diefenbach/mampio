@@ -1862,12 +1862,6 @@ msgstr "Feedback"
 msgid "API & assistants"
 msgstr "API & Assistenten"
 
-msgid "Show"
-msgstr "Anzeigen"
-
-msgid "Hide"
-msgstr "Verbergen"
-
 msgid "Copy"
 msgstr "Kopieren"
 
@@ -2017,17 +2011,8 @@ msgstr ""
 "speichern oder deine Woche zu planen. Assistenten nutzen MCP; deine eigenen "
 "Skripte können die REST-API nutzen."
 
-msgid "Your token:"
-msgstr "Dein Token:"
-
-msgid "Manage it in Settings"
-msgstr "In den Einstellungen verwalten"
-
-msgid "Show the token to put it into the instructions below."
-msgstr "Zeige das Token an, um es in die Anleitungen unten einzusetzen."
-
-msgid "Create or show your token in Settings"
-msgstr "Erstelle oder zeige dein Token in den Einstellungen"
+msgid "Create your token in Settings"
+msgstr "Erstelle dein Token in den Einstellungen"
 
 msgid "How to connect Claude, ChatGPT and others:"
 msgstr "So verbindest du Claude, ChatGPT und andere:"
@@ -2351,6 +2336,27 @@ msgstr "Dein Passwort wurde festgelegt."
 msgid "Other browsers, apps and assistants have been signed out. Create a new token in the settings to reconnect an assistant."
 msgstr "Andere Browser, Apps und Assistenten wurden abgemeldet. Erstelle in den Einstellungen ein neues Token, um einen Assistenten wieder zu verbinden."
 
-#: src/mampio/templates/mampio/components/api_token_value.html
-msgid "To show it, you briefly confirm that it is you."
-msgstr "Zum Anzeigen bestätigst du kurz, dass du es bist."
+#: src/mampio/templates/mampio/settings.html
+msgid "This is your new token. Copy it now: Mampio shows it only this once."
+msgstr "Das ist dein neues Token. Kopiere es jetzt: Mampio zeigt es nur dieses eine Mal."
+
+#: src/mampio/templates/mampio/settings.html
+#, python-format
+msgid "You have a token, created on %(date)s. It was shown only then; if you no longer have it, create a new one."
+msgstr "Du hast ein Token, erstellt am %(date)s. Es wurde nur damals angezeigt; hast du es nicht mehr, erstelle ein neues."
+
+#: src/mampio/templates/mampio/help.html
+msgid "Replace <your-token> with your token. Mampio showed it when you created it and cannot show it again."
+msgstr "Ersetze <your-token> durch dein Token. Mampio hat es beim Erstellen angezeigt und kann es nicht noch einmal zeigen."
+
+#: src/mampio/templates/mampio/help.html
+msgid "Create a new token in Settings"
+msgstr "Erstelle ein neues Token in den Einstellungen"
+
+#: src/accounts/models.py
+msgid "API token"
+msgstr "API-Token"
+
+#: src/accounts/models.py
+msgid "API tokens"
+msgstr "API-Tokens"

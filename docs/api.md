@@ -2,11 +2,7 @@
 
 Base path: `/api/v1/`. Authentication is `Authorization: Bearer <token>` (RFC 6750). The older `Token <token>` scheme is no longer accepted. Every list, recipe, and meal-plan query is limited to the token owner.
 
-Each user creates, replaces and deletes their own token under **Settings → API & assistants** in the web app (see {doc}`usage`); a user has at most one token, and replacing it stops the old one at once. The same token works for the MCP server. Operators can still create one from the command line:
-
-```sh
-uv run --env-file .env python src/manage.py drf_create_token <email>
-```
+Each user creates, replaces and deletes their own token under **Settings → API & assistants** in the web app (see {doc}`usage`); a user has at most one token, and replacing it stops the old one at once. Mampio stores only a hash of the token and shows the token itself once, right after creating it. The same token works for the MCP server.
 
 The native app does not use this token. Each device that signs in through the app gets its own access token (starting with `mpa_`), sent the same way; it works only for the REST API, not for MCP. Writes accept an `Idempotency-Key` header so a retry is not carried out twice, and `GET /api/v1/sync/changes/` returns what changed since the last sync. {doc}`sync` describes the sign-in, the tokens, the change feed and the idempotency keys.
 

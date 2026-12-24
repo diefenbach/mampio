@@ -9,12 +9,12 @@ from django.contrib.auth.hashers import make_password
 from django.test import Client
 from django.urls import reverse
 from mcp.server.mcpserver.exceptions import ToolError
-from rest_framework.authtoken.models import Token
 
 from accounts.models import DeviceToken
 from mampio.mcp_server import user_from_authorization
 from mampio.tests.language import browser_language
 from mampio.tests.test_app_auth import APP, api_get, app_post, sign_in
+from mampio.tests.tokens import token_for
 
 pytestmark = pytest.mark.django_db
 
@@ -25,7 +25,7 @@ class Access:
     """Everything a user is signed in with: both kinds of token, another browser and the app's session."""
 
     def __init__(self, user):
-        self.personal = Token.objects.create(user=user).key
+        self.personal = token_for(user).key
         meta = sign_in(Client(), email=user.email).json()["meta"]
         self.device, self.app_session = meta["access_token"], meta["session_token"]
         self.browser = Client()
@@ -128,7 +128,7 @@ def test_a_refused_password_change_ends_nothing(client, user):
 
 def test_signing_in_with_an_outdated_password_hash_keeps_the_tokens(client, user):
     """Django stores a stronger hash of the same password then; that is not a new password."""
-    personal = Token.objects.create(user=user)
+    personal = token_for(user)
     DeviceToken.issue(user)
     outdated = make_password("test-password", hasher="pbkdf2_sha1")
     get_user_model().objects.filter(pk=user.pk).update(password=outdated)
@@ -137,7 +137,7 @@ def test_signing_in_with_an_outdated_password_hash_keeps_the_tokens(client, user
 
     user.refresh_from_db()
     assert user.password != outdated
-    assert Token.objects.get(user=user) == personal
+    assert api_get(Client(), personal.key).status_code == 200
     assert user.device_tokens.count() == 1
 
 

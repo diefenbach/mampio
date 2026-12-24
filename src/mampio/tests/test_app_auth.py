@@ -10,7 +10,6 @@ from allauth.account.models import EmailAddress
 from cryptography.hazmat.primitives.asymmetric import rsa
 from django.contrib.auth import get_user_model
 from django.test import Client
-from rest_framework.authtoken.models import Token
 
 from accounts.models import DeviceToken
 from mampio.models import ShoppingList
@@ -18,6 +17,7 @@ from mampio.tests.conftest import verified_user
 from mampio.tests.passkeys import SoftPasskey
 from mampio.tests.test_passkeys import PASSWORD, add_passkey, browser, confirm_with_password
 from project.settings.base import apple_provider_from_environment, google_provider_from_environment
+from mampio.tests.tokens import token_for
 
 pytestmark = pytest.mark.django_db
 
@@ -59,7 +59,7 @@ def test_password_sign_in_gives_the_device_an_access_token_for_the_api(client, u
 
 
 def test_each_device_has_its_own_token_and_the_personal_token_keeps_working(client, user):
-    personal = Token.objects.create(user=user)
+    personal = token_for(user)
 
     phone = sign_in(Client()).json()["meta"]["access_token"]
     tablet = sign_in(Client()).json()["meta"]["access_token"]
@@ -117,7 +117,7 @@ def test_revoking_the_token_signs_out_only_this_device(client, user):
 
 
 def test_revoking_needs_a_device_token_and_keeps_the_personal_token(client, user):
-    personal = Token.objects.create(user=user)
+    personal = token_for(user)
 
     response = client.delete(REVOKE, headers={"Authorization": f"Bearer {personal.key}"})
 

@@ -75,7 +75,7 @@ The app's client IDs are only added when the web sign-in of that provider is con
 
 ## MCP locally
 
-`bin/run` starts the MCP server next to the app at `http://127.0.0.1:8051/mcp`. Create a token with `drf_create_token` and send it as `Authorization: Bearer <token>`. See {doc}`mcp`.
+`bin/run` starts the MCP server next to the app at `http://127.0.0.1:8051/mcp`. Create a token in the settings of the web app and send it as `Authorization: Bearer <token>`. See {doc}`mcp`.
 
 ## Production
 

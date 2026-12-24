@@ -1,14 +1,13 @@
 """The help page: signed-in only, reached from the user menu, and its first section on connecting an AI assistant
-or a script, with the token in the examples only once it is revealed."""
+or a script, with a placeholder for the token in the examples."""
 
 import re
 
 import pytest
 from django.urls import reverse, reverse_lazy
-from rest_framework.authtoken.models import Token
 
-from mampio.tests.conftest import sign_in_with_password
 from mampio.tests.language import browser_language
+from mampio.tests.tokens import token_for
 
 pytestmark = pytest.mark.django_db
 
@@ -71,26 +70,22 @@ def test_without_a_token_the_examples_show_a_placeholder_and_link_to_the_setting
 
     assert "Replace &lt;your-token&gt; with your token once you have created one." in section
     assert f'href="{SETTINGS}#settings-api"' in section
-    assert "Create or show your token in Settings" in section
-    assert "data-api-token=" not in section
+    assert "Create your token in Settings" in section
 
 
-def test_with_a_token_the_examples_hold_it_only_once_revealed(client, user, other_user):
-    key = Token.objects.create(user=user).key
-    other = Token.objects.create(user=other_user).key
-    sign_in_with_password(client, user)
+def test_with_a_token_the_examples_keep_the_placeholder_and_say_why(client, user):
+    key = token_for(user).key
+    client.force_login(user)
 
     content = client.get(HELP).content.decode()
 
     section = _assistants(content)
-    snippets = _snippets(section)
-    assert all(key not in snippet for snippet in snippets)
-    assert all(PLACEHOLDER in snippet for snippet in snippets if "Authorization" in snippet or "TOKEN=" in snippet)
-    # The token waits, masked, for the Show button; the page never holds another user's token.
-    assert f'data-api-token="{key}"' in section
-    assert "data-revealed" not in section
-    assert other not in content
+    assert key not in content
+    assert "Mampio showed it when you created it and cannot show it again." in section
+    assert "Create a new token in Settings" in section
     assert f'href="{SETTINGS}#settings-api"' in section
+    snippets = _snippets(section)
+    assert all(PLACEHOLDER in snippet for snippet in snippets if "Authorization" in snippet or "TOKEN=" in snippet)
 
 
 def test_examples_name_the_real_addresses(client, user):
@@ -119,7 +114,7 @@ def test_claude_on_the_web_opens_first_with_the_url_and_token_to_paste(client, u
         "https://testserver/mcp",
         PLACEHOLDER,
     ]
-    assert f"<code><span data-api-token-slot>{PLACEHOLDER}</span></code>" in pane
+    assert f"<code>{PLACEHOLDER}</code>" in pane
     assert 'href="https://mampio.com/help/claude.html"' in pane
     copied = re.findall(r'data-api-copy-target="([^"]+)"', pane)
     assert copied == re.findall(r'<pre id="([^"]+)"', pane)
@@ -136,7 +131,7 @@ def test_help_page_in_german(client, user):
     assert ">Claude (Web &amp; Handy)</button>" in content
     assert "Öffne „Einstellungen“ → „Plugins“ → „+“ und wähle „Benutzerdefinierten Konnektor hinzufügen“." in content
     assert 'href="https://mampio.com/de/hilfe/claude.html"' in content
-    assert "Erstelle oder zeige dein Token in den Einstellungen" in content
+    assert "Erstelle dein Token in den Einstellungen" in content
 
 
 def _shortcuts(content: str) -> dict[str, list[tuple[list[str], str]]]:

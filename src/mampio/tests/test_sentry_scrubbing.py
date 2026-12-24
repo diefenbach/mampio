@@ -17,13 +17,13 @@ from django.http import HttpRequest, HttpResponse
 from django.test import RequestFactory
 from django.urls import path
 from django.views.decorators.csrf import csrf_exempt
-from rest_framework.authtoken.models import Token
 from sentry_sdk.envelope import Envelope
 from sentry_sdk.transport import Transport
 
 from accounts.models import DeviceToken
 from mampio.tests.test_settings import _production_environment
 from project import urls as project_urls
+from mampio.tests.tokens import token_for
 
 PASSWORD = "correct-horse-battery"
 COOKIE = "cookie-value-1234567890"
@@ -117,7 +117,7 @@ def send(request: HttpRequest) -> None:
 
 
 def test_a_failed_request_reports_no_secret_and_no_personal_data(sentry, user):
-    personal, device = Token.objects.create(user=user).key, DeviceToken.issue(user)
+    personal, device = token_for(user).key, DeviceToken.issue(user)
 
     for token in (personal, device):
         send(RequestFactory().post(

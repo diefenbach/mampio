@@ -9,20 +9,20 @@ import pytest
 from asgiref.sync import async_to_sync
 from mcp.types import CallToolResult, ImageContent, TextContent
 from PIL import Image
-from rest_framework.authtoken.models import Token
 
 from mampio import mcp_server as server
 from mampio.models import Recipe
 from mampio.services import create_recipe, set_owned_recipe_image
 from mampio.tests.gemini import png
 from mampio.tests.test_mcp import authorization_context
+from mampio.tests.tokens import token_for
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
 
 def get_recipe(user, recipe: Recipe) -> CallToolResult:
     """Call get_recipe as `user` and return the result a client receives."""
-    ctx = authorization_context(Token.objects.get_or_create(user=user)[0])
+    ctx = authorization_context(token_for(user))
     call = async_to_sync(server.mcp._tool_manager.call_tool)
     return call("get_recipe", {"recipe_id": recipe.pk}, ctx, convert_result=True)
 

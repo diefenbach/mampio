@@ -1,5 +1,5 @@
-"""A session alone, borrowed or stolen, must not be enough to take over an account: creating or reading the personal
-token and changing email addresses ask for the password again once the sign-in is a few minutes old."""
+"""A session alone, borrowed or stolen, must not be enough to take over an account: creating the personal token
+and changing email addresses ask for the password again once the sign-in is a few minutes old."""
 
 import re
 
@@ -9,17 +9,15 @@ from allauth.socialaccount.models import SocialAccount
 from django.contrib.sessions.backends.db import SessionStore
 from django.test import Client
 from django.urls import reverse, reverse_lazy
-from rest_framework.authtoken.models import Token
 
+from accounts.models import ApiToken
 from mampio.tests.conftest import age_sign_in, sign_in_with_password
-from mampio.tests.language import browser_language
 from mampio.tests.test_app_auth import api_get, app_post, sign_in
 from mampio.tests.test_registration import GOOGLE_PROVIDERS, complete_google_login
+from mampio.tests.tokens import shown_token, token_for
 
 pytestmark = pytest.mark.django_db
 
-SETTINGS = reverse_lazy("mampio:settings")
-HELP = reverse_lazy("mampio:help")
 TOKEN_URL = reverse_lazy("mampio:settings-api-token")
 EMAIL_URL = reverse_lazy("account_email")
 CONFIRM = reverse_lazy("account_reauthenticate")
@@ -49,12 +47,11 @@ def test_creating_a_token_asks_for_the_password_and_then_creates_it(old_session,
 
     assert asked.status_code == 302
     assert asked.url.startswith(str(CONFIRM))
-    assert not Token.objects.exists()
+    assert not ApiToken.objects.exists()
 
     confirmed = confirm(old_session, asked)
 
-    assert confirmed.url == f"{SETTINGS}#settings-api"
-    assert api_get(Client(), Token.objects.get(user=user).key).status_code == 200
+    assert api_get(Client(), shown_token(confirmed.content.decode())).status_code == 200
 
 
 def test_a_wrong_password_creates_no_token(old_session):
@@ -63,15 +60,15 @@ def test_a_wrong_password_creates_no_token(old_session):
     refused = confirm(old_session, asked, password="wrong")
 
     assert refused.status_code == 200
-    assert not Token.objects.exists()
+    assert not ApiToken.objects.exists()
 
 
 def test_replacing_a_token_asks_first_and_keeps_the_old_one(old_session, user):
-    key = Token.objects.create(user=user).key
+    key = token_for(user).key
 
     old_session.post(TOKEN_URL, {"action": "create"})
 
-    assert Token.objects.get(user=user).key == key
+    assert api_get(Client(), key).status_code == 200
 
 
 def test_with_htmx_the_whole_page_goes_to_the_confirmation_and_back(old_session, user):
@@ -79,33 +76,20 @@ def test_with_htmx_the_whole_page_goes_to_the_confirmation_and_back(old_session,
     asked = old_session.post(TOKEN_URL, {"action": "create"}, **HTMX)
 
     assert asked.content == b""
-    assert not Token.objects.exists()
+    assert not ApiToken.objects.exists()
     confirmed = old_session.post(asked["HX-Redirect"], {"password": "test-password"})
-    assert confirmed.url == f"{SETTINGS}#settings-api"
-    assert Token.objects.filter(user=user).exists()
+    content = confirmed.content.decode()
+    assert "<html" in content
+    assert api_get(Client(), shown_token(content)).status_code == 200
 
 
 def test_deleting_a_token_never_asks(old_session, user):
     """Taking access away must stay quick, for example after a token leaked."""
-    Token.objects.create(user=user)
+    token_for(user)
 
     old_session.post(TOKEN_URL, {"action": "revoke"})
 
-    assert not Token.objects.exists()
-
-
-@pytest.mark.parametrize("path", [SETTINGS, HELP], ids=["settings", "help"])
-def test_an_existing_token_is_not_in_the_page_until_access_is_confirmed(old_session, user, path):
-    key = Token.objects.create(user=user).key
-
-    locked = old_session.get(path).content.decode()
-
-    assert key not in locked
-    link = f"{CONFIRM}?next={path}%23{'settings-api' if path == SETTINGS else 'assistants'}"
-    assert f'href="{link}"' in locked
-
-    confirmed = old_session.post(link, {"password": "test-password"})
-    assert key in old_session.get(confirmed.url).content.decode()
+    assert not ApiToken.objects.exists()
 
 
 @pytest.mark.parametrize(
@@ -185,13 +169,13 @@ def test_a_user_without_a_password_confirms_with_a_code_by_email(old_session, us
     asked = old_session.post(TOKEN_URL, {"action": "create"})
 
     assert asked.url.startswith(reverse("account_request_reauthentication_code"))
-    assert not Token.objects.exists()
+    assert not ApiToken.objects.exists()
 
     code_form = old_session.post(asked.url, {"recipient": user.email})
     code = re.search(r"^[A-Z0-9]{3,}(-[A-Z0-9]+)*$", mailoutbox[-1].body, re.M).group()
     old_session.post(code_form.url, {"action": "verify", "code": code})
 
-    assert Token.objects.filter(user=user).exists()
+    assert ApiToken.objects.filter(user=user).exists()
 
 
 def test_shortly_after_signing_in_nothing_asks_again(client, user):
@@ -200,14 +184,5 @@ def test_shortly_after_signing_in_nothing_asks_again(client, user):
     client.post(TOKEN_URL, {"action": "create"})
     client.post(EMAIL_URL, {"action_add": "", "email": "mine@example.com"})
 
-    assert Token.objects.filter(user=user).exists()
+    assert ApiToken.objects.filter(user=user).exists()
     assert "mine@example.com" in addresses(user)
-
-
-def test_the_locked_token_offers_to_show_it_in_german(old_session, user):
-    Token.objects.create(user=user)
-
-    with browser_language(old_session, "de"):
-        content = old_session.get(SETTINGS).content.decode()
-
-    assert "Zum Anzeigen bestätigst du kurz, dass du es bist." in content
