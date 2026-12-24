@@ -249,3 +249,49 @@ def test_a_confirmed_second_address_still_reaches_its_account(client, mocker, ma
 
     assert "/password/reset/key/" in mailoutbox[0].body
     assert SocialAccount.objects.get(uid="kai-1").user == user
+
+
+@pytest.fixture(params=["confirmed", "never confirmed"])
+def existing_account(request, mailoutbox):
+    """An account signed up with the victim's address, with the address confirmed or not."""
+    signup(Client(), email=VICTIM)
+    if request.param == "confirmed":
+        Client().post(confirmation_link(mailoutbox[0]))
+    some_time_later(mailoutbox)
+    return get_user_model().objects.get(email=VICTIM)
+
+
+# Apple sends the flag as text.
+@pytest.mark.parametrize(
+    ("complete_login", "unverified"), [(complete_google_login, False), (complete_apple_login, "false")]
+)
+def test_an_address_the_provider_did_not_verify_does_not_open_the_existing_account(
+    client, mocker, existing_account, complete_login, unverified
+):
+    response = complete_login(client, mocker, {"sub": "attacker-1", "email": VICTIM, "email_verified": unverified})
+    assert response.url == reverse("socialaccount_signup")
+    confirm_age(client, VICTIM)
+
+    assert "_auth_user_id" not in client.session
+    assert not SocialAccount.objects.exists()
+    assert get_user_model().objects.get() == existing_account
+    existing_account.refresh_from_db()
+    assert existing_account.check_password("Sup3r-secret-pass")
+
+
+def test_an_address_the_provider_did_not_verify_does_not_open_the_existing_account_in_the_app(
+    existing_account, google_app, identity_keys  # noqa: F811
+):
+    token = id_token(
+        issuer="https://accounts.google.com", audience="ios.apps.googleusercontent.com", email=VICTIM,
+        subject="attacker-1", email_verified=False,
+    )
+
+    pending = provider_sign_in("google", "ios.apps.googleusercontent.com", token)
+    assert pending.status_code == 401
+    response = provider_sign_up(pending, {"email": VICTIM, "at_least_18": True})
+
+    assert response.status_code == 401
+    assert not SocialAccount.objects.exists()
+    assert not DeviceToken.objects.exists()
+    assert get_user_model().objects.get() == existing_account
