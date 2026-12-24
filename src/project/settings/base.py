@@ -3,6 +3,7 @@ override.
 """
 
 import os
+import tempfile
 from pathlib import Path
 
 SRC_DIR = Path(__file__).resolve().parents[2]
@@ -204,6 +205,8 @@ APPLE_APP_ID = apple_app_id_from_environment()
 
 # Google AI Studio key for generated recipe pictures; empty hides the feature and the command refuses to run.
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+# Lock files that bound how many pictures the workers of one container process at a time (mampio.workload).
+PICTURE_SLOTS_DIR = tempfile.gettempdir()
 REST_FRAMEWORK = {
     # The DRF token as the standard `Authorization: Bearer <token>`; DRF's own `Token <token>` is not accepted.
     "DEFAULT_AUTHENTICATION_CLASSES": [
@@ -218,7 +221,11 @@ REST_FRAMEWORK = {
         "mampio.api.throttling.SustainedRateThrottle",
         "rest_framework.throttling.AnonRateThrottle",
     ],
-    "DEFAULT_THROTTLE_RATES": {"burst": "120/min", "sustained": "5000/day", "anon": "30/min"},
+    "DEFAULT_THROTTLE_RATES": {
+        "burst": "120/min", "sustained": "5000/day", "anon": "30/min",
+        # Expensive work, counted by mampio.workload for the web UI, the API and MCP alike.
+        "import": "30/hour", "picture": "100/hour", "shared_recipe": "60/min",
+    },
     "NUM_PROXIES": TRUSTED_PROXY_COUNT,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }

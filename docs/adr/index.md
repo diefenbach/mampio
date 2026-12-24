@@ -23,4 +23,5 @@ implements it. See [0001](0001-record-architecture-decisions.md) for how records
 0014-generated-recipe-pictures-with-gemini
 0015-recipe-card-in-the-chat-with-mcp-apps
 0016-idempotency-in-one-transaction-and-owner-lock
+0019-limits-on-expensive-work
 ```

@@ -95,6 +95,11 @@ def _stored_body(data: Any) -> Any:
     return None if data is None else json.loads(JSONRenderer().render(data))
 
 
+def _try_again(response: HttpResponseBase) -> bool:
+    """Tell whether the same request may succeed later (server error, 429), so its key must stay free."""
+    return response.status_code >= 500 or response.status_code == 429
+
+
 class IdempotencyMixin(APIView):
     """Honour `Idempotency-Key` on writes. Must come first among a view's bases, so a replayed response is
     returned exactly as stored.
@@ -107,13 +112,13 @@ class IdempotencyMixin(APIView):
 
     def dispatch(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponseBase:
         """Run a write that has a key in one transaction with its key and stored response; undo it all when the
-        view fails with a server error."""
+        view answers with a server error or "try again later"."""
         self._idempotency_record = None
         if HEADER not in request.headers or request.method in SAFE_METHODS:
             return super().dispatch(request, *args, **kwargs)
         with transaction.atomic():
             response = super().dispatch(request, *args, **kwargs)
-            if response.status_code >= 500:
+            if _try_again(response):
                 transaction.set_rollback(True)
         record = self._idempotency_record
         if record is not None and isinstance(response, Response) and response.status_code < 300:
@@ -155,7 +160,7 @@ class IdempotencyMixin(APIView):
     def finalize_response(self, request: Request, response: Response, *args: Any, **kwargs: Any) -> Response:
         """Store the response with the key, still in the transaction of the write."""
         record = self._idempotency_record
-        if record is not None and response.status_code < 500:
+        if record is not None and not _try_again(response):
             record.status_code = response.status_code
             record.body = _stored_body(response.data)
             record.save(update_fields=["status_code", "body"])
