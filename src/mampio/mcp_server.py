@@ -137,7 +137,7 @@ class RequireToken:
 
     The 401 tells clients such as Claude that the server needs a key. It names only the Bearer scheme: a
     `resource_metadata` pointer would announce an OAuth sign-in, which Mampio does not have
-    (docs/adr/0016-mcp-answers-401-without-a-token.md).
+    (docs/adr/0018-mcp-answers-401-without-a-token.md).
     """
 
     def __init__(self, app: ASGIApp, path: str) -> None:

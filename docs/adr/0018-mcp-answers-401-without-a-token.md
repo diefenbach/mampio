@@ -1,4 +1,4 @@
-# 0016. The MCP server answers 401 without a token
+# 0018. The MCP server answers 401 without a token
 
 **Status:** Proposed, 2026-12-24. Adds to [0005](0005-personal-api-token.md), which stays in force.
 
