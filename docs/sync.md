@@ -140,6 +140,7 @@ Authorization: Bearer mpa_...
 
 HTTP 204 deletes the account and everything in it, exactly like Settings → Delete account on the web, and every token
 of the account stops working. A wrong confirmation answers 400 with `code` `invalid_input` and deletes nothing.
+This endpoint ignores an `Idempotency-Key`: after a lost response, a retry that answers 401 means the account is gone.
 
 ## Reading changes
 
@@ -237,7 +238,7 @@ The app uses the ordinary REST endpoints of {doc}`api`. The ones the app needs f
 
 Every write the app may retry (`POST`, `PUT`, `PATCH`, `DELETE` under `/api/v1/`) should carry an
 `Idempotency-Key` header: a new random UUID per queued write, created when the write is queued and kept for all its
-retries.
+retries. Only deleting the account ignores it.
 
 ```text
 POST /api/v1/shopping-lists/12/add-item/
