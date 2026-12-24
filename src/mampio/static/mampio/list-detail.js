@@ -80,6 +80,22 @@ document.addEventListener("htmx:oobAfterSwap", (event) => {
   }
 });
 
+// While an add waits in the queue on #items, its form is not locked yet: ignore a repeated submit.
+const waitingForms = new WeakSet();
+document.addEventListener(
+  "submit",
+  (event) => {
+    if (!event.target.matches("#item-form form")) return;
+    if (waitingForms.has(event.target)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    waitingForms.add(event.target);
+  },
+  true,
+);
+document.addEventListener("htmx:afterRequest", (event) => waitingForms.delete(event.detail.elt));
+
 function syncDepartmentVisibility() {
   const container = document.getElementById("items");
   if (!container) return;
@@ -97,6 +113,20 @@ function bindShoppingList() {
   const itemsContainer = document.getElementById("items");
   if (!itemsContainer || boundLists.has(itemsContainer)) return;
   boundLists.add(itemsContainer);
+  // Send the state the user wants, not a toggle, so tapping a waiting item again does not undo it.
+  itemsContainer.addEventListener("click", (event) => {
+    const item = event.target.closest("button")?.closest(".shopping-item");
+    if (!item) return;
+    globalThis.htmx
+      .ajax("POST", item.dataset.toggleUrl, {
+        source: itemsContainer,
+        event,
+        target: itemsContainer,
+        swap: "innerHTML",
+        values: { checked: !item.classList.contains("checked") },
+      })
+      .catch(() => {}); // mampio.js shows failed saves.
+  });
   const checkedItemsToggle = document.getElementById("toggle-checked-items");
   // The add-item form starts collapsed to its button, unless it shows errors; opening it focuses the name.
   const itemFormPanel = document.querySelector(".item-form-panel");
