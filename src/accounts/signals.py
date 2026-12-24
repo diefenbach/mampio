@@ -1,4 +1,5 @@
-"""Signal handlers of the accounts app, connected in AccountsConfig.ready."""
+"""Signal handlers of the accounts app, connected in AccountsConfig.ready
+(docs/adr/0020-a-new-password-ends-every-other-access.md)."""
 
 from allauth.account.adapter import get_adapter
 from allauth.account.models import EmailAddress

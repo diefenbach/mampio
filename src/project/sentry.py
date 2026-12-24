@@ -1,4 +1,4 @@
-"""Removes secrets and personal data from everything Mampio sends to Sentry (docs/adr/0004-error-tracking-sentry-eu.md).
+"""Removes secrets and personal data from everything Mampio sends to Sentry (docs/adr/0021-sentry-reports-are-scrubbed.md).
 
 Sentry's `send_default_pii=False` leaves out neither request bodies nor local variables, and it cannot know Mampio's
 tokens, the secrets in its addresses, or an email address in an error message. The production settings switch the

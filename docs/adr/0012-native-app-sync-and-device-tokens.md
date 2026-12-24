@@ -2,6 +2,8 @@
 
 **Status:** Accepted, 2026-12-17. Supersedes the "one token per user" part of
 [0005](0005-personal-api-token.md) for app devices.
+That changing the password does not sign devices out is superseded by
+[0020](0020-a-new-password-ends-every-other-access.md).
 
 ## Context
 
