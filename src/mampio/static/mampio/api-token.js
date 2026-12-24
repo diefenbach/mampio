@@ -1,22 +1,21 @@
+import { copyText } from "./clipboard.js";
+
 // Settings API card and help page: copy the new personal token or a connection snippet, and remember which
 // client's connection instructions were open last. The copy label swaps through CSS (data-copied on the button),
 // so the button does not change its width.
 const CLIENT_KEY = "mampio.apiClient";
-
-async function copy(button, text) {
-  await navigator.clipboard.writeText(text);
-  button.setAttribute("data-copied", "");
-  setTimeout(() => button.removeAttribute("data-copied"), 1500);
-}
 
 document.addEventListener("click", async (event) => {
   const card = event.target.closest("[data-api-card]");
   if (!card) return;
   const button = event.target.closest("[data-api-copy], [data-api-copy-target]");
   if (!button) return;
-  const text =
-    button.dataset.apiCopy ?? document.getElementById(button.dataset.apiCopyTarget).textContent;
-  await copy(button, text);
+  if (button.dataset.apiCopyTarget) {
+    const snippet = document.getElementById(button.dataset.apiCopyTarget);
+    await copyText(button, snippet.textContent, snippet);
+    return;
+  }
+  await copyText(button, button.dataset.apiCopy, card.querySelector("[data-api-token]"));
 });
 
 function restoreClient(card) {

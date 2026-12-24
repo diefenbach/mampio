@@ -111,7 +111,8 @@
           <li class="text-secondary">{% translate "No passkeys yet." %}</li>
         {% endfor %}
       </ul>
-      <p class="small mb-3"><a href="{% url 'mfa_add_webauthn' %}">{% translate "Add a passkey" %}</a></p>
+      <p class="small mb-3" data-passkey-action><a href="{% url 'mfa_add_webauthn' %}">{% translate "Add a passkey" %}</a></p>
+      {% include "mampio/components/passkey_unsupported.html" %}
       <h3 class="settings-subtitle small mb-1">{% translate "Connected accounts" %}</h3>
       <ul class="list-unstyled small mb-1">
         {% for account in social_accounts %}

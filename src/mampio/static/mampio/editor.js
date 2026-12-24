@@ -4,9 +4,7 @@ const boundEditors = new WeakMap();
 let activeEditor = null;
 
 function bindCollectionEditor() {
-  const editor = document.querySelector(
-    "#recipe-editor-form, #list-editor-form, #article-editor-form, #department-editor-form, #recipe-create-form, #list-create-form",
-  );
+  const editor = document.querySelector("[data-editor-form]");
   if (!editor) {
     activeEditor = null;
     return;
@@ -168,12 +166,7 @@ window.addEventListener(
 
 document.addEventListener("htmx:beforeRequest", (event) => {
   if (!hasUnsavedChanges() || !event.detail.target?.contains(activeEditor.editor)) return;
-  if (
-    event.detail.elt.matches(
-      "#recipe-editor-form, #list-editor-form, #article-editor-form, #department-editor-form, [data-editor-cancel]",
-    )
-  )
-    return;
+  if (event.detail.elt.matches("[data-editor-form], [data-editor-cancel]")) return;
   if (!window.confirm(activeEditor.editor.dataset.discardMessage)) event.preventDefault();
 });
 
@@ -221,11 +214,7 @@ bindCollectionEditor();
 // Saving or cancelling keeps the viewport where it was.
 const editorRequests = new WeakMap();
 document.addEventListener("htmx:beforeRequest", (event) => {
-  if (
-    event.detail.elt.matches(
-      "[data-editor-open], [data-editor-cancel], #recipe-editor-form, #list-editor-form, #article-editor-form, #department-editor-form",
-    )
-  ) {
+  if (event.detail.elt.matches("[data-editor-open], [data-editor-cancel], [data-editor-form]")) {
     editorRequests.set(event.detail.xhr, { top: event.detail.elt.matches("[data-editor-open]") });
   }
 });

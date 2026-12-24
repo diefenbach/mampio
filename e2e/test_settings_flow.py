@@ -22,10 +22,14 @@ def test_meal_choice_saves_at_once_and_shapes_the_planner(authenticated_page, us
     expect(meals.get_by_role("button", name="Save", exact=True)).to_have_count(0)
 
     meals.get_by_label("Breakfast", exact=True).uncheck()
-    expect(meals.get_by_text("Saved", exact=True)).to_be_visible()
+    saved = meals.get_by_text("Saved", exact=True)
+    expect(saved).to_be_visible()
+    first_saved = saved.element_handle()
     meals.get_by_label("Lunch", exact=True).uncheck()
+    # The first "Saved" stays until the second response replaces the card.
+    first_saved.wait_for_element_state("hidden")
+    expect(saved).to_be_visible()
     expect(meals.get_by_label("Lunch", exact=True)).not_to_be_checked()
-    expect(meals.get_by_text("Saved", exact=True)).to_be_visible()
     user.refresh_from_db()
     assert user.planned_meals == ["dinner"]
 

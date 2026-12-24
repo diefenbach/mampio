@@ -35,8 +35,12 @@ class DeviceTokenView(IdempotencyMixin, ServiceErrorsMixin):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class AccountDeleteView(IdempotencyMixin, ServiceErrorsMixin):
-    """Delete the signed-in account, as Settings → Delete account does on the web."""
+class AccountDeleteView(ServiceErrorsMixin):
+    """Delete the signed-in account, as Settings → Delete account does on the web.
+
+    Ignores `Idempotency-Key`: the stored responses and the access token go with the account, so nothing could be
+    replayed.
+    """
 
     @extend_schema(
         summary="Delete the account",

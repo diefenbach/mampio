@@ -59,6 +59,8 @@ class RecipeAdmin(admin.ModelAdmin):
     list_display = ("title", "user")
     search_fields = ("title", "user__email")
     inlines = (RecipeIngredientInline, RecipeStepInline)
+    # The admin would store an upload as it is, with its metadata, and leave the replaced file behind.
+    readonly_fields = ("image",)
 
 
 @admin.register(ShoppingList)

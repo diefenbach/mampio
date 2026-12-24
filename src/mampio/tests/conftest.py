@@ -1,9 +1,10 @@
-"""Shared fixtures: verified users, a shopping list, a cleared rate-limit cache, a reset language, and a faked
-network fetch for recipe image URLs."""
+"""Shared fixtures: verified users, a shopping list, a cleared rate-limit cache, a reset language, a faked
+network fetch for recipe image URLs, and a real media folder."""
 
 import asyncio
 import io
 from collections.abc import Generator
+from pathlib import Path
 
 import pytest
 from allauth.account import app_settings as account_settings
@@ -120,6 +121,14 @@ def image_server(fetch_image):
     fetch_image.side_effect = None
     fetch_image.return_value = picture.getvalue()
     return fetch_image
+
+
+@pytest.fixture
+def media_folder(settings, tmp_path) -> Path:
+    """Store files in a real folder, as in production, instead of in memory; empty at first."""
+    settings.STORAGES = {**settings.STORAGES, "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"}}
+    settings.MEDIA_ROOT = tmp_path
+    return tmp_path
 
 
 @pytest.fixture

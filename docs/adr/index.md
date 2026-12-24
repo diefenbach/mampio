@@ -22,6 +22,7 @@ implements it. See [0001](0001-record-architecture-decisions.md) for how records
 0013-browser-tests-only-locally-for-now
 0014-generated-recipe-pictures-with-gemini
 0015-recipe-card-in-the-chat-with-mcp-apps
+0016-idempotency-in-one-transaction-and-owner-lock
 0020-a-new-password-ends-every-other-access
 0021-sentry-reports-are-scrubbed
 0022-api-token-stored-as-a-hash

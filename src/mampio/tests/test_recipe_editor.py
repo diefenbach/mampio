@@ -175,7 +175,8 @@ def test_editor_uploads_and_clears_the_recipe_image(client, user):
 
     assert upload.status_code == 302
     recipe.refresh_from_db()
-    assert recipe.image.name.startswith("recipes/soup")
+    assert recipe.image.name.startswith("recipes/")
+    assert "soup" not in recipe.image.name
     assert recipe.image.storage.exists(recipe.image.name)
 
     cleared = client.post(url, editor_data(recipe, **{"image-clear": "on"}))
