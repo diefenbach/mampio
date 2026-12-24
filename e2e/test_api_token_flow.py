@@ -2,6 +2,7 @@
 personal token. The connection instructions on the help page are in test_help_flow.py."""
 
 import pytest
+from django.contrib.sessions.models import Session
 from playwright.sync_api import expect
 from rest_framework.authtoken.models import Token
 
@@ -45,3 +46,22 @@ def test_a_new_token_replaces_the_old_one_and_delete_removes_it(authenticated_pa
     card.get_by_role("button", name="Delete token").click()
     expect(card.get_by_role("button", name="Create token", exact=True)).to_be_visible()
     assert not Token.objects.filter(user=user).exists()
+
+
+def test_an_old_sign_in_confirms_the_password_and_then_gets_the_token(authenticated_page, live_server, user):
+    page = authenticated_page
+    page.goto(f"{live_server.url}/settings/")
+    session = Session.objects.get().get_decoded()
+    for record in session["account_authentication_methods"]:
+        record["at"] -= 3600
+    Session.objects.update(session_data=Session.objects.encode(session))
+    card = page.locator("#settings-api")
+
+    card.get_by_role("button", name="Create token", exact=True).click()
+    page.get_by_label("Password").fill("test-password")
+    page.get_by_role("button", name="Confirm").click()
+
+    expect(page).to_have_url(f"{live_server.url}/settings/#settings-api")
+    expect(card.get_by_role("button", name="Delete token")).to_be_visible()
+    card.get_by_role("button", name="Show").click()
+    expect(card.locator("[data-api-token]")).to_have_text(Token.objects.get(user=user).key)

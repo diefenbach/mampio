@@ -1,6 +1,12 @@
-{% load i18n %}{# The masked personal token and its Show/Hide toggle; api-token.js fills it in. Both labels stay in the button so its width never changes. #}
+{% load i18n %}{# The masked personal token and its Show/Hide toggle; api-token.js fills it in. Both labels stay in the button so its width never changes. While `api_token_locked`, the token is not in the page and Show leads to confirming access, then back to `return_to`. #}
+{% if api_token_locked %}
+<code class="api-token">••••••••••••••••••••••••••••••••••••••••</code>
+<a class="btn btn-sm btn-outline-secondary" href="{% url 'account_reauthenticate' %}?next={{ return_to|urlencode }}"><i class="bi bi-eye" aria-hidden="true"></i> {% translate "Show" %}</a>
+<span class="text-secondary small">{% translate "To show it, you briefly confirm that it is you." %}</span>
+{% else %}
 <code class="api-token" data-api-token="{{ api_token.key }}" data-api-token-value>••••••••••••••••••••••••••••••••••••••••</code>
 <button class="btn btn-sm btn-outline-secondary" type="button" data-api-token-toggle>
   <i class="bi bi-eye" aria-hidden="true"></i>
   <span class="api-swap"><span data-label-show>{% translate "Show" %}</span><span data-label-hide>{% translate "Hide" %}</span></span>
 </button>
+{% endif %}

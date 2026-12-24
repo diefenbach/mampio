@@ -105,6 +105,9 @@ ACCOUNT_CONFIRM_EMAIL_ON_GET = False
 ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True
 ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE = False
 ACCOUNT_SESSION_REMEMBER = True
+# Changing email addresses asks for the password (or a code by email) unless the sign-in is a few minutes old at
+# most, so that a borrowed session cannot take over the account. The API token does the same (ApiTokenView).
+ACCOUNT_REAUTHENTICATION_REQUIRED = True
 ACCOUNT_EMAIL_SUBJECT_PREFIX = "[Mampio] "
 # Google and Apple verify addresses, so their login may sign in to the account with the same email. An Apple
 # "Hide My Email" relay address matches no account and so creates a new one.

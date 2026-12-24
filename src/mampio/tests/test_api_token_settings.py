@@ -8,6 +8,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from rest_framework.authtoken.models import Token
 
 from mampio.mcp_server import user_from_authorization
+from mampio.tests.conftest import sign_in_with_password
 from mampio.tests.language import browser_language
 
 pytestmark = pytest.mark.django_db
@@ -57,7 +58,7 @@ def test_a_user_without_token_is_offered_to_create_one(client, user):
 def test_a_token_is_shown_with_its_actions_and_the_warning_only(client, user):
     """The card stays short: the masked token, Show and Copy, the two actions and the warning, nothing else."""
     token = Token.objects.create(user=user)
-    client.force_login(user)
+    sign_in_with_password(client, user)
 
     card = _card(client.get(SETTINGS).content.decode())
 
@@ -71,7 +72,7 @@ def test_a_token_is_shown_with_its_actions_and_the_warning_only(client, user):
 
 
 def test_creating_a_token_without_javascript_reloads_the_settings_page(client, user, other_user):
-    client.force_login(user)
+    sign_in_with_password(client, user)
 
     response = client.post(TOKEN_URL, {"action": "create"})
 
@@ -88,7 +89,7 @@ def test_creating_a_token_without_javascript_reloads_the_settings_page(client, u
 
 
 def test_creating_a_token_with_htmx_returns_only_the_card_with_the_token_revealed(client, user):
-    client.force_login(user)
+    sign_in_with_password(client, user)
 
     response = client.post(TOKEN_URL, {"action": "create"}, **HTMX)
 
@@ -102,7 +103,7 @@ def test_creating_a_token_with_htmx_returns_only_the_card_with_the_token_reveale
 
 def test_a_new_token_replaces_the_old_one_for_the_api_and_mcp(client, user):
     old = Token.objects.create(user=user).key
-    client.force_login(user)
+    sign_in_with_password(client, user)
 
     client.post(TOKEN_URL, {"action": "create"}, **HTMX)
 

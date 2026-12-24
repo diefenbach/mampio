@@ -123,7 +123,9 @@ X-Device-Name: Anna's iPhone
 ```
 
 Adding a passkey from the app (`/_allauth/app/v1/account/authenticators/webauthn`) needs a recent sign-in, as on the
-web. Passkey sign-up is not offered: create the account first.
+web. Passkey sign-up is not offered: create the account first. Changing email addresses and connecting Google or
+Apple need the same: later than five minutes after signing in, allauth answers 401 with the flow `reauthenticate`
+(`POST /_allauth/app/v1/auth/reauthenticate` with `{"password": ...}`) or `reauthenticate_by_code`.
 
 ### Signing out
 

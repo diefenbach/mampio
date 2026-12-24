@@ -2350,3 +2350,7 @@ msgstr "Dein Passwort wurde festgelegt."
 #: src/mampio/templates/account/messages/password_set.txt
 msgid "Other browsers, apps and assistants have been signed out. Create a new token in the settings to reconnect an assistant."
 msgstr "Andere Browser, Apps und Assistenten wurden abgemeldet. Erstelle in den Einstellungen ein neues Token, um einen Assistenten wieder zu verbinden."
+
+#: src/mampio/templates/mampio/components/api_token_value.html
+msgid "To show it, you briefly confirm that it is you."
+msgstr "Zum Anzeigen bestätigst du kurz, dass du es bist."

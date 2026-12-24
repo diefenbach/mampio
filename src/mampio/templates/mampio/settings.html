@@ -65,11 +65,14 @@
       <h2 id="settings-api-title" class="settings-card-title"><i class="bi bi-plug" aria-hidden="true"></i> {% translate "API & assistants" %}</h2>
       {% if api_token %}
         <div class="api-token-row">
-          {% include "mampio/components/api_token_value.html" %}
+          {% url 'mampio:settings' as settings_url %}
+          {% include "mampio/components/api_token_value.html" with return_to=settings_url|add:"#settings-api" %}
+          {% if not api_token_locked %}
           <button class="btn btn-sm btn-outline-secondary" type="button" data-api-copy="{{ api_token.key }}">
             <i class="bi bi-clipboard" aria-hidden="true"></i>
             <span class="api-swap"><span data-label-copy>{% translate "Copy" %}</span><span data-label-copied>{% translate "Copied" %}</span></span>
           </button>
+          {% endif %}
         </div>
         <p class="text-secondary small mt-2 mb-1"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {% translate "A new token replaces this one, and this one stops working at once. Update every assistant and script that uses it." %}</p>
         <form class="d-flex flex-wrap gap-3" method="post" action="{% url 'mampio:settings-api-token' %}" hx-post="{% url 'mampio:settings-api-token' %}" hx-target="#settings-api" hx-swap="outerHTML">

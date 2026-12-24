@@ -7,6 +7,7 @@ import pytest
 from django.urls import reverse, reverse_lazy
 from rest_framework.authtoken.models import Token
 
+from mampio.tests.conftest import sign_in_with_password
 from mampio.tests.language import browser_language
 
 pytestmark = pytest.mark.django_db
@@ -77,7 +78,7 @@ def test_without_a_token_the_examples_show_a_placeholder_and_link_to_the_setting
 def test_with_a_token_the_examples_hold_it_only_once_revealed(client, user, other_user):
     key = Token.objects.create(user=user).key
     other = Token.objects.create(user=other_user).key
-    client.force_login(user)
+    sign_in_with_password(client, user)
 
     content = client.get(HELP).content.decode()
 

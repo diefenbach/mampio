@@ -12,7 +12,7 @@
       {% if api_token %}
         <div class="api-token-row mb-3">
           <span class="small">{% translate "Your token:" %}</span>
-          {% include "mampio/components/api_token_value.html" %}
+          {% include "mampio/components/api_token_value.html" with return_to=request.path|add:"#assistants" %}
           <a class="small" href="{% url 'mampio:settings' %}#settings-api">{% translate "Manage it in Settings" %}</a>
         </div>
         <p class="text-secondary small">{% translate "Show the token to put it into the instructions below." %}</p>
