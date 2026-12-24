@@ -22,10 +22,23 @@ export function showError(kind, request) {
   const alert = document.getElementById("save-error");
   if (!alert) return;
   failedRequest = request;
+  placeError();
   alert.querySelector("[data-error-text]").textContent = alert.dataset[kind];
   alert.setAttribute("role", "alert");
   alert.hidden = false;
 }
+
+// An open dialog keeps the keyboard focus and hides the rest of the page from screen readers, so the message
+// belongs inside it for as long as the dialog is open.
+function placeError() {
+  const alert = document.getElementById("save-error");
+  const dialog = document.querySelector(".modal.show");
+  if (!alert || alert.parentElement === (dialog ?? document.querySelector("main"))) return;
+  if (dialog) dialog.append(alert);
+  else document.querySelector("main").prepend(alert);
+}
+document.addEventListener("shown.bs.modal", placeError);
+document.addEventListener("hidden.bs.modal", placeError);
 
 export function showSaveError() {
   showError("save");
@@ -38,7 +51,9 @@ function clearError(request) {
 
 document.addEventListener("click", (event) => {
   const alert = event.target.closest("#save-error");
-  if (alert && event.target.closest(".btn-close")) alert.hidden = true;
+  if (!alert || !event.target.closest(".btn-close")) return;
+  alert.hidden = true;
+  alert.closest(".modal")?.focus();
 });
 
 // Sortable instances own their cleanup, regardless of the calling page.

@@ -98,7 +98,7 @@ def test_a_failed_save_stays_visible_when_another_action_succeeds(authenticated_
         "node => { const box = node.getBoundingClientRect();"
         " return node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)); }"
     )
-    dialog.get_by_role("button", name="Close").click()
+    dialog.locator(".modal-header").get_by_role("button", name="Close").click()
     expect(dialog).to_be_hidden()
 
     page.get_by_role("link", name="More servings").click()
@@ -118,6 +118,52 @@ def test_a_failed_live_search_stays_quiet(authenticated_page, user, live_server)
 
     page.wait_for_timeout(200)
     expect(page.get_by_role("alert")).to_have_count(0)
+
+
+def focus_with_tab(page, target):
+    """Press Tab until the target has the focus, as a keyboard user would."""
+    for _ in range(30):
+        page.keyboard.press("Tab")
+        if target.evaluate("node => node === document.activeElement"):
+            return
+    pytest.fail("Tab never reached the target")
+
+
+def test_an_error_in_an_open_dialog_can_be_closed_with_the_keyboard(authenticated_page, user, live_server):
+    recipe = create_recipe(user, title="Curry")
+    page = authenticated_page
+    dialog = open_share_dialog(page, live_server, recipe)
+    page.route("**/share/", lambda route: route.abort())
+    create_link = dialog.get_by_role("button", name="Create link")
+    create_link.press("Enter")
+    alert = page.get_by_role("alert")
+    expect(alert).to_contain_text(SAVE_FAILED)
+
+    focus_with_tab(page, alert.get_by_role("button", name="Close"))
+    page.keyboard.press("Enter")
+
+    expect(alert).to_have_count(0)
+    expect(dialog).to_be_visible()
+    focus_with_tab(page, create_link)
+
+
+def test_an_error_moves_into_a_dialog_opened_later_and_outlives_it(authenticated_page, user, live_server):
+    recipe = create_recipe(user, title="Curry", servings=4)
+    page = authenticated_page
+    page.goto(f"{live_server.url}/recipes/{recipe.pk}/")
+    page.route("**/?servings=*", lambda route: route.abort())
+    page.get_by_role("link", name="More servings").click()
+    alert = page.get_by_role("alert")
+    expect(alert).to_contain_text(LOAD_FAILED)
+    page.get_by_role("button", name="Share recipe").click()
+    dialog = page.get_by_role("dialog", name="Share recipe")
+    expect(dialog.get_by_role("alert")).to_contain_text(LOAD_FAILED)
+
+    focus_with_tab(page, alert.get_by_role("button", name="Close"))
+    page.keyboard.press("Escape")
+
+    expect(dialog).to_be_hidden()
+    expect(alert).to_be_in_viewport(ratio=1)
 
 
 @pytest.mark.parametrize("failure", [500, "offline"])
