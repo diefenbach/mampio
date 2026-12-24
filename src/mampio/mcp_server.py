@@ -18,6 +18,7 @@ from pathlib import Path
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Annotated, Any
 
+import anyio.to_thread
 import django
 from django.conf import settings
 from django.db import close_old_connections, connections
@@ -42,6 +43,10 @@ from rest_framework.authentication import TokenAuthentication
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.request import Request
 from rest_framework.views import APIView
+from starlette.applications import Starlette
+from starlette.datastructures import Headers
+from starlette.responses import JSONResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
 from mampio.models import MealPlanEntry, Recipe, ShoppingList
 from mampio.errors import ServiceError
 from mampio.image_download import ImageDownloadError, reencode_image
@@ -127,8 +132,40 @@ def _chat_cards() -> Apps:
     return apps
 
 
+class RequireToken:
+    """ASGI middleware that answers MCP requests without a valid Mampio token with 401.
+
+    The 401 tells clients such as Claude that the server needs a key. It names only the Bearer scheme: a
+    `resource_metadata` pointer would announce an OAuth sign-in, which Mampio does not have
+    (docs/adr/0016-mcp-answers-401-without-a-token.md).
+    """
+
+    def __init__(self, app: ASGIApp, path: str) -> None:
+        self.app = app
+        self.path = path
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Pass on requests with a valid token, and everything outside the MCP path."""
+        if scope["type"] == "http" and scope["path"] == self.path:
+            refusal = await anyio.to_thread.run_sync(_token_refusal, Headers(scope=scope).get("authorization"))
+            if refusal is not None:
+                response = JSONResponse(
+                    {"error": "unauthorized", "error_description": refusal},
+                    status_code=401, headers={"WWW-Authenticate": "Bearer"},
+                )
+                await response(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
 class StrictMCPServer(MCPServer):
-    """Keep the SDK's generated tool-argument schemas strict at one boundary."""
+    """Require a token over HTTP, and keep the SDK's generated tool-argument schemas strict at one boundary."""
+
+    def streamable_http_app(self, *, streamable_http_path: str = "/mcp", **kwargs: Any) -> Starlette:  # pyright: ignore[reportIncompatibleMethodOverride]  # passes the SDK's keyword options through unchanged
+        """Return the SDK's HTTP app, which `run` serves too, behind the token check."""
+        app = super().streamable_http_app(streamable_http_path=streamable_http_path, **kwargs)
+        app.add_middleware(RequireToken, path=streamable_http_path)
+        return app
 
     def add_tool(self, fn: Callable[..., Any], name: str | None = None, **kwargs: Any) -> None:  # pyright: ignore[reportIncompatibleMethodOverride]  # passes the SDK's keyword options through unchanged
         """Register a tool that closes stale database connections around each call and rejects unknown arguments."""
@@ -398,12 +435,8 @@ def _seconds_until_allowed(user: User) -> int | None:
     return ceil(max(waits)) if waits else None
 
 
-def user_from_authorization(authorization: str | None) -> User:
-    """Resolve the Mampio user from an `Authorization: Bearer <token>` header and count the call against the
-    user's API rate limits.
-
-    Raises ToolError when the header or token is wrong, or when the user is over a rate limit.
-    """
+def _token_owner(authorization: str | None) -> User:
+    """Resolve the Mampio user from an `Authorization: Bearer <token>` header; raises ToolError when it is wrong."""
     message = "Send the user's Mampio token in the Authorization header: Bearer <token>."
     scheme, _, key = (authorization or "").partition(" ")
     if scheme.lower() != "bearer":
@@ -415,6 +448,29 @@ def user_from_authorization(authorization: str | None) -> User:
         user, _token = TokenAuthentication().authenticate_credentials(key)
     except AuthenticationFailed:
         raise ToolError("The Mampio token is invalid.") from None
+    return user
+
+
+def _token_refusal(authorization: str | None) -> str | None:
+    """Say why a request with this Authorization header is refused, or return None when its token is valid."""
+    # Like the tools, this runs outside Django's request/connection lifecycle.
+    close_old_connections()
+    try:
+        _token_owner(authorization)
+    except ToolError as error:
+        return str(error)
+    finally:
+        connections.close_all()
+    return None
+
+
+def user_from_authorization(authorization: str | None) -> User:
+    """Resolve the Mampio user from an `Authorization: Bearer <token>` header and count the call against the
+    user's API rate limits.
+
+    Raises ToolError when the header or token is wrong, or when the user is over a rate limit.
+    """
+    user = _token_owner(authorization)
     wait = _seconds_until_allowed(user)
     if wait is not None:
         raise ToolError(f"Too many requests, try again in {wait} seconds.")
