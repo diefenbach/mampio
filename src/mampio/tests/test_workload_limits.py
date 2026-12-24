@@ -308,6 +308,31 @@ def test_pictures_are_limited_per_user_and_hour(api, user, other_user, image_ser
 
 
 @pytest.mark.django_db(transaction=True)
+def test_uploads_in_the_web_forms_count_toward_the_hourly_pictures(client, api, user, image_server, clock):
+    client.force_login(user)
+    recipe = create_recipe(user, title="Soup")
+    for n in range(99):
+        assert "image_download_error" not in api(
+            "patch", "recipe-detail", {"image_url": f"https://example.com/{n}.png"}, [recipe.pk]
+        ).json()
+    new_url, edit_url = reverse("mampio:recipe-create"), reverse("mampio:recipe-update", args=[recipe.pk])
+
+    def picture() -> SimpleUploadedFile:
+        return SimpleUploadedFile("a.png", png((8, 8)), "image/png")
+
+    # The 100th picture of the hour still goes in, the next ones are refused in both forms.
+    assert client.post(new_url, {"title": "Cake", "servings": 2, "image": picture()}).status_code == 302
+    refused_new = client.post(new_url, {"title": "Pie", "servings": 2, "image": picture()})
+    refused_edit = client.post(edit_url, {**editor_data(recipe), "image": picture()})
+
+    for refused in (refused_new, refused_edit):
+        assert "Too many requests." in refused.content.decode()
+    assert set(user.recipes.values_list("title", flat=True)) == {"Soup", "Cake"}
+    # Saving without a new picture is not held up.
+    assert client.post(edit_url, editor_data(recipe)).status_code == 302
+
+
+@pytest.mark.django_db(transaction=True)
 def test_the_operators_download_command_is_not_limited(user, image_server, mocker):
     Recipe.objects.bulk_create(
         Recipe(user=user, title=f"R{n}", image_url="https://example.com/a.png") for n in range(105)

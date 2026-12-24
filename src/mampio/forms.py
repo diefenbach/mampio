@@ -444,14 +444,15 @@ class RecipeForm(forms.ModelForm):
 
     def clean_image(self) -> object:
         """Re-encode a new upload as the API does, so neither its metadata (such as the place a photo was
-        taken) nor its file name is stored; only the size limit is higher, for phone photos. An unchanged or
-        cleared image passes.
+        taken) nor its file name is stored; only the size limit is higher, for phone photos. The upload counts
+        toward the hourly pictures of the recipe's owner. An unchanged or cleared image passes.
         """
         image = self.cleaned_data["image"]
         if not isinstance(image, UploadedFile):
             return image
         try:
             check_image_size(image.size or 0, limit=MAX_FORM_IMAGE_BYTES)  # before reading the file into memory
+            count_user_work("picture", self.instance.user_id)
             return ContentFile(
                 reencoded_upload(image.read(), limit=MAX_FORM_IMAGE_BYTES), name=f"{uuid4().hex}.webp"
             )

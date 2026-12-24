@@ -6,7 +6,7 @@ Every view requires a login and only finds the signed-in user's recipes.
 
 import json
 from collections import Counter
-from typing import TypedDict
+from typing import Any, TypedDict
 from urllib.parse import urlencode
 
 from django import forms
@@ -158,16 +158,19 @@ class RecipeCreateView(LoginRequiredMixin, CreateView):
     form_class = RecipeForm
     template_name = "mampio/recipes/form.html"
 
+    def get_form_kwargs(self) -> dict[str, Any]:
+        """Give the form a recipe that already has its owner, against whose limits an uploaded picture counts."""
+        return {**super().get_form_kwargs(), "instance": Recipe(user=signed_in_user(self.request))}
+
     def form_valid(self, form):
-        """Assign the new recipe to the user and confirm with a message; a user at the recipe limit gets the form
-        again with an error.
+        """Save the new recipe and confirm with a message; a user at the recipe limit gets the form again with an
+        error.
         """
         try:
             check_new_recipe(signed_in_user(self.request))
         except RecordLimitError as error:
             form.add_error("title", str(error))
             return self.form_invalid(form)
-        form.instance.user = self.request.user
         response = super().form_valid(form)
         messages.success(self.request, _("Recipe created."))
         assert self.object is not None, "saved by the create view"
