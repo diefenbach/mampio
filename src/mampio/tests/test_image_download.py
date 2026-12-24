@@ -7,6 +7,7 @@ public test address reaches the local server. No test touches the real network.
 """
 
 import io
+import json
 import socket
 import threading
 import time
@@ -14,10 +15,13 @@ from collections.abc import Callable, Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
+from django.urls import reverse
 from PIL import Image
+from rest_framework.authtoken.models import Token
 
 from mampio import image_download
 from mampio.image_download import ImageDownloadError, download_image
+from mampio.models import Recipe
 
 PUBLIC_IP = "93.184.215.14"
 PUBLIC_IP6 = "2606:2800:21f:cb07:6820:80da:af6b:8b2c"
@@ -283,7 +287,36 @@ def test_the_allowed_formats_are_accepted(host, image_format):
 
 
 def test_an_image_with_too_many_pixels_is_refused_before_decoding(host):
-    host.body("/bomb.png", picture((8000, 6000), mode="1"))
+    host.body("/bomb.png", picture((8200, 6200), mode="1"))
 
     with pytest.raises(ImageDownloadError, match="too large"):
         download_image("http://images.test/bomb.png")
+
+
+# Addresses http.client cannot send as they are
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_image_url_with_umlauts_and_spaces_creates_the_recipe_with_its_picture(host, client, user):
+    encoded = "/bilder/k%C3%A4se%20kuchen.jpg?gr%C3%B6%C3%9Fe=1&x=%2F"
+    host.body(encoded, picture(image_format="JPEG"))
+    token = Token.objects.create(user=user)
+
+    response = client.post(
+        reverse("recipe-list"),
+        json.dumps({"title": "Käsekuchen", "image_url": "http://images.test/bilder/käse%20kuchen.jpg?größe=1&x=%2F"}),
+        content_type="application/json", headers={"Authorization": f"Bearer {token.key}"},
+    )
+
+    assert response.status_code == 201, response.content
+    assert "image_download_error" not in response.json()
+    assert [request["path"] for request in host.requests] == [encoded]
+    assert Recipe.objects.get(user=user).image.name.startswith("recipes/downloaded/")
+
+
+@pytest.mark.parametrize("location", ["http://[broken/a.png", "http://images.test:port/a.png"])
+def test_a_redirect_to_a_malformed_address_is_refused(host, location):
+    host.redirect("/start", location)
+
+    with pytest.raises(ImageDownloadError):
+        download_image("http://images.test/start")
