@@ -1,13 +1,18 @@
-"""No stored recipe picture keeps metadata such as the place a photo was taken, whichever way it came in."""
+"""No stored recipe picture keeps metadata such as the place a photo was taken, whichever way it came in; and the
+operator's read-only check finds the pictures stored before that, and files no recipe refers to."""
 
 import base64
 import io
+from pathlib import Path
 
 import pytest
+from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.urls import reverse
 from PIL import Image, ImageCms
+from PIL.PngImagePlugin import PngInfo
 from rest_framework.authtoken.models import Token
 
 from mampio import mcp_server as server
@@ -129,3 +134,66 @@ def test_the_admin_cannot_store_a_picture_as_it_is(user, client, admin_client):
     stored = recipe.image.name
     recipe.refresh_from_db()
     assert (recipe.title, recipe.image.name) == ("Stew", stored)
+
+
+# The operator's check of the pictures already stored
+
+
+def stored_recipe(user, name: str, data: bytes) -> Recipe:
+    """A recipe with `data` stored as it is, as the editor did before it re-encoded uploads."""
+    recipe = Recipe.objects.create(user=user, title="Private title")
+    recipe.image.save(name, ContentFile(data))
+    return recipe
+
+
+def png(xmp: bytes | None = None) -> bytes:
+    """A PNG, optionally with XMP metadata."""
+    info = PngInfo()
+    if xmp:
+        info.add_itxt("XML:com.adobe.xmp", xmp.decode())
+    buffer = io.BytesIO()
+    Image.new("RGB", (8, 8)).save(buffer, "PNG", pnginfo=info)
+    return buffer.getvalue()
+
+
+def test_the_check_reports_gps_pictures_unreadable_ones_and_orphans_without_names_and_changes_nothing(
+    user, other_user, media_folder
+):
+    with_exif = stored_recipe(user, "home.jpg", photo())
+    with_xmp = stored_recipe(other_user, "garden.png", png(XMP))
+    stored_recipe(user, "clean.png", png())
+    broken = stored_recipe(user, "broken.png", b"no picture")
+    missing = stored_recipe(user, "missing.png", png())
+    default_storage.delete(missing.image.name)
+    Recipe.objects.create(user=user, title="No picture")
+    default_storage.save("recipes/old-home.jpg", ContentFile(photo()))
+    default_storage.save("recipes/downloaded/old.png", ContentFile(png()))
+    before = contents(media_folder)
+    out = io.StringIO()
+
+    call_command("check_recipe_pictures", stdout=out)
+
+    size = default_storage.size("recipes/old-home.jpg") + default_storage.size("recipes/downloaded/old.png")
+    assert out.getvalue().splitlines() == [
+        "Checked 5 recipe picture(s).",
+        "With GPS data: 2",
+        f"  Recipe IDs: {with_exif.pk}, {with_xmp.pk}",
+        "Missing or unreadable: 2",
+        f"  Recipe IDs: {broken.pk}, {missing.pk}",
+        f"Files no recipe refers to: 2 ({size} bytes), 1 of them with GPS data",
+    ]
+    assert contents(media_folder) == before
+
+
+def contents(folder: Path) -> dict[Path, bytes]:
+    """Every file below the folder with its content."""
+    return {path: path.read_bytes() for path in folder.rglob("*") if path.is_file()}
+
+
+def test_the_check_runs_on_an_empty_media_folder(db, media_folder):
+    media_folder.rmdir()  # production creates it with the first picture
+    out = io.StringIO()
+
+    call_command("check_recipe_pictures", stdout=out)
+
+    assert "Files no recipe refers to: 0 (0 bytes), 0 of them with GPS data" in out.getvalue()
