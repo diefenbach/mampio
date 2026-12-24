@@ -6,6 +6,10 @@ import "./editor-side.js";
 import "./editor-changes.js";
 import "./article-suggestions.js";
 
+// What fillDepartment wrote into a select, and the choice it replaced.
+const filledDepartments = new WeakMap();
+
+// Fill the department of a saved article. Any other name keeps the user's choice, or brings it back.
 function fillDepartment(input) {
   const row = input.closest(".editor-line, form");
   const select = row?.querySelector('select[name="department"], select[name$="-department"]');
@@ -14,7 +18,13 @@ function fillDepartment(input) {
   const article = [...document.querySelectorAll("#articles option")].find(
     (option) => option.value.toLocaleLowerCase() === name,
   );
-  select.value = article?.dataset.department ?? "";
+  const filled = filledDepartments.get(select);
+  const chosen = filled?.value === select.value ? filled.chosen : select.value;
+  const value = article?.dataset.department ?? chosen;
+  if (article?.dataset.department) filledDepartments.set(select, { value, chosen });
+  else filledDepartments.delete(select);
+  if (select.value === value) return;
+  select.value = value;
   select.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
