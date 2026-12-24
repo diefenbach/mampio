@@ -19,6 +19,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
+    # Its table is empty: accounts.ApiToken replaced it. Installed only so that accounts.0007 can read old tokens.
     "rest_framework.authtoken",
     "drf_spectacular",
     "drf_spectacular_sidecar",
@@ -85,7 +86,7 @@ LOGOUT_REDIRECT_URL = "account_login"
 AUTH_USER_MODEL = "accounts.User"
 
 AUTHENTICATION_BACKENDS = [
-    # Email and password login for the Django admin.
+    # Django's own backend, for the sessions it started; every sign-in page, the admin's too, is allauth's.
     "django.contrib.auth.backends.ModelBackend",
     "allauth.account.auth_backends.AuthenticationBackend",
 ]
@@ -113,6 +114,9 @@ ACCOUNT_CONFIRM_EMAIL_ON_GET = False
 ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True
 ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE = False
 ACCOUNT_SESSION_REMEMBER = True
+# Changing email addresses asks for the password (or a code by email) unless the sign-in is a few minutes old at
+# most, so that a borrowed session cannot take over the account. The API token does the same (ApiTokenView).
+ACCOUNT_REAUTHENTICATION_REQUIRED = True
 ACCOUNT_EMAIL_SUBJECT_PREFIX = "[Mampio] "
 # Google and Apple verify addresses, so their login may sign in to the account with the same email, if that account
 # confirmed it (accounts.email_ownership). An Apple "Hide My Email" relay address matches no account and

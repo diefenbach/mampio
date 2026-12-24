@@ -13,7 +13,6 @@ from django.core.cache import cache
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
-from rest_framework.authtoken.models import Token
 
 from accounts.models import DeviceToken
 from mampio.models import ShoppingList
@@ -37,6 +36,7 @@ from mampio.tests.test_registration import (
     confirmation_link,
     signup,
 )
+from mampio.tests.tokens import token_for
 
 pytestmark = pytest.mark.django_db
 
@@ -61,7 +61,7 @@ def providers(settings):
 def attacker(mailoutbox):
     """An attacker with a confirmed account and an API token, who added the victim's address on the email page."""
     user = verified_user(ATTACKER)
-    Token.objects.create(user=user)
+    token_for(user)
     browser = Client()
     browser.post(reverse("account_login"), {"login": ATTACKER, "password": "test-password"})
     browser.post(reverse("account_email"), {"action_add": "", "email": VICTIM})
@@ -77,7 +77,7 @@ def assert_victim_has_an_own_account(attacker):
     assert EmailAddress.objects.get(user=victim, email=VICTIM).verified
     assert not SocialAccount.objects.filter(user=attacker, uid="victim-1").exists()
     ShoppingList.objects.create(user=victim, title="Private")
-    assert list_titles(api_get(Client(), Token.objects.get(user=attacker).key)) == []
+    assert list_titles(api_get(Client(), token_for(attacker).key)) == []
     attacker.refresh_from_db()
     assert attacker.check_password("test-password")
 
@@ -199,7 +199,7 @@ def give_social_account(user):
 
 
 def give_api_token(user):
-    Token.objects.create(user=user)
+    token_for(user)
 
 
 def give_device_token(user):

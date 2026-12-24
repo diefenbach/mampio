@@ -2,16 +2,16 @@
 
 import pytest
 from mcp.server.transport_security import TransportSecuritySettings
-from rest_framework.authtoken.models import Token
 from starlette.testclient import TestClient
 
 from mampio.mcp_server import mcp
+from mampio.tests.tokens import token_for
 
 
 @pytest.fixture
 def rpc(user):
     """Send one JSON-RPC request to /mcp with the user's token and return its result."""
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     app = mcp.streamable_http_app(
         json_response=True, stateless_http=True,
         transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),

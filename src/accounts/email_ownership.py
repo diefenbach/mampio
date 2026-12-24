@@ -4,9 +4,8 @@ they confirmed it (docs/adr/0017-one-email-address-per-account.md)."""
 from allauth.account.models import EmailAddress
 from allauth.mfa.models import Authenticator
 from allauth.socialaccount.models import SocialAccount
-from rest_framework.authtoken.models import Token
 
-from .models import DeviceToken, User
+from .models import ApiToken, DeviceToken, User
 
 
 def owner_of_email(email: str) -> User | None:
@@ -26,7 +25,7 @@ def owner_of_email(email: str) -> User | None:
 def has_way_in(user: User) -> bool:
     """Whether anything but the password opens the account: a Google or Apple account, a token, or a passkey."""
     return any(
-        model.objects.filter(user=user).exists() for model in (SocialAccount, Token, DeviceToken, Authenticator)
+        model.objects.filter(user=user).exists() for model in (SocialAccount, ApiToken, DeviceToken, Authenticator)
     )
 
 

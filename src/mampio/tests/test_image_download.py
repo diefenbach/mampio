@@ -17,11 +17,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 from django.urls import reverse
 from PIL import Image
-from rest_framework.authtoken.models import Token
 
 from mampio import image_download
 from mampio.image_download import ImageDownloadError, download_image
 from mampio.models import Recipe
+from mampio.tests.tokens import token_for
 
 PUBLIC_IP = "93.184.215.14"
 PUBLIC_IP6 = "2606:2800:21f:cb07:6820:80da:af6b:8b2c"
@@ -329,7 +329,7 @@ def test_a_server_that_trickles_before_the_body_is_cut_off_at_the_total_timeout(
 def test_an_image_url_with_umlauts_and_spaces_creates_the_recipe_with_its_picture(host, client, user):
     encoded = "/bilder/k%C3%A4se%20kuchen.jpg?gr%C3%B6%C3%9Fe=1&x=%2F"
     host.body(encoded, picture(image_format="JPEG"))
-    token = Token.objects.create(user=user)
+    token = token_for(user)
 
     response = client.post(
         reverse("recipe-list"),

@@ -7,20 +7,20 @@ import pytest
 from asgiref.sync import async_to_sync
 from django.urls import reverse
 from mcp.server.mcpserver.exceptions import ToolError
-from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
 from mampio import mcp_server as server
 from mampio.models import Article, ShoppingList
 from mampio.services import create_item, create_recipe
 from mampio.tests.test_mcp import authorization_context
+from mampio.tests.tokens import token_for
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
 
 @pytest.fixture(params=["api", "mcp"])
 def query(request, user):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {token.key}")
     ctx = authorization_context(token)
@@ -137,7 +137,7 @@ def test_matching_ids_and_normalized_names_are_accepted(user):
     recipe = create_recipe(user, title="Tofu Soup")
     shopping_list = ShoppingList.objects.create(user=user, title="Weekend Shop")
     item = create_item(shopping_list, name="Firm Tofu")
-    ctx = authorization_context(Token.objects.create(user=user))
+    ctx = authorization_context(token_for(user))
     assert server.update_recipe(ctx=ctx, recipe_id=recipe.pk, recipe_title=" tofu   soup ", changes={"fat": 10})["fat"] == 10
     assert server.add_recipe_to_list(ctx=ctx, recipe_id=recipe.pk, list_id=shopping_list.pk,
                                       list_title=" WEEKEND   shop ")["id"] == shopping_list.pk
@@ -179,7 +179,7 @@ def test_invalid_queries_are_rejected(query, kind, params):
 @pytest.mark.parametrize("operation", ["update_recipe", "set_recipe_favorite", "set_meal_plan_recipe", "add_recipe_to_list"])
 def test_conflicting_recipe_selectors_fail_without_writes(user, operation):
     recipe = create_recipe(user, title="Soup")
-    ctx = authorization_context(Token.objects.create(user=user))
+    ctx = authorization_context(token_for(user))
     kwargs = {"recipe_id": recipe.pk, "recipe_title": "Different", "ctx": ctx}
     kwargs.update({"changes": {"fat": 10}} if operation == "update_recipe" else
                   {"is_favorite": True} if operation == "set_recipe_favorite" else
@@ -195,7 +195,7 @@ def test_conflicting_recipe_selectors_fail_without_writes(user, operation):
 def test_conflicting_target_title_fails_in_api_and_mcp(user):
     recipe = create_recipe(user, title="Soup", ingredients=[{"name": "Salt"}])
     shopping_list = ShoppingList.objects.create(user=user, title="Weekend")
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     ctx = authorization_context(token)
     with pytest.raises(ToolError) as error:
         server.add_recipe_to_list(ctx=ctx, recipe_id=recipe.pk, list_id=shopping_list.pk, list_title="Different")
@@ -213,7 +213,7 @@ def test_checked_only_updates_have_no_article_side_effects(user, path):
     shopping_list = ShoppingList.objects.create(user=user, title="Shop")
     item = create_item(shopping_list, name="Tofu", quantity="400 g", department="dairy")
     Article.objects.filter(user=user).delete()
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     ctx = authorization_context(token)
     if path == "checked_tool":
         server.set_item_checked(ctx=ctx, item_id=item.pk, checked=True)

@@ -3,13 +3,13 @@
 import pytest
 from asgiref.sync import async_to_sync
 from django.urls import reverse
-from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
 from mampio import mcp_server as server
 from mampio.api.serializers import RecipeSerializer
 from mampio.services import create_recipe
 from mampio.tests.test_mcp import authorization_context
+from mampio.tests.tokens import token_for
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -22,7 +22,7 @@ def test_recipe_responses_only_expose_the_selected_picture_url(user, backend, pi
     if picture == "upload":
         recipe.image = "recipes/upload.jpg"
         recipe.save(update_fields=["image"])
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     ctx = authorization_context(token)
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {token.key}")
@@ -43,7 +43,7 @@ def test_recipe_responses_only_expose_the_selected_picture_url(user, backend, pi
 
 @pytest.mark.parametrize("backend", ["api", "mcp"])
 def test_external_image_url_remains_writable_but_is_stored_not_echoed(user, backend, image_server):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     if backend == "api":
         client = APIClient()
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {token.key}")

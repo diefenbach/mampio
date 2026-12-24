@@ -4,7 +4,6 @@ import pytest
 from asgiref.sync import async_to_sync
 from django.urls import reverse
 from mcp.server.mcpserver.exceptions import ToolError
-from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
 from mampio import mcp_server as server
@@ -13,13 +12,14 @@ from mampio.models import MealPlanEntry, Recipe, ShoppingList
 from mampio.presenters import item_data
 from mampio.services import create_item, create_recipe
 from mampio.tests.test_mcp import authorization_context
+from mampio.tests.tokens import PlainToken, token_for
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
 
 @pytest.fixture(params=["api", "mcp"])
 def call(request, user):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     ctx = authorization_context(token)
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {token.key}")
@@ -278,7 +278,7 @@ def test_new_tools_have_authentication_and_appropriate_annotations():
         "import_recipes": {"recipes": []}, "import_shopping_lists": {"lists": []},
     }
     tools = {tool.name: tool for tool in server.mcp._tool_manager.list_tools()}
-    ctx = authorization_context(Token(key="missing"))
+    ctx = authorization_context(PlainToken(key="missing"))
     for name, data in arguments.items():
         tool = tools[name]
         assert "user" not in tool.parameters["properties"]

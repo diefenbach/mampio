@@ -25,4 +25,7 @@ implements it. See [0001](0001-record-architecture-decisions.md) for how records
 0016-idempotency-in-one-transaction-and-owner-lock
 0017-one-email-address-per-account
 0019-limits-on-expensive-work
+0020-a-new-password-ends-every-other-access
+0021-sentry-reports-are-scrubbed
+0022-api-token-stored-as-a-hash
 ```

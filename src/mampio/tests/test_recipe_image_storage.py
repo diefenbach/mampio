@@ -19,7 +19,6 @@ from django.urls import reverse
 from django.utils import translation
 from django.utils.translation import gettext_lazy as _
 from PIL import Image
-from rest_framework.authtoken.models import Token
 
 from mampio import mcp_server as server
 from mampio.image_download import ImageDownloadError
@@ -27,6 +26,7 @@ from mampio.models import Recipe
 from mampio.services import create_recipe, delete_account, set_owned_recipe_image
 from mampio.tests.test_mcp import authorization_context
 from mampio.tests.test_recipe_editor import editor_data
+from mampio.tests.tokens import token_for
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -51,7 +51,7 @@ def upload(name: str = "upload.png") -> SimpleUploadedFile:
 @pytest.fixture
 def api(client, user):
     """Send JSON to the REST API as `user`."""
-    token, _created = Token.objects.get_or_create(user=user)
+    token = token_for(user)
 
     def send(method: str, url: str, body: object = None):
         return getattr(client, method)(
@@ -64,7 +64,7 @@ def api(client, user):
 @pytest.fixture
 def mcp(user):
     """The MCP request context of `user`."""
-    return authorization_context(Token.objects.get_or_create(user=user)[0])
+    return authorization_context(token_for(user))
 
 
 # Downloads through every entry point

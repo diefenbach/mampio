@@ -5,19 +5,19 @@ from datetime import date
 import pytest
 from asgiref.sync import async_to_sync
 from mcp.server.mcpserver.exceptions import ToolError
-from rest_framework.authtoken.models import Token
 
 from mampio import mcp_server as server
 from mampio.models import MealPlanEntry, ShoppingList
 from mampio.services import create_recipe, set_meal_plan_recipe
 from mampio.tests.test_mcp import authorization_context
+from mampio.tests.tokens import PlainToken, token_for
 
 pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
 def ctx(user):
-    return authorization_context(Token.objects.create(user=user))
+    return authorization_context(token_for(user))
 
 
 def test_mcp_reads_sets_replaces_and_clears_only_the_owners_plan(ctx, user, other_user):
@@ -103,7 +103,7 @@ def test_mcp_rejects_weeks_outside_the_calendar(ctx):
     ("add_meal_plan_week_to_list", {"week": date(2027, 1, 1), "title": "Shop"}),
 ])
 def test_mcp_planner_tools_reject_unknown_tokens(name, kwargs):
-    context = authorization_context(Token(key="unknown"))
+    context = authorization_context(PlainToken(key="unknown"))
     with pytest.raises(ToolError, match="token is invalid"):
         getattr(server, name)(ctx=context, **kwargs)
     assert not ShoppingList.objects.exists()

@@ -19,7 +19,7 @@ bin/run     # app at http://127.0.0.1:8050, MCP server at http://127.0.0.1:8051/
 
 ## Accounts
 
-People sign up at `/accounts/signup/` with their email address and a password, and sign in with their email address. Sign-up sends a confirmation link, and nobody can sign in before confirming. Every way to create an account requires the box "I confirm that I am at least 18 years old." (`accounts.signup_form.AgeConfirmationForm`), the minimum age in the terms of use; the answer is not stored. Locally the mail is printed in the `runserver` terminal. **Forgot password?** on the sign-in page sends a reset link. The Django admin also signs in with the email address.
+People sign up at `/accounts/signup/` with their email address and a password, and sign in with their email address. Sign-up sends a confirmation link, and nobody can sign in before confirming. Every way to create an account requires the box "I confirm that I am at least 18 years old." (`accounts.signup_form.AgeConfirmationForm`), the minimum age in the terms of use; the answer is not stored. Locally the mail is printed in the `runserver` terminal. **Forgot password?** on the sign-in page sends a reset link. The Django admin (`/admin/`) uses the same sign-in page, so wrong passwords are limited there too (five per account in five minutes, counted per web worker) and a passkey works. An operator made with `createsuperuser` confirms the email address at the first sign-in, so sending mail must work.
 
 The user model is `accounts.User`: the email address is the login and is unique ignoring case, and there is no username. `createsuperuser` asks for an email address. An account created with `createsuperuser` has no confirmed address yet, so confirm it once through the link that the first sign-in sends. An account has one email address, and only a confirmed address receives a password reset link or is matched by a Google or Apple sign-in ([ADR 0017](adr/0017-one-email-address-per-account.md)).
 
@@ -75,7 +75,7 @@ The app's client IDs are only added when the web sign-in of that provider is con
 
 ## MCP locally
 
-`bin/run` starts the MCP server next to the app at `http://127.0.0.1:8051/mcp`. Create a token with `drf_create_token` and send it as `Authorization: Bearer <token>`. See {doc}`mcp`.
+`bin/run` starts the MCP server next to the app at `http://127.0.0.1:8051/mcp`. Create a token in the settings of the web app and send it as `Authorization: Bearer <token>`. See {doc}`mcp`.
 
 ## Production
 
@@ -124,7 +124,7 @@ SENTRY_ENVIRONMENT=production
 
 Production refuses to start without `DJANGO_DEFAULT_FROM_EMAIL` and `EMAIL_HOST`, because sign-up needs confirmation mail. Use `EMAIL_USE_SSL=true` with `EMAIL_USE_TLS=false` for port 465.
 
-With `SENTRY_DSN` set, the web app and the MCP server (both load the production settings) report unhandled errors and error log records to Sentry, without personal data (`send_default_pii=False`), and send 5 % of requests as traces. `SENTRY_ENVIRONMENT` names the environment (default `production`). Without `SENTRY_DSN`, Sentry stays off. Errors still go to the container log either way.
+With `SENTRY_DSN` set, the web app and the MCP server (both load the production settings) report unhandled errors and error log records to Sentry and send 5 % of requests as traces. Request bodies, cookies, local variables, most headers and the command line are never sent, and `project.sentry.scrub_event` replaces tokens, secret links, query strings and email addresses in every remaining text. It cannot recognise other personal data, such as a name, so keep that out of error and log messages. `SENTRY_ENVIRONMENT` names the environment (default `production`). Without `SENTRY_DSN`, Sentry stays off. Errors still go to the container log either way.
 
 The deploy script runs migrations and `collectstatic`. Static files go to a shared Nginx volume at `/static/`. Production stores them with a content hash in the name (`project.storage.HashedStaticFilesStorage`, Django's `ManifestStaticFilesStorage` that also rewrites ES module imports), so Nginx can let browsers cache `/static/` for good and a deploy still reaches every browser at once. A `{% static %}` path that is not collected makes that page fail with a server error, because hashed names are looked up in the manifest. `collectstatic` does not read templates, so a test (`test_every_static_path_in_the_templates_is_collected`) checks every `{% static %}` path in the templates against the manifest; it requires literal paths so it can see all of them. A CSS `url()` to a missing file makes `collectstatic` fail in the CI image probe. Uploaded recipe pictures go to `/media/`. Do not commit `src/staticfiles/` or `src/media/`.
 

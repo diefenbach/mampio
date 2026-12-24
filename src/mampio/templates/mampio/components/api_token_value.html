@@ -1,6 +1,0 @@
-{% load i18n %}{# The masked personal token and its Show/Hide toggle; api-token.js fills it in. Both labels stay in the button so its width never changes. #}
-<code class="api-token" data-api-token="{{ api_token.key }}" data-api-token-value>••••••••••••••••••••••••••••••••••••••••</code>
-<button class="btn btn-sm btn-outline-secondary" type="button" data-api-token-toggle>
-  <i class="bi bi-eye" aria-hidden="true"></i>
-  <span class="api-swap"><span data-label-show>{% translate "Show" %}</span><span data-label-hide>{% translate "Hide" %}</span></span>
-</button>

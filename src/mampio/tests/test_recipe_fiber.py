@@ -8,7 +8,6 @@ import zlib
 import pytest
 from django.urls import reverse
 from mcp.server.mcpserver.exceptions import ToolError
-from rest_framework.authtoken.models import Token
 
 from mampio import mcp_server as server
 from mampio.models import Recipe
@@ -17,6 +16,7 @@ from mampio.tests.language import browser_language
 from mampio.tests.test_mcp import authorization_context
 from mampio.tests.test_recipe_editor import editor_data
 from mampio.validation import COUNT_LIMIT
+from mampio.tests.tokens import token_for
 
 pytestmark = pytest.mark.django_db
 
@@ -33,7 +33,7 @@ def pdf_text(pdf: bytes) -> str:
 
 
 def api_headers(user):
-    return {"HTTP_AUTHORIZATION": f"Bearer {Token.objects.create(user=user).key}"}
+    return {"HTTP_AUTHORIZATION": f"Bearer {token_for(user).key}"}
 
 
 def test_recipe_form_stores_fiber_and_detail_shows_it_after_carbohydrates(client, user):
@@ -140,7 +140,7 @@ def test_openapi_schema_documents_fiber(client):
 
 
 def test_mcp_creates_updates_and_gets_fiber(user):
-    ctx = authorization_context(Token.objects.create(user=user))
+    ctx = authorization_context(token_for(user))
 
     created = server.create_recipe(title="Soup", ctx=ctx, carbohydrates=55, fiber=8)
     assert created["fiber"] == 8
@@ -153,7 +153,7 @@ def test_mcp_creates_updates_and_gets_fiber(user):
 
 @pytest.mark.parametrize("value", INVALID_FIBER)
 def test_mcp_rejects_invalid_fiber(user, value):
-    ctx = authorization_context(Token.objects.create(user=user))
+    ctx = authorization_context(token_for(user))
     recipe = create_recipe(user, title="Soup", fiber=3)
 
     with pytest.raises(ToolError):

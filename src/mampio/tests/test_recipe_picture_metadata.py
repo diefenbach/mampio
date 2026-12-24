@@ -13,7 +13,6 @@ from django.core.management import call_command
 from django.urls import reverse
 from PIL import Image, ImageCms
 from PIL.PngImagePlugin import PngInfo
-from rest_framework.authtoken.models import Token
 
 from mampio import mcp_server as server
 from mampio.models import Recipe
@@ -21,6 +20,7 @@ from mampio.services import create_recipe, generate_recipe_image, share_recipe
 from mampio.tests.gemini import image_answer
 from mampio.tests.test_mcp import authorization_context
 from mampio.tests.test_recipe_editor import editor_data
+from mampio.tests.tokens import token_for
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -68,7 +68,7 @@ def by_image_url(user, client, fetch_image, gemini) -> None:
 
 def by_mcp(user, client, fetch_image, gemini) -> None:
     recipe = create_recipe(user, title="Soup")
-    context = authorization_context(Token.objects.create(user=user))
+    context = authorization_context(token_for(user))
     server.set_recipe_image(recipe.pk, base64.b64encode(photo()).decode(), context)
 
 

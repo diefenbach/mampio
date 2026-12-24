@@ -13,7 +13,6 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test.client import BOUNDARY, MULTIPART_CONTENT, encode_multipart
 from django.urls import reverse
-from rest_framework.authtoken.models import Token
 from rest_framework.throttling import SimpleRateThrottle
 
 from mampio.models import Article, MealPlanEntry, Recipe, RecipeIngredient, RecipeStep, ShoppingItem, ShoppingList
@@ -23,6 +22,7 @@ from mampio.tests.gemini import png
 from mampio.tests.language import browser_language
 from mampio.tests.mcp_client import rpc as rpc
 from mampio.tests.test_recipe_editor import editor_data
+from mampio.tests.tokens import token_for
 
 pytestmark = pytest.mark.django_db
 
@@ -38,7 +38,7 @@ def clock(mocker):
 @pytest.fixture
 def api(client, user):
     """Send a JSON request to the API with the user's token."""
-    headers = {"HTTP_AUTHORIZATION": f"Bearer {Token.objects.get_or_create(user=user)[0].key}"}
+    headers = {"HTTP_AUTHORIZATION": f"Bearer {token_for(user).key}"}
 
     def send(method: str, name: str, data: object = None, args: list[int] | None = None, **extra):
         return getattr(client, method)(
@@ -251,7 +251,7 @@ def test_an_import_refused_for_the_moment_can_be_repeated_with_its_idempotency_k
 def test_an_upload_waits_for_a_free_slot_and_is_then_refused(api, client, user, busy_slots, mocker):
     mocker.patch("mampio.services.UPLOAD_SLOT_WAIT", 0.2)
     recipe = create_recipe(user, title="Soup")
-    token = Token.objects.get(user=user).key
+    token = token_for(user).key
 
     response = client.put(
         reverse("recipe-image", args=[recipe.pk]), *_multipart(png((8, 8))), HTTP_AUTHORIZATION=f"Bearer {token}"

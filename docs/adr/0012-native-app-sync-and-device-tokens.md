@@ -2,7 +2,8 @@
 
 **Status:** Accepted, 2026-12-17. Supersedes the "one token per user" part of
 [0005](0005-personal-api-token.md) for app devices. The "Idempotency keys" part is superseded by
-[0016](0016-idempotency-in-one-transaction-and-owner-lock.md).
+[0016](0016-idempotency-in-one-transaction-and-owner-lock.md). That changing the password does not sign devices out is
+superseded by [0020](0020-a-new-password-ends-every-other-access.md).
 
 ## Context
 

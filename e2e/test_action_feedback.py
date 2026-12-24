@@ -2,7 +2,6 @@
 
 import pytest
 from playwright.sync_api import expect
-from rest_framework.authtoken.models import Token
 
 from editor_page import discard_button, save_button
 from mampio.models import ShoppingItem, ShoppingList
@@ -224,18 +223,20 @@ def test_a_warning_stays_until_dismissed_while_the_success_message_goes(authenti
     expect(warning).to_have_count(0)
 
 
-def test_a_blocked_token_copy_says_so(authenticated_page, live_server, user):
-    Token.objects.create(user=user)
+def test_a_blocked_token_copy_says_so_and_selects_the_token(authenticated_page, live_server):
     page = authenticated_page
     page.add_init_script(BLOCK_CLIPBOARD)
     errors = []
     page.on("pageerror", lambda error: errors.append(error))
     page.goto(f"{live_server.url}/settings/")
     card = page.locator("#settings-api")
+    card.get_by_role("button", name="Create token").click()
 
     card.get_by_role("button", name="Copy", exact=True).click()
 
     expect(page.get_by_role("alert")).to_contain_text(COPY_FAILED)
+    # The token is shown only this once, so it must be easy to copy by hand.
+    assert page.evaluate("getSelection().toString()") == card.locator("[data-api-token]").inner_text()
     expect(card.get_by_role("button", name="Copied")).to_have_count(0)
     assert errors == []
 
