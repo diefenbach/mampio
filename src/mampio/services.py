@@ -59,6 +59,8 @@ logger = logging.getLogger(__name__)
 # from uploaded images (an upload's name never contains a slash) and removed when the URL is cleared
 # or changes.
 DOWNLOADED_IMAGE_DIR = "recipes/downloaded/"
+# The editor accepts larger files than the API and MCP, so phone photos fit; nginx refuses larger requests anyway.
+MAX_FORM_IMAGE_BYTES = 20 * 1024 * 1024
 # Images uploaded through the API or MCP go where the editor's uploads go (Recipe.image upload_to).
 UPLOADED_IMAGE_DIR = "recipes/"
 # Generated pictures cost money: the limit of all users together per calendar day. Each user's own limit is
@@ -988,18 +990,21 @@ def public_picture_url(recipe: Recipe) -> str:
     return "" if _is_downloaded_image(recipe.image.name or "") else recipe.picture_url
 
 
-def check_image_size(size: int) -> None:
-    """Raise ServiceError (field "image") when an image of `size` bytes is over the 5 MB limit.
+def check_image_size(size: int, *, limit: int = MAX_IMAGE_BYTES) -> None:
+    """Raise ServiceError (field "image") when an image of `size` bytes is over the limit (5 MB by default).
 
     Lets an entry point refuse a large upload before reading it into memory.
     """
-    if size > MAX_IMAGE_BYTES:
+    if size > limit:
         raise ServiceError(_("The image is too large."), field="image")
 
 
-def reencoded_upload(data: bytes) -> bytes:
-    """Return uploaded image data as WebP without metadata; ServiceError (field "image") when too large or not an image."""
-    check_image_size(len(data))
+def reencoded_upload(data: bytes, *, limit: int = MAX_IMAGE_BYTES) -> bytes:
+    """Return uploaded image data as WebP of at most 1600 px per side, without metadata.
+
+    Raises ServiceError (field "image") when the data is over `limit` bytes, has too many pixels or is not an image.
+    """
+    check_image_size(len(data), limit=limit)
     try:
         return reencode_image(data)
     except NotAnImageError:

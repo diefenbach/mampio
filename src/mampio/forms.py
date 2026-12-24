@@ -23,7 +23,7 @@ from .errors import ServiceError
 from .validation import DESCRIPTION_LIMIT, SERVINGS_LIMIT, STEP_LIMIT
 from .api.serializers import RecipeSerializer, ShoppingListSerializer
 from .models import Department, Article, MealPlanEntry, Recipe, RecipeIngredient, RecipeStep, ShoppingItem, ShoppingList
-from .services import _normalized_name, check_image_size, reencoded_upload, save_article
+from .services import MAX_FORM_IMAGE_BYTES, _normalized_name, check_image_size, reencoded_upload, save_article
 
 
 class ShoppingListForm(forms.ModelForm):
@@ -436,14 +436,17 @@ class RecipeForm(forms.ModelForm):
 
     def clean_image(self) -> object:
         """Re-encode a new upload as the API does, so neither its metadata (such as the place a photo was
-        taken) nor its file name is stored; refuse what the API refuses. An unchanged or cleared image passes.
+        taken) nor its file name is stored; only the size limit is higher, for phone photos. An unchanged or
+        cleared image passes.
         """
         image = self.cleaned_data["image"]
         if not isinstance(image, UploadedFile):
             return image
         try:
-            check_image_size(image.size or 0)  # before reading the file into memory
-            return ContentFile(reencoded_upload(image.read()), name=f"{uuid4().hex}.webp")
+            check_image_size(image.size or 0, limit=MAX_FORM_IMAGE_BYTES)  # before reading the file into memory
+            return ContentFile(
+                reencoded_upload(image.read(), limit=MAX_FORM_IMAGE_BYTES), name=f"{uuid4().hex}.webp"
+            )
         except ServiceError as error:
             raise forms.ValidationError(str(error)) from None
 

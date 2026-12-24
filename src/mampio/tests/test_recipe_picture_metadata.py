@@ -103,18 +103,54 @@ def test_a_shared_recipe_does_not_publish_the_name_of_the_uploaded_file(user, cl
     assert "IMG_1234" not in page
 
 
-@pytest.mark.parametrize(("data", "message"), [
-    (b"x" * (5 * 1024 * 1024 + 1), "The image is too large."),
-    (None, "The file is not a supported image (JPEG, PNG, WebP or GIF)."),
-], ids=["too-large", "bmp"])
-def test_the_form_refuses_what_the_api_refuses_and_saves_nothing(user, client, data, message):
+MEGABYTE = 1024 * 1024
+
+
+def padded(data: bytes, size: int) -> bytes:
+    """The picture with bytes after its end, up to `size`: a large file that is still a picture."""
+    return data + b"\0" * (size - len(data))
+
+
+def bitmap(size: tuple[int, int], image_format: str) -> bytes:
+    """A black and white picture: many pixels in a small file."""
     buffer = io.BytesIO()
-    Image.new("RGB", (8, 8)).save(buffer, "BMP")
-    # Bytes after the picture make the file too large but still a picture.
-    file = buffer.getvalue() if data is None else photo() + data
+    Image.new("1", size).save(buffer, image_format)
+    return buffer.getvalue()
+
+
+@pytest.mark.parametrize("entry", ["new", "editor"])
+def test_the_form_accepts_a_large_phone_photo_and_stores_it_scaled_down_without_metadata(user, client, entry):
+    buffer = io.BytesIO()
+    exif = Image.Exif()
+    exif.get_ifd(GPS_IFD).update({1: "N", 2: (52.0, 31.0, 12.0)})
+    Image.effect_noise((4032, 3024), 120).convert("RGB").save(buffer, "JPEG", quality=95, exif=exif, xmp=XMP)
+    data = buffer.getvalue()
+    assert 5 * MEGABYTE < len(data) < 20 * MEGABYTE
     client.force_login(user)
 
-    response = client.post(reverse("mampio:recipe-create"), {"title": "Soup", "image": upload(file)})
+    if entry == "new":
+        response = client.post(reverse("mampio:recipe-create"), {"title": "Soup", "image": upload(data)})
+    else:
+        recipe = create_recipe(user, title="Soup")
+        response = client.post(
+            reverse("mampio:recipe-update", args=[recipe.pk]), editor_data(recipe, image=upload(data))
+        )
+
+    assert response.status_code == 302, response.context["form"].errors
+    with default_storage.open(Recipe.objects.get(user=user).image.name) as file, Image.open(file) as image:
+        assert (image.format, image.size) == ("WEBP", (1600, 1200))
+        assert not dict(image.getexif()) and "xmp" not in image.info
+
+
+@pytest.mark.parametrize(("data", "message"), [
+    (padded(photo(), 20 * MEGABYTE + 1), "The image is too large."),
+    (bitmap((8000, 6000), "PNG"), "The image is too large."),
+    (bitmap((8, 8), "BMP"), "The file is not a supported image (JPEG, PNG, WebP or GIF)."),
+], ids=["over-20-mb", "over-40-megapixels", "bmp"])
+def test_the_form_refuses_too_large_and_other_files_and_saves_nothing(user, client, data, message):
+    client.force_login(user)
+
+    response = client.post(reverse("mampio:recipe-create"), {"title": "Soup", "image": upload(data)})
 
     assert response.context["form"].errors["image"] == [message]
     assert not Recipe.objects.filter(user=user).exists()
