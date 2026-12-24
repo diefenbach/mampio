@@ -84,7 +84,7 @@ LOGOUT_REDIRECT_URL = "account_login"
 AUTH_USER_MODEL = "accounts.User"
 
 AUTHENTICATION_BACKENDS = [
-    # Email and password login for the Django admin.
+    # Django's own backend, for the sessions it started; every sign-in page, the admin's too, is allauth's.
     "django.contrib.auth.backends.ModelBackend",
     "allauth.account.auth_backends.AuthenticationBackend",
 ]
