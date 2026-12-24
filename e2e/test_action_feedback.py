@@ -1,16 +1,26 @@
-"""Browser tests that a failed action tells the user: loads, saves, servings and warnings."""
+"""Browser tests that a failed action tells the user: loads, saves, servings, warnings and copying."""
 
 import pytest
 from playwright.sync_api import expect
+from rest_framework.authtoken.models import Token
 
 from editor_page import discard_button, save_button
 from mampio.models import ShoppingItem, ShoppingList
-from mampio.services import create_recipe
+from mampio.services import create_recipe, share_recipe
 
 pytestmark = [pytest.mark.e2e, pytest.mark.django_db(transaction=True)]
 
 SAVE_FAILED = "Your changes could not be saved. Please try again."
 LOAD_FAILED = "This could not be loaded. Please try again."
+COPY_FAILED = "Copying did not work. Please select the text and copy it yourself."
+
+# Both ways to copy fail, as in a browser that blocks clipboard access.
+BLOCK_CLIPBOARD = """
+Object.defineProperty(navigator, "clipboard", {
+  value: { writeText: () => Promise.reject(new DOMException("Blocked", "NotAllowedError")) },
+});
+document.execCommand = () => false;
+"""
 
 
 def fail(route, failure):
@@ -147,3 +157,59 @@ def test_a_warning_stays_until_dismissed_while_the_success_message_goes(authenti
     expect(warning).to_be_in_viewport(ratio=1)
     warning.get_by_role("button", name="Close").click()
     expect(warning).to_have_count(0)
+
+
+def test_a_blocked_token_copy_says_so(authenticated_page, live_server, user):
+    Token.objects.create(user=user)
+    page = authenticated_page
+    page.add_init_script(BLOCK_CLIPBOARD)
+    errors = []
+    page.on("pageerror", lambda error: errors.append(error))
+    page.goto(f"{live_server.url}/settings/")
+    card = page.locator("#settings-api")
+
+    card.get_by_role("button", name="Copy", exact=True).click()
+
+    expect(page.get_by_role("alert")).to_contain_text(COPY_FAILED)
+    expect(card.get_by_role("button", name="Copied")).to_have_count(0)
+    assert errors == []
+
+
+def open_share_dialog(page, live_server, recipe):
+    page.goto(f"{live_server.url}/recipes/{recipe.pk}/")
+    page.get_by_role("button", name="Share recipe").click()
+    return page.get_by_role("dialog", name="Share recipe")
+
+
+def test_a_blocked_link_copy_says_so_and_selects_the_link(authenticated_page, live_server, user):
+    recipe = create_recipe(user, title="Curry")
+    share_recipe(user, recipe_id=recipe.pk)
+    page = authenticated_page
+    page.add_init_script(BLOCK_CLIPBOARD)
+    dialog = open_share_dialog(page, live_server, recipe)
+
+    dialog.locator("[data-share-copy]").click()
+
+    expect(page.get_by_role("alert")).to_contain_text(COPY_FAILED)
+    expect(dialog.get_by_text("Copied", exact=True)).to_be_hidden()
+    link = dialog.get_by_role("textbox", name="Public link")
+    assert link.evaluate("input => input.value.slice(input.selectionStart, input.selectionEnd)") == link.input_value()
+    page.get_by_role("alert").get_by_role("button", name="Close").click()
+    expect(page.get_by_role("alert")).to_have_count(0)
+    expect(dialog).to_be_visible()
+
+
+def test_a_copied_link_is_confirmed_and_the_label_changes_back(authenticated_page, live_server, user):
+    recipe = create_recipe(user, title="Curry")
+    share_recipe(user, recipe_id=recipe.pk)
+    page = authenticated_page
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=live_server.url)
+    dialog = open_share_dialog(page, live_server, recipe)
+
+    dialog.get_by_role("button", name="Copy link").click()
+
+    expect(dialog.get_by_text("Copied", exact=True)).to_be_visible()
+    link = dialog.get_by_role("textbox", name="Public link").input_value()
+    assert page.evaluate("navigator.clipboard.readText()") == link
+    expect(dialog.get_by_text("Copy link", exact=True)).to_be_visible()
+    expect(dialog.get_by_text("Copied", exact=True)).to_be_hidden()
