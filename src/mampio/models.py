@@ -25,9 +25,10 @@ def lock_owner_positions(user_id: int) -> None:
     """Lock the user's row so writers that shift this user's list or recipe positions take turns.
 
     Must run inside the transaction that shifts and inserts, before the shift. It works even when the
-    user has no records to lock yet.
+    user has no records to lock yet. NO KEY, because a plain FOR UPDATE also blocks the foreign key check of every
+    row inserted for this user: a writer that holds a list and adds an article would deadlock with the lock's holder.
     """
-    get_user_model().objects.select_for_update().only("pk").get(pk=user_id)
+    get_user_model().objects.select_for_update(no_key=True).only("pk").get(pk=user_id)
 
 
 def _place_new_record_first(instance):
