@@ -61,7 +61,7 @@ def test_show_and_hide_move_nothing_in_any_help_tab(authenticated_page, live_ser
     page.goto(f"{live_server.url}/help/")
     section = page.locator("#assistants")
     toggle = section.locator("[data-api-token-toggle]")
-    expect(section.get_by_role("tab")).to_have_count(7)
+    expect(section.get_by_role("tab")).to_have_count(6)
 
     for tab in section.get_by_role("tab").all():
         tab.click()
