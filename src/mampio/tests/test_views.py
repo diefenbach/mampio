@@ -260,6 +260,19 @@ def test_htmx_item_create_and_toggle(client, user, shopping_list):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(("wanted", "expected"), [("true", True), ("false", False)])
+def test_item_toggle_sets_the_wanted_state_however_often_it_is_sent(client, user, shopping_list, wanted, expected):
+    item = ShoppingItem.objects.create(shopping_list=shopping_list, name="Tofu", checked=not expected)
+    client.force_login(user)
+    for _attempt in range(2):
+        client.post(
+            reverse("mampio:item-toggle", args=[shopping_list.pk, item.pk]), {"checked": wanted}, HTTP_HX_REQUEST="true",
+        )
+        item.refresh_from_db()
+        assert item.checked is expected
+
+
+@pytest.mark.django_db
 def test_item_toggle_requires_and_accepts_csrf_token(client, user, shopping_list):
     item = ShoppingItem.objects.create(shopping_list=shopping_list, name="Tofu")
     csrf_client = Client(enforce_csrf_checks=True)
@@ -590,6 +603,18 @@ def test_status_messages_are_marked_to_hide_after_three_seconds(client, user):
     content = response.content.decode()
     assert "Imported 1 shopping list." in content
     assert 'data-autohide="3000"' in content
+
+
+@pytest.mark.django_db
+def test_an_error_message_is_red_and_does_not_hide_by_itself(client, user):
+    client.force_login(user)
+
+    response = client.post(reverse("mampio:planner-clear", args=["2026-02-30"]), follow=True)
+
+    content = response.content.decode()
+    assert "Invalid date." in content
+    assert "alert alert-danger alert-dismissible fade show" in content
+    assert "data-autohide" not in content
 
 
 @pytest.mark.django_db

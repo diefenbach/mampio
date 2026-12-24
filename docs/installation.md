@@ -139,6 +139,14 @@ docker exec mampio python manage.py download_recipe_images             # downloa
 
 `--user <id>` limits both to one user. The command prints only counts and recipe IDs; recipes whose picture fails are listed by ID and keep the placeholder.
 
+Every picture is re-encoded before it is stored, which drops metadata such as GPS coordinates. Pictures uploaded in the app until December 2026 were stored as they came, and uploaded or generated files replaced through an image URL were left on disk. This read-only check finds both:
+
+```bash
+docker exec mampio python manage.py check_recipe_pictures
+```
+
+It prints the number of pictures checked, the IDs of recipes whose picture has GPS data or is missing or unreadable, and the number and size of files in the media volume that no recipe refers to. It never prints titles, file names or coordinates, and it changes nothing. A picture saved while it runs can be counted as an unreferenced file, so run it again before deleting anything.
+
 ### Generated recipe pictures
 
 Users can have a picture generated for a recipe, with the button on its page or through an AI assistant. Mampio asks Google's Gemini image model (`gemini-3.1-flash-image`) for a realistic photo, built from the recipe's title and ingredient names, stores it like an uploaded picture (WebP of at most 1600 px; a replaced file is deleted), and marks it as AI-generated.

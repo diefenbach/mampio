@@ -1,6 +1,2 @@
-import "./recipe-actions.js";
-import "./editor.js";
-import "./image-drop.js";
-import "./editor-side.js";
-import "./editor-changes.js";
-import "./article-suggestions.js";
+// HTMX swaps only main between the recipe page and its editor, so both need the same modules.
+import "./recipe-detail.js";

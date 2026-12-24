@@ -67,6 +67,8 @@ logger = logging.getLogger(__name__)
 # from uploaded images (an upload's name never contains a slash) and removed when the URL is cleared
 # or changes.
 DOWNLOADED_IMAGE_DIR = "recipes/downloaded/"
+# The editor accepts larger files than the API and MCP, so phone photos fit; nginx refuses larger requests anyway.
+MAX_FORM_IMAGE_BYTES = 20 * 1024 * 1024
 # Images uploaded through the API or MCP go where the editor's uploads go (Recipe.image upload_to).
 UPLOADED_IMAGE_DIR = "recipes/"
 # Generated pictures cost money: the limit of all users together per calendar day. Each user's own limit is
@@ -975,12 +977,14 @@ def delete_file_on_commit(file: FieldFile | None) -> None:
     """Delete a stored file from its storage once the current transaction commits.
 
     A rollback keeps the file, so the row that still points to it stays valid. Outside a
-    transaction the file is deleted at once. Does nothing for an empty file field.
+    transaction the file is deleted at once. A file that cannot be deleted is logged and does not stop
+    what else runs after the commit, such as deleting the other files of a deleted account. Does nothing
+    for an empty file field.
     """
     if not file or not file.name:
         return
     name, storage = file.name, file.storage
-    transaction.on_commit(lambda: storage.delete(name))
+    transaction.on_commit(lambda: storage.delete(name), robust=True)
 
 
 def _is_downloaded_image(name: str) -> bool:
@@ -993,7 +997,7 @@ def _store_downloaded_image(recipe: Recipe, url: str, image_name: str, data: byt
 
     Only applies when the recipe still exists with the same image URL and image as when the
     download started; otherwise nothing changes and the new file is dropped. The replaced
-    downloaded file is deleted after the commit.
+    file (uploaded, generated or downloaded) is deleted after the commit.
     """
     new_name = ""
     if data is not None:
@@ -1007,11 +1011,9 @@ def _store_downloaded_image(recipe: Recipe, url: str, image_name: str, data: byt
                 if new_name:
                     recipe.image.storage.delete(new_name)
                 return
-            replaces_download = bool(image_name) and _is_downloaded_image(image_name)
-            if not new_name and not replaces_download:
+            if not new_name and not _is_downloaded_image(image_name):
                 return  # nothing to remove; an uploaded image stays
-            if replaces_download:
-                delete_file_on_commit(current.image)
+            delete_file_on_commit(current.image)
             current.image.name = new_name
             current.image_ai_generated = False
             current.save(update_fields=["image", "image_ai_generated", "updated_at"])
@@ -1028,10 +1030,11 @@ def download_recipe_image(recipe: Recipe, *, deadline: float | None = None, for_
     """Download the recipe's image URL once and store it as the recipe image.
 
     Call it outside a transaction: the download holds no lock; the result is stored in a short
-    update afterwards, and dropped if the recipe changed or was deleted meanwhile. A previously
-    downloaded image is replaced (its file deleted). On failure the recipe keeps no downloaded
+    update afterwards, and dropped if the recipe changed or was deleted meanwhile. The previous
+    image is replaced (its file deleted). On failure the recipe keeps no downloaded
     image, the reason is logged, and the user-facing message is returned and set on
-    `recipe.image_download_error`; on success an empty string is returned.
+    `recipe.image_download_error`; on success an empty string is returned. An unexpected error counts
+    as a failure too: the recipe is already saved, and an error answer would make clients create it again.
 
     `deadline` (as in time.monotonic) can end the download earlier than its own time limit. The download counts
     against the user's hourly pictures and fails at once when all picture slots are taken; the operator's command
@@ -1043,16 +1046,19 @@ def download_recipe_image(recipe: Recipe, *, deadline: float | None = None, for_
             count_user_work("picture", recipe.user_id)
         with picture_slot(wait=0 if for_user else 60):
             data = download_image(url, deadline)
+        _store_downloaded_image(recipe, url, image_name, data)
+        recipe.image_download_error = ""
+        return ""
     except (ImageDownloadError, TooManyRequestsError) as error:
         with override("en"):
             logger.warning("Recipe %s: image download failed: %s", recipe.pk, str(error))
-        _store_downloaded_image(recipe, url, image_name, None)
-        message = _("The image could not be downloaded: %(reason)s") % {"reason": error}
-        recipe.image_download_error = message
-        return message
-    _store_downloaded_image(recipe, url, image_name, data)
-    recipe.image_download_error = ""
-    return ""
+        reason = str(error)
+    except Exception:
+        logger.exception("Recipe %s: image download failed unexpectedly", recipe.pk)
+        reason = _("An unexpected error occurred.")
+    _store_downloaded_image(recipe, url, image_name, None)
+    recipe.image_download_error = _("The image could not be downloaded: %(reason)s") % {"reason": reason}
+    return recipe.image_download_error
 
 
 def sync_recipe_image(recipe: Recipe, *, previous_url: str, uploaded: bool = False) -> None:
@@ -1084,22 +1090,22 @@ def public_picture_url(recipe: Recipe) -> str:
     return "" if _is_downloaded_image(recipe.image.name or "") else recipe.picture_url
 
 
-def check_image_size(size: int) -> None:
-    """Raise ServiceError (field "image") when an image of `size` bytes is over the 5 MB limit.
+def check_image_size(size: int, *, limit: int = MAX_IMAGE_BYTES) -> None:
+    """Raise ServiceError (field "image") when an image of `size` bytes is over the limit (5 MB by default).
 
     Lets an entry point refuse a large upload before reading it into memory.
     """
-    if size > MAX_IMAGE_BYTES:
+    if size > limit:
         raise ServiceError(_("The image is too large."), field="image")
 
 
-def _reencoded_upload(data: bytes) -> bytes:
-    """Return uploaded image data as WebP.
+def reencoded_upload(data: bytes, *, limit: int = MAX_IMAGE_BYTES) -> bytes:
+    """Return uploaded image data as WebP of at most 1600 px per side, without metadata.
 
-    Raises ServiceError (field "image") when too large or not an image, and TooManyRequestsError when no picture
-    slot gets free in time.
+    Raises ServiceError (field "image") when the data is over `limit` bytes, has too many pixels or is not an image,
+    and TooManyRequestsError when no picture slot gets free in time.
     """
-    check_image_size(len(data))
+    check_image_size(len(data), limit=limit)
     try:
         with picture_slot(wait=UPLOAD_SLOT_WAIT):
             return reencode_image(data)
@@ -1121,7 +1127,7 @@ def set_owned_recipe_image(user: User, *, recipe_id: int, data: bytes, ai_genera
     ids and ServiceError (field "image") for data that is too large or not an image.
     """
     _owned_record(user.recipes, recipe_id, _("Recipe not found."))
-    webp = _reencoded_upload(data)  # outside the row lock: decoding can take a moment
+    webp = reencoded_upload(data)  # outside the row lock: decoding can take a moment
     with transaction.atomic():
         recipe = _owned_record(
             user.recipes.select_for_update().prefetch_related("ingredients", "steps"), recipe_id,
@@ -1390,10 +1396,15 @@ def update_owned_recipe(
     return _save_recipe_changes(recipe, clean_recipe_changes(changes))
 
 
+@transaction.atomic
 def owned_or_today_list(
     user: User, *, list_id: int | None = None, title: str = ""
 ) -> ShoppingList:
-    """Return a list by id or title, or today's list, creating it when needed."""
+    """Return a list by id or title, or today's list, creating it when needed.
+
+    Without an id it takes the owner lock before looking, so parallel calls find the list the first one created
+    instead of each creating their own.
+    """
     if list_id is not None:
         shopping_list = user.shopping_lists.filter(pk=list_id).first()
         if shopping_list is None:
@@ -1401,6 +1412,7 @@ def owned_or_today_list(
         if title.strip() and _normalized_name(title).casefold() != _normalized_name(shopping_list.title).casefold():
             raise SelectionMismatchError(_("The supplied ID and title do not match."), field="list_title")
         return shopping_list
+    lock_owner_positions(user.pk)
     title = _normalized_name(title)
     if title:
         matches = [

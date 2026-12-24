@@ -1,5 +1,6 @@
 """Concurrent writes on PostgreSQL keep quantities, uniqueness, and partial updates intact."""
 
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from threading import Barrier, BrokenBarrierError
@@ -12,6 +13,8 @@ from django.db.models.query import QuerySet
 from mampio import models
 from mampio.models import Article, Recipe, ShoppingItem, ShoppingList
 from mampio.services import (
+    add_item_to_owned_list,
+    add_recipe_to_owned_list,
     create_item,
     create_recipe,
     create_shopping_list,
@@ -203,6 +206,72 @@ def test_import_and_simultaneous_create_get_distinct_positions():
             future.result(timeout=20)
     positions = sorted(ShoppingList.objects.filter(user=user).values_list("position", flat=True))
     assert positions == [1, 2]
+
+
+@pytest.mark.parametrize("list_title", ["", "Party"])
+def test_simultaneous_additions_without_a_list_share_one_new_list(list_title):
+    """An assistant adds several things at once on the first use of a day; its tools run in parallel threads."""
+    postgres_only()
+    user = get_user_model().objects.create_user("today-race@example.com")
+    recipe = create_recipe(user, title="Soup", ingredients=[{"name": "Leek"}])
+    barrier = Barrier(4)
+
+    def add(name):
+        close_old_connections()
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SET lock_timeout = '10s'")
+            barrier.wait(timeout=10)
+            if name == "Leek":
+                add_recipe_to_owned_list(user, recipe_id=recipe.pk, list_title=list_title)
+            else:
+                add_item_to_owned_list(user, name=name, list_title=list_title)
+        finally:
+            connections.close_all()
+
+    names = ["Bread", "Eggs", "Leek", "Milk"]
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for future in [pool.submit(add, name) for name in names]:
+            future.result(timeout=20)
+    shopping_list = ShoppingList.objects.get(user=user)
+    assert sorted(shopping_list.items.values_list("name", flat=True)) == names
+
+
+def test_adding_to_todays_list_does_not_deadlock_with_another_addition_to_it():
+    """The owner lock must not block the foreign key check of a new article: the other writer already holds the
+    list, which the holder of the owner lock wants next.
+    """
+    postgres_only()
+    user = get_user_model().objects.create_user("today-deadlock@example.com")
+    shopping_list = create_shopping_list(user, title="Today")
+
+    def add_to_today():
+        close_old_connections()
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SET lock_timeout = '10s'")
+            add_item_to_owned_list(user, name="Milk")
+        finally:
+            connections.close_all()
+
+    def waiting_on_locks() -> int:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_stat_clear_snapshot()")
+            cursor.execute("SELECT count(*) FROM pg_stat_activity "
+                           "WHERE datname = current_database() AND wait_event_type = 'Lock'")
+            return cursor.fetchone()[0]
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with transaction.atomic():
+            ShoppingList.objects.select_for_update().get(pk=shopping_list.pk)
+            other = pool.submit(add_to_today)
+            deadline = time.monotonic() + 10
+            while not waiting_on_locks() and time.monotonic() < deadline:
+                time.sleep(0.05)
+            assert waiting_on_locks() == 1
+            create_item(shopping_list, name="Bread")
+        other.result(timeout=20)
+    assert sorted(shopping_list.items.values_list("name", flat=True)) == ["Bread", "Milk"]
 
 
 def test_persistent_connection_recovers_after_backend_termination():

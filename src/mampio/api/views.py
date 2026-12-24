@@ -362,6 +362,13 @@ class RecipeViewSet(IdempotencyMixin, ServiceErrorsMixin, viewsets.ModelViewSet)
             "ingredients", "steps"
         )
 
+    def data_after_commit(self, response: Response) -> Any:
+        """Render a saved or imported recipe again: its picture is downloaded only after the commit."""
+        if self.action not in ("create", "update", "partial_update", "import_json"):
+            return response.data
+        serializer = response.data.serializer
+        return serializer.to_representation(serializer.instance)
+
     def perform_destroy(self, instance):
         """Delete the recipe through the shared service."""
         delete_owned_recipe(signed_in_user(self.request), recipe_id=instance.pk)
