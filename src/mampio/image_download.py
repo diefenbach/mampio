@@ -14,6 +14,7 @@ import ssl
 import time
 from urllib.parse import urljoin, urlsplit
 
+from django.utils.encoding import iri_to_uri
 from django.utils.translation import gettext_lazy as _
 from PIL import Image, ImageOps
 
@@ -105,15 +106,16 @@ def fetch_image_bytes(url: str) -> bytes:
     """
     deadline = time.monotonic() + TOTAL_TIMEOUT
     for _attempt in range(MAX_REDIRECTS + 1):
-        parts = urlsplit(url)
+        try:
+            parts = urlsplit(url)
+            given_port = parts.port
+        except ValueError:  # possible after a redirect, whose address nothing has validated
+            raise ImageDownloadError(_("Enter a valid image URL.")) from None
         if parts.scheme not in ("http", "https") or not parts.hostname:
             raise ImageDownloadError(_("Only http and https image URLs can be downloaded."))
         if parts.username or parts.password:
             raise ImageDownloadError(_("Image URLs with credentials are not allowed."))
-        try:
-            port = parts.port or (443 if parts.scheme == "https" else 80)
-        except ValueError:
-            raise ImageDownloadError(_("Enter a valid image URL.")) from None
+        port = given_port or (443 if parts.scheme == "https" else 80)
         ip = _public_address(parts.hostname, port)
         connection_class = _PinnedHTTPSConnection if parts.scheme == "https" else _PinnedHTTPConnection
         connection = connection_class(parts.hostname, port, ip, min(CONNECT_TIMEOUT, _remaining(deadline)))
@@ -121,7 +123,8 @@ def fetch_image_bytes(url: str) -> bytes:
         if parts.query:
             path = f"{path}?{parts.query}"
         try:
-            connection.request("GET", path, headers={
+            # http.client sends only ASCII; existing percent escapes stay as they are.
+            connection.request("GET", iri_to_uri(path), headers={
                 "User-Agent": "Mampio image fetcher", "Accept": "image/*",
             })
             response = connection.getresponse()
@@ -149,7 +152,7 @@ def fetch_image_bytes(url: str) -> bytes:
                 body.extend(chunk)
                 if len(body) > MAX_BYTES:
                     raise ImageDownloadError(_("The image is too large."))
-        except (OSError, http.client.HTTPException):
+        except (OSError, http.client.HTTPException, ValueError):
             raise ImageDownloadError(_("The image server could not be reached.")) from None
         finally:
             connection.close()

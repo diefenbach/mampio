@@ -208,6 +208,21 @@ def test_an_api_update_downloads_a_new_url_and_ignores_unrelated_changes(api, us
     assert renamed["picture_url"] == changed["picture_url"]
 
 
+def test_a_picture_that_cannot_be_stored_is_reported_and_does_not_fail_the_saved_recipes(
+    api, user, image_server, media_folder, caplog
+):
+    (media_folder / "recipes").write_bytes(b"a file where the folder should be")
+    records = [{"title": title, "image_url": "https://example.com/soup.jpg"} for title in ("Soup", "Stew")]
+
+    response = api("post", reverse("recipe-import-json"), records)
+
+    assert response.status_code == 201, response.content
+    failed = "The image could not be downloaded: An unexpected error occurred."
+    assert [recipe["image_download_error"] for recipe in response.json()] == [failed, failed]
+    assert Recipe.objects.filter(user=user).count() == 2
+    assert [bool(record.exc_info) for record in caplog.records if record.name == "mampio.services"] == [True, True]
+
+
 def test_the_download_runs_after_the_recipe_is_committed(api, user, fetch_image, image_server):
     seen = []
 

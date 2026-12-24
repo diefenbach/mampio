@@ -936,24 +936,27 @@ def download_recipe_image(recipe: Recipe) -> str:
     """Download the recipe's image URL once and store it as the recipe image.
 
     Call it outside a transaction: the download holds no lock; the result is stored in a short
-    update afterwards, and dropped if the recipe changed or was deleted meanwhile. A previously
-    downloaded image is replaced (its file deleted). On failure the recipe keeps no downloaded
+    update afterwards, and dropped if the recipe changed or was deleted meanwhile. The previous
+    image is replaced (its file deleted). On failure the recipe keeps no downloaded
     image, the reason is logged, and the user-facing message is returned and set on
-    `recipe.image_download_error`; on success an empty string is returned.
+    `recipe.image_download_error`; on success an empty string is returned. An unexpected error counts
+    as a failure too: the recipe is already saved, and an error answer would make clients create it again.
     """
     url, image_name = recipe.image_url, recipe.image.name or ""
     try:
-        data = download_image(url)
+        _store_downloaded_image(recipe, url, image_name, download_image(url))
+        recipe.image_download_error = ""
+        return ""
     except ImageDownloadError as error:
         with override("en"):
             logger.warning("Recipe %s: image download failed: %s", recipe.pk, str(error))
-        _store_downloaded_image(recipe, url, image_name, None)
-        message = _("The image could not be downloaded: %(reason)s") % {"reason": error}
-        recipe.image_download_error = message
-        return message
-    _store_downloaded_image(recipe, url, image_name, data)
-    recipe.image_download_error = ""
-    return ""
+        reason = str(error)
+    except Exception:
+        logger.exception("Recipe %s: image download failed unexpectedly", recipe.pk)
+        reason = _("An unexpected error occurred.")
+    _store_downloaded_image(recipe, url, image_name, None)
+    recipe.image_download_error = _("The image could not be downloaded: %(reason)s") % {"reason": reason}
+    return recipe.image_download_error
 
 
 def sync_recipe_image(recipe: Recipe, *, previous_url: str, uploaded: bool = False) -> None:
