@@ -18,10 +18,12 @@ export async function postJson(url, body) {
 // kind is "save", "load" or "copy". The message stays until it is closed, main is replaced, or the same request
 // succeeds on a retry; without a request, any later success clears it.
 let failedRequest;
+let failedAt = 0;
 export function showError(kind, request) {
   const alert = document.getElementById("save-error");
   if (!alert) return;
   failedRequest = request;
+  failedAt = performance.now();
   placeError();
   alert.querySelector("[data-error-text]").textContent = alert.dataset[kind];
   alert.setAttribute("role", "alert");
@@ -44,9 +46,11 @@ export function showSaveError() {
   showError("save");
 }
 
-function clearError(request) {
+// A request that was already waiting when another one failed must not hide that failure.
+function clearError(request, startedAt = Infinity) {
   const alert = document.getElementById("save-error");
-  if (alert && (!failedRequest || failedRequest === request)) alert.hidden = true;
+  if (!alert) return;
+  if (failedRequest ? failedRequest === request : startedAt > failedAt) alert.hidden = true;
 }
 
 document.addEventListener("click", (event) => {
@@ -209,15 +213,12 @@ bindPageElements();
 // a quick save or cancel does not flicker. Only a slow one shows a spinner on the
 // button that started it. The add-item form disables its own fields instead.
 const pendingForms = new WeakMap();
-const editorForms =
-  "#recipe-editor-form, #list-editor-form, #article-editor-form, #department-editor-form";
+const editorForms = "[data-editor-form]";
 const draftForms = `${editorForms}, #item-form form`;
 const spinnerDelay = 400;
 document.addEventListener("htmx:beforeRequest", (event) => {
   if (
-    document.querySelector(
-      '#recipe-editor-form[aria-busy="true"], #list-editor-form[aria-busy="true"], #article-editor-form[aria-busy="true"], #department-editor-form[aria-busy="true"]',
-    ) &&
+    document.querySelector('[data-editor-form][aria-busy="true"]') &&
     event.detail.target?.matches("main")
   ) {
     event.preventDefault();
@@ -249,7 +250,10 @@ document.addEventListener("htmx:beforeRequest", (event) => {
   form.dispatchEvent(new CustomEvent("mampio:pending", { detail: true }));
 });
 document.addEventListener("htmx:afterRequest", (event) => {
-  if (event.detail.successful) clearError(requestKey(event.detail.requestConfig));
+  if (event.detail.successful) {
+    const request = event.detail.requestConfig;
+    clearError(requestKey(request), request.triggeringEvent?.timeStamp);
+  }
   const state = pendingForms.get(event.detail.xhr);
   if (!state) return;
   state.controls?.forEach((control, index) => {

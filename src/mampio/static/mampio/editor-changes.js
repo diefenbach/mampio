@@ -4,8 +4,7 @@
 // Without JavaScript the buttons work as plain Save and Cancel.
 import { markEditorClean, setEditorDirty } from "./editor.js";
 
-const FORMS =
-  "#article-editor-form, #department-editor-form, #recipe-editor-form, #list-editor-form, #recipe-create-form, #list-create-form";
+const FORMS = "[data-editor-form]";
 
 // A field differs from what the server rendered (its default value), so typing right after an HTMX swap counts too.
 const fieldChanged = (field) => {
@@ -96,11 +95,9 @@ function bindEditorChanges() {
   });
   form.addEventListener("input", update);
   form.addEventListener("change", update);
-  document.addEventListener("click", (event) => {
-    if (
-      form.isConnected &&
-      event.target.closest?.("[data-editor-add], [data-editor-add-proxy], .editor-line button")
-    )
+  // The side bar's buttons sit outside the form. main goes away with the form, and this listener with it.
+  form.closest("main").addEventListener("click", (event) => {
+    if (event.target.closest("[data-editor-add], [data-editor-add-proxy], .editor-line button"))
       setTimeout(update);
   });
   form.addEventListener("mampio:reordered", update);

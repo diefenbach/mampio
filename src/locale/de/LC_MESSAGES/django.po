@@ -1895,17 +1895,17 @@ msgstr "Ersetze <your-token> durch dein Token, sobald du eins erstellt hast."
 msgid "Other MCP client"
 msgstr "Anderer MCP-Client"
 
-msgid "Claude (web &amp; phone)"
-msgstr "Claude (Web &amp; Handy)"
+msgid "Claude (web, desktop &amp; phone)"
+msgstr "Claude (Web, Desktop &amp; Handy)"
 
-msgid "Add Mampio as a custom connector, in the Claude app on your phone or on claude.ai in the browser."
-msgstr "Füge Mampio als eigenen Konnektor hinzu, in der Claude-App auf dem Handy oder auf claude.ai im Browser."
+msgid "Add Mampio as a custom connector, on claude.ai in the browser or in the Claude app on your computer or phone."
+msgstr "Füge Mampio als eigenen Konnektor hinzu, auf claude.ai im Browser oder in der Claude-App auf dem Computer oder Handy."
 
 msgid "Step-by-step guide"
 msgstr "Schritt-für-Schritt-Anleitung"
 
-msgid "Open Settings → Plugins → + and choose Add custom connector."
-msgstr "Öffne „Einstellungen“ → „Plugins“ → „+“ und wähle „Benutzerdefinierten Konnektor hinzufügen“."
+msgid "Open Settings → Plugins (or Connectors) → + and choose Add custom connector."
+msgstr "Öffne „Einstellungen“ → „Plugins“ (oder „Konnektoren“) → „+“ und wähle „Benutzerdefinierten Konnektor hinzufügen“."
 
 msgid "Enter this server URL and continue. The name Mampio is filled in for you."
 msgstr "Gib diese Server-URL ein und wähle „Weiter“. Der Name „Mampio“ ist dann schon eingetragen."
@@ -1919,11 +1919,11 @@ msgstr "Lass „Senden als“ auf „Authorization: Bearer“."
 msgid "Choose Add."
 msgstr "Wähle „Hinzufügen“."
 
-msgid "You add it only once: the connector belongs to your Claude account and then works on the web and in the phone apps."
-msgstr "Du fügst ihn nur einmal hinzu: Der Konnektor gehört zu deinem Claude-Konto und funktioniert dann im Web und in den Handy-Apps."
+msgid "You add it only once: the connector belongs to your Claude account and then works in the Claude web, desktop and phone apps."
+msgstr "Du fügst ihn nur einmal hinzu: Der Konnektor gehört zu deinem Claude-Konto und funktioniert dann in den Claude-Apps für Web, Desktop und Handy."
 
-msgid "Claude's Free plan allows one custom connector. If the dialog offers no API key, use Claude Desktop instead (see its tab)."
-msgstr "Der Free-Plan von Claude erlaubt einen eigenen Konnektor. Wenn der Dialog keinen „API-Schlüssel“ anbietet, nutze stattdessen Claude Desktop (siehe dessen Tab)."
+msgid "Claude's Free plan allows one custom connector."
+msgstr "Der Free-Plan von Claude erlaubt einen eigenen Konnektor."
 
 #, python-format
 msgid "Claude cannot generate pictures itself. When you ask it for a picture of a recipe, Mampio generates one with Google Gemini and saves it, marked as AI-generated, up to %(limit)s a day per account."
@@ -1934,9 +1934,6 @@ msgstr "Führe das einmal im Terminal aus. Claude Code bietet die Mampio-Werkzeu
 
 msgid "MCP documentation"
 msgstr "MCP-Dokumentation"
-
-msgid "Claude Desktop connects through the mcp-remote bridge, which needs Node.js. Add this to claude_desktop_config.json and restart Claude Desktop."
-msgstr "Claude Desktop verbindet sich über die Brücke mcp-remote, die Node.js braucht. Füge das in claude_desktop_config.json ein und starte Claude Desktop neu."
 
 msgid "Codex (CLI and IDE extension) reads the token from an environment variable. Set it in your shell profile:"
 msgstr "Codex (CLI und IDE-Erweiterung) liest das Token aus einer Umgebungsvariable. Setze sie in deinem Shell-Profil:"
@@ -1995,11 +1992,11 @@ msgstr "Basis-URL"
 msgid ""
 "Mampio is <a href=\"%(source_url)s\">open source</a>, built with <a href=\"%(django_url)s\">Django</a>, <span "
 "class=\"nowrap\"><span class=\"footer-egg\" data-egg=\"Beep!\" tabindex=\"0\" role=\"img\" aria-label=\"AI\">🤖</span> and <span "
-"class=\"footer-egg\" data-egg=\"Love\" tabindex=\"0\" role=\"img\" aria-label=\"love\">❤️</span>.</span>"
+"class=\"footer-egg\" data-egg=\"Ba-dum\" tabindex=\"0\" role=\"img\" aria-label=\"love\">❤️</span>.</span>"
 msgstr ""
 "Mampio ist <a href=\"%(source_url)s\">Open Source</a>, gebaut mit <a href=\"%(django_url)s\">Django</a>, <span "
 "class=\"nowrap\"><span class=\"footer-egg\" data-egg=\"Beep!\" tabindex=\"0\" role=\"img\" aria-label=\"KI\">🤖</span> und <span "
-"class=\"footer-egg\" data-egg=\"Liebe\" tabindex=\"0\" role=\"img\" aria-label=\"Liebe\">❤️</span>.</span>"
+"class=\"footer-egg\" data-egg=\"Bumbum\" tabindex=\"0\" role=\"img\" aria-label=\"Liebe\">❤️</span>.</span>"
 
 msgid "Footer"
 msgstr "Fußzeile"
@@ -2144,6 +2141,18 @@ msgstr "Damit du deine Passkeys auseinanderhalten kannst, z. B. „iPhone“ ode
 
 msgid "Create passkey"
 msgstr "Passkey erstellen"
+
+msgid "The passkey could not be created. Please try again, or use another browser or device."
+msgstr "Der Passkey konnte nicht erstellt werden. Versuch es noch einmal oder nimm einen anderen Browser oder ein anderes Gerät."
+
+msgid "Signing in with a passkey did not work. Please try again, or sign in another way."
+msgstr "Die Anmeldung mit dem Passkey hat nicht geklappt. Versuch es noch einmal oder melde dich anders an."
+
+msgid "Confirming access with a passkey did not work. Please try again, or use another way to confirm."
+msgstr "Die Bestätigung mit dem Passkey hat nicht geklappt. Versuch es noch einmal oder bestätige anders."
+
+msgid "This browser does not support passkeys."
+msgstr "Dieser Browser unterstützt keine Passkeys."
 
 msgid "Rename passkey"
 msgstr "Passkey umbenennen"

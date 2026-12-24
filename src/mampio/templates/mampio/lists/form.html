@@ -8,7 +8,7 @@
       <span class="d-none d-md-inline">{% translate "Back" %}</span>
     </a>
     <h1 class="h2 mb-4">{% if object %}{% translate "Edit list" %}{% else %}{% translate "New list" %}{% endif %}</h1>
-    <form id="list-create-form" data-bound="{{ form.is_bound|yesno:'true,false' }}" data-discard-message="{% translate 'Discard what you entered?' %}" method="post" class="card shadow-sm">
+    <form id="list-create-form" data-editor-form data-bound="{{ form.is_bound|yesno:'true,false' }}" data-discard-message="{% translate 'Discard what you entered?' %}" method="post" class="card shadow-sm">
       <div class="card-body">
         {% csrf_token %}
         {% include "mampio/components/list_form_fields.html" %}
