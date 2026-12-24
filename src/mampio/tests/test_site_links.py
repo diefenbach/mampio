@@ -1,4 +1,4 @@
-"""Links from the app to the mampio.com website: the footer on every page, with the help, the blog, the roadmap, the imprint
+"""Links from the app to the mampio.com website: the footer on every page, with the blog, the help, the roadmap, the imprint
 and the privacy policy and terms of use, the feedback link to GitHub, and the notice on the sign-up form."""
 
 import re
@@ -54,8 +54,8 @@ CREDIT = {
     'und <span class="footer-egg" data-egg="Liebe" tabindex="0" role="img" aria-label="Liebe">❤️</span>.</span>',
 }
 LINK_ORDER = {
-    "en": ["Help", "Website", "Blog", "Documentation", "Roadmap", "Imprint", "Privacy", "Terms of use", "Feedback"],
-    "de": ["Hilfe", "Website", "Blog", "Dokumentation", "Roadmap", "Impressum", "Datenschutz", "Nutzungsbedingungen", "Feedback"],
+    "en": ["Website", "Blog", "Help", "Documentation", "Roadmap", "Imprint", "Privacy", "Terms of use", "Feedback"],
+    "de": ["Website", "Blog", "Hilfe", "Dokumentation", "Roadmap", "Impressum", "Datenschutz", "Nutzungsbedingungen", "Feedback"],
 }
 LANGUAGES = [("en", ENGLISH_FOOTER, GERMAN_FOOTER), ("de", GERMAN_FOOTER, ENGLISH_FOOTER)]
 
