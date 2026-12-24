@@ -10,19 +10,55 @@ export async function postJson(url, body) {
     body: JSON.stringify(body),
   });
   if (!response.ok) throw new Error(`Request failed: ${response.status}`);
+  clearError();
   return response;
 }
 
+// The one place that tells the user an action failed: #save-error in base.html, pinned to the top of the window.
+// kind is "save", "load" or "copy". The message stays until it is closed, main is replaced, or the same request
+// succeeds on a retry; without a request, any later success clears it.
+let failedRequest;
 let failedAt = 0;
+export function showError(kind, request) {
+  const alert = document.getElementById("save-error");
+  if (!alert) return;
+  failedRequest = request;
+  failedAt = performance.now();
+  placeError();
+  alert.querySelector("[data-error-text]").textContent = alert.dataset[kind];
+  alert.setAttribute("role", "alert");
+  alert.hidden = false;
+}
+
+// An open dialog keeps the keyboard focus and hides the rest of the page from screen readers, so the message
+// belongs inside it for as long as the dialog is open.
+function placeError() {
+  const alert = document.getElementById("save-error");
+  const dialog = document.querySelector(".modal.show");
+  if (!alert || alert.parentElement === (dialog ?? document.querySelector("main"))) return;
+  if (dialog) dialog.append(alert);
+  else document.querySelector("main").prepend(alert);
+}
+document.addEventListener("shown.bs.modal", placeError);
+document.addEventListener("hidden.bs.modal", placeError);
 
 export function showSaveError() {
-  failedAt = performance.now();
-  const alert = document.getElementById("save-error");
-  if (alert) {
-    alert.setAttribute("role", "alert");
-    alert.hidden = false;
-  }
+  showError("save");
 }
+
+// A request that was already waiting when another one failed must not hide that failure.
+function clearError(request, startedAt = Infinity) {
+  const alert = document.getElementById("save-error");
+  if (!alert) return;
+  if (failedRequest ? failedRequest === request : startedAt > failedAt) alert.hidden = true;
+}
+
+document.addEventListener("click", (event) => {
+  const alert = event.target.closest("#save-error");
+  if (!alert || !event.target.closest(".btn-close")) return;
+  alert.hidden = true;
+  alert.closest(".modal")?.focus();
+});
 
 // Sortable instances own their cleanup, regardless of the calling page.
 export function createSortable(element, options) {
@@ -214,11 +250,9 @@ document.addEventListener("htmx:beforeRequest", (event) => {
   form.dispatchEvent(new CustomEvent("mampio:pending", { detail: true }));
 });
 document.addEventListener("htmx:afterRequest", (event) => {
-  // A request that was already waiting when another one failed must not hide that failure.
-  const startedAt = event.detail.requestConfig?.triggeringEvent?.timeStamp ?? Infinity;
-  if (event.detail.successful && startedAt > failedAt) {
-    const alert = document.getElementById("save-error");
-    if (alert) alert.hidden = true;
+  if (event.detail.successful) {
+    const request = event.detail.requestConfig;
+    clearError(requestKey(request), request.triggeringEvent?.timeStamp);
   }
   const state = pendingForms.get(event.detail.xhr);
   if (!state) return;
@@ -232,11 +266,27 @@ document.addEventListener("htmx:afterRequest", (event) => {
   state.form.dispatchEvent(new CustomEvent("mampio:pending", { detail: false }));
   pendingForms.delete(event.detail.xhr);
 });
-for (const name of ["htmx:responseError", "htmx:sendError", "htmx:timeout"]) {
+function requestKey({ verb, path }) {
+  return `${verb} ${path}`;
+}
+// A live search fails quietly while typing: the next key press asks again.
+const quietTriggers = ["input", "search", "change"];
+export const requestFailures = ["htmx:responseError", "htmx:sendError", "htmx:timeout"];
+for (const name of requestFailures) {
   document.addEventListener(name, (event) => {
-    if (event.detail.requestConfig?.verb !== "get") showSaveError();
+    const request = event.detail.requestConfig;
+    const load = request.verb === "get";
+    if (load && quietTriggers.includes(request.triggeringEvent?.type)) return;
+    showError(load ? "load" : "save", requestKey(request));
   });
 }
+// Back and Forward load the page with a request of their own; htmx reports no event when the network fails.
+document.addEventListener("htmx:historyCacheMiss", (event) => {
+  const { xhr } = event.detail;
+  xhr.addEventListener("loadend", () => {
+    if (xhr.status < 200 || xhr.status >= 400) showError("load");
+  });
+});
 function clearPrivateHistory() {
   try {
     localStorage.removeItem("htmx-history-cache");
