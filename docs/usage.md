@@ -12,13 +12,13 @@ Mampio is for people aged 18 and over. Creating an account asks you to confirm *
 - Where the browser supports it, clicking into the email field also lists your saved passkeys; picking one signs you in at once.
 - Right after you sign in with your password, browsers that can (such as Safari 18, Chrome 136, or a password manager like 1Password) may offer to save a passkey for Mampio, or save one quietly. Nothing changes where they cannot.
 
-To add a passkey yourself, use the hint on the [home page](#home-page) or **Add a passkey** in the [settings](#settings). Shortly after signing in this asks only for Face ID or your fingerprint; later, Mampio first asks for your password again, or sends a code to your email address if your account has no password (signed up with Google or Apple only).
+To add a passkey yourself, use the hint on the [home page](#home-page) or **Add a passkey** in the [settings](#settings). Shortly after signing in this asks only for Face ID or your fingerprint; later, Mampio first asks for your password again, or sends a code to your email address if your account has no password (signed up with Google or Apple only). In a browser that does not support passkeys, Mampio says so instead of offering them.
 
 ## Home page
 
 The home page starts with **Today**: today's meals from the meal planner (breakfast, lunch, and dinner, or the meals chosen in the [settings](#settings)), and today's shopping list. A planned meal shows its recipe; an empty meal links to that day in the planner. The shopping list shows how many items are done, the next five open items and how many more are open, with **Go shopping** to open it. When several lists are dated today, the newest one is shown. Without a list for today, **Create today's list** starts one.
 
-As long as you have no passkey, a hint at the top offers **Add a passkey**: one click asks for Face ID or your fingerprint and saves the passkey (where the browser cannot do that on the page, it opens the page for adding one). The **×** hides the hint for good, on every device.
+As long as you have no passkey, a hint at the top offers **Add a passkey**: one click asks for Face ID or your fingerprint and saves the passkey (where the browser cannot do that on the page, or something goes wrong, it opens the page for adding one). The **×** hides the hint for good, on every device.
 
 **This week** below shows the days from Monday to Sunday, with a small picture for each planned meal; today is highlighted. A day opens that day in the planner. When nothing is planned this week, **Plan your week** opens the planner instead. Further down are the three newest shopping lists (without today's list, which is already shown above) and the three newest recipes.
 

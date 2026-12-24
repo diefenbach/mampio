@@ -22,8 +22,9 @@
 {% else %}
   <p class="mb-4">{% translate "You have no passkeys yet." %}</p>
 {% endif %}
+{% include "mampio/components/passkey_unsupported.html" %}
 <div class="d-grid gap-2">
-  <a class="btn btn-primary" href="{% url 'mfa_add_webauthn' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Add a passkey" %}</a>
+  <a class="btn btn-primary" data-passkey-action href="{% url 'mfa_add_webauthn' %}"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Add a passkey" %}</a>
   <a class="btn btn-link" href="{% url 'mampio:settings' %}">{% translate "Back to settings" %}</a>
 </div>
 {% endblock content %}
