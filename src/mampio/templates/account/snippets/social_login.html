@@ -31,6 +31,7 @@
       </button>
     </div>
     <p class="form-text text-center mt-1 mb-0" id="passkey-login-hint">{% translate "Face ID, fingerprint or device lock" %}</p>
+    <div class="alert alert-danger mt-3" role="alert" data-passkey-error hidden>{% translate "Signing in with a passkey did not work. Please try again, or sign in another way." %}</div>
     <div class="text-center">{% include "mampio/components/passkey_unsupported.html" %}</div>
   {% endif %}
 {% endif %}
