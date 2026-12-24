@@ -2376,6 +2376,10 @@ msgid "Daily limit reached, try again tomorrow"
 msgstr "Tageslimit erreicht, morgen geht's wieder"
 
 # Mails about account changes; the texts are allauth's, whose German translation is formal.
+#, python-format
+msgid "An email was just sent to %(email)s. Please wait a few minutes, then use “Send again”."
+msgstr "An %(email)s ging gerade erst eine E-Mail. Warte bitte ein paar Minuten und klicke dann auf „Nochmal senden“."
+
 msgid "Your password was reset"
 msgstr "Dein Passwort wurde zurückgesetzt"
 

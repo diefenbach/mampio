@@ -5,6 +5,7 @@ import re
 
 import pytest
 from allauth.account.models import EmailAddress
+from django.core.cache import cache
 from django.test import Client
 from django.urls import reverse
 
@@ -135,3 +136,45 @@ def test_the_old_address_is_told_about_the_change(client, mailoutbox, signed_in,
     assert notice.subject == f"[Mampio] {subject}"
     assert text in notice.body
     assert not re.search(r"\b(Sie|Ihr|Ihre|Ihrem)\b", notice.body)
+
+
+JUST_SENT = {
+    "en": "An email was just sent to new@example.com. Please wait a few minutes, then use “Send again”.",
+    "de": "An new@example.com ging gerade erst eine E-Mail. Warte bitte ein paar Minuten und klicke dann auf „Nochmal senden“.",
+}
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_sending_again_too_soon_says_so(client, mailoutbox, signed_in, language):
+    with browser_language(client, language):
+        first = client.post(CHANGE_PAGE, {"action_add": "", "email": "new@example.com"}, follow=True)
+        again = client.post(CHANGE_PAGE, {"action_send": "", "email": "new@example.com"}, follow=True)
+
+    assert JUST_SENT[language] not in first.content.decode()
+    assert JUST_SENT[language] in again.content.decode()
+    assert len(mailoutbox) == 1
+
+
+def test_asking_for_the_same_change_again_too_soon_says_so(client, mailoutbox, signed_in):
+    change_email(client, "new@example.com")
+    client.post(CHANGE_PAGE, {"action_remove": "", "email": "new@example.com"})
+    mailoutbox.clear()
+
+    page = client.post(CHANGE_PAGE, {"action_add": "", "email": "new@example.com"}, follow=True)
+
+    assert JUST_SENT["en"] in page.content.decode()
+    assert not [message for message in mailoutbox if message.to == ["new@example.com"]]
+
+
+def test_sending_again_after_a_few_minutes_sends_a_new_mail(client, mailoutbox, signed_in):
+    change_email(client, "new@example.com")
+    mailoutbox.clear()
+    cache.clear()  # The limit has run out.
+
+    page = client.post(CHANGE_PAGE, {"action_send": "", "email": "new@example.com"}, follow=True)
+
+    assert JUST_SENT["en"] not in page.content.decode()
+    [message] = mailoutbox
+    assert message.to == ["new@example.com"]
+    client.post(confirmation_link(message))
+    assert addresses(signed_in) == {("new@example.com", True)}
