@@ -10,9 +10,8 @@ from rest_framework.authtoken.models import Token
 pytestmark = [pytest.mark.e2e, pytest.mark.django_db(transaction=True)]
 
 CLIENTS = [
-    "Claude (web & phone)",
+    "Claude (web, desktop & phone)",
     "Claude Code",
-    "Claude Desktop",
     "Codex",
     "ChatGPT",
     "Other MCP client",
@@ -36,7 +35,7 @@ def test_only_one_client_is_shown_and_the_choice_is_remembered(authenticated_pag
     page.goto(f"{live_server.url}/help/")
     section = page.locator("#assistants")
     expect(section.get_by_role("tab")).to_have_text(CLIENTS)
-    expect(section.get_by_role("tab", name="Claude (web & phone)")).to_have_attribute("aria-selected", "true")
+    expect(section.get_by_role("tab", name="Claude (web, desktop & phone)")).to_have_attribute("aria-selected", "true")
     expect(section.get_by_role("tabpanel")).to_have_count(1)
     expect(section.get_by_role("tabpanel")).to_contain_text("Add custom connector")
 
