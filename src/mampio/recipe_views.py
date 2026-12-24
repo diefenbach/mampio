@@ -6,7 +6,7 @@ Every view requires a login and only finds the signed-in user's recipes.
 
 import json
 from collections import Counter
-from typing import TypedDict
+from typing import Any, TypedDict
 from urllib.parse import urlencode
 
 from django import forms
@@ -30,9 +30,13 @@ from .forms import (
     RecipeIngredientEditorFormSet, RecipeStepEditorFormSet,
 )
 from .models import Recipe, RecipeIngredient, RecipeStep
+from .errors import RecordLimitError, TooManyRequestsError
 from .recipe_pdf import build_recipe_pdf
 from .views import save_form_fields
+from .workload import count_shared_page
 from .services import (
+    check_new_recipe,
+    check_recipe_lines_total,
     copy_recipe_to_list,
     delete_file_on_commit,
     generate_recipe_image,
@@ -154,9 +158,19 @@ class RecipeCreateView(LoginRequiredMixin, CreateView):
     form_class = RecipeForm
     template_name = "mampio/recipes/form.html"
 
+    def get_form_kwargs(self) -> dict[str, Any]:
+        """Give the form a recipe that already has its owner, against whose limits an uploaded picture counts."""
+        return {**super().get_form_kwargs(), "instance": Recipe(user=signed_in_user(self.request))}
+
     def form_valid(self, form):
-        """Assign the new recipe to the user and confirm with a message."""
-        form.instance.user = self.request.user
+        """Save the new recipe and confirm with a message; a user at the recipe limit gets the form again with an
+        error.
+        """
+        try:
+            check_new_recipe(signed_in_user(self.request))
+        except RecordLimitError as error:
+            form.add_error("title", str(error))
+            return self.form_invalid(form)
         response = super().form_valid(form)
         messages.success(self.request, _("Recipe created."))
         assert self.object is not None, "saved by the create view"
@@ -197,6 +211,12 @@ class RecipeUpdateView(UserRecipeMixin, View):
         ingredients = RecipeIngredientEditorFormSet(request.POST, instance=recipe, prefix="ingredients")
         steps = RecipeStepEditorFormSet(request.POST, instance=recipe, prefix="steps")
         valid = [form.is_valid(), ingredients.is_valid(), steps.is_valid()]
+        if all(valid):
+            try:
+                check_recipe_lines_total(signed_in_user(request), adding=ingredients.added_count() + steps.added_count())
+            except RecordLimitError as error:
+                form.add_error(None, str(error))
+                valid.append(False)
         if all(valid):
             with transaction.atomic():
                 save_form_fields(form)
@@ -478,7 +498,14 @@ class RecipePublicView(View):
     """
 
     def get(self, request: HttpRequest, token: str) -> HttpResponse:
-        """Show the shared recipe with its Open Graph tags."""
+        """Show the shared recipe with its Open Graph tags; a client over the rate limit gets a short 429 page."""
+        try:
+            count_shared_page(request)
+        except TooManyRequestsError as error:
+            return HttpResponse(
+                str(error), status=429, content_type="text/plain; charset=utf-8",
+                headers={"Retry-After": str(error.retry_after)},
+            )
         try:
             recipe = Recipe.objects.prefetch_related("ingredients", "steps").get(share_token=token)
         except Recipe.DoesNotExist:

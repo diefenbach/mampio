@@ -2450,3 +2450,74 @@ msgstr "Passkey hinzugefügt"
 
 msgid "Security Key Removed"
 msgstr "Passkey entfernt"
+
+#: src/mampio/validation.py src/mampio/services.py src/mampio/workload.py
+#, python-format
+msgid "A recipe can have at most %(limit)d ingredients."
+msgstr "Ein Rezept kann höchstens %(limit)d Zutaten haben."
+
+#, python-format
+msgid "A recipe can have at most %(limit)d steps."
+msgstr "Ein Rezept kann höchstens %(limit)d Schritte haben."
+
+#, python-format
+msgid "A shopping list can have at most %(limit)d items."
+msgstr "Eine Einkaufsliste kann höchstens %(limit)d Einträge haben."
+
+#, python-format
+msgid "An import can hold at most %(limit)d shopping lists."
+msgstr "Ein Import kann höchstens %(limit)d Einkaufslisten enthalten."
+
+#, python-format
+msgid "An import can hold at most %(limit)d recipes."
+msgstr "Ein Import kann höchstens %(limit)d Rezepte enthalten."
+
+#, python-format
+msgid "The shopping lists of an import can have at most %(limit)d items together."
+msgstr "Die Einkaufslisten eines Imports können zusammen höchstens %(limit)d Einträge haben."
+
+#, python-format
+msgid "The recipes of an import can have at most %(limit)d ingredients and steps together."
+msgstr "Die Rezepte eines Imports können zusammen höchstens %(limit)d Zutaten und Schritte haben."
+
+#, python-format
+msgid "You can have at most %(limit)d saved articles. Delete some first."
+msgstr "Du kannst höchstens %(limit)d Artikel speichern. Lösche zuerst einige."
+
+#, python-format
+msgid "You can have at most %(limit)d departments. Delete some first."
+msgstr "Du kannst höchstens %(limit)d Abteilungen haben. Lösche zuerst einige."
+
+#, python-format
+msgid "You can have at most %(limit)d shopping lists. Delete some first."
+msgstr "Du kannst höchstens %(limit)d Einkaufslisten haben. Lösche zuerst einige."
+
+#, python-format
+msgid "You can have at most %(limit)d recipes. Delete some first."
+msgstr "Du kannst höchstens %(limit)d Rezepte haben. Lösche zuerst einige."
+
+#, python-format
+msgid "Your recipes can have at most %(limit)d ingredients and steps together. Delete some first."
+msgstr "Deine Rezepte können zusammen höchstens %(limit)d Zutaten und Schritte haben. Lösche zuerst einige."
+
+#, python-format
+msgid "Your shopping lists can have at most %(limit)d items together. Delete some first."
+msgstr "Deine Einkaufslisten können zusammen höchstens %(limit)d Einträge haben. Lösche zuerst einige."
+
+msgid "The image was not downloaded because the import has too many pictures or their servers are too slow."
+msgstr "Das Bild wurde nicht heruntergeladen, weil der Import zu viele Bilder hat oder deren Server zu langsam sind."
+
+msgid "The server is busy with other pictures. Please try again in a moment."
+msgstr "Der Server ist gerade mit anderen Bildern beschäftigt. Bitte versuch es gleich noch einmal."
+
+#, python-format
+msgid "Too many requests. Please try again in %(count)d second."
+msgid_plural "Too many requests. Please try again in %(count)d seconds."
+msgstr[0] "Zu viele Anfragen. Bitte versuch es in %(count)d Sekunde noch einmal."
+msgstr[1] "Zu viele Anfragen. Bitte versuch es in %(count)d Sekunden noch einmal."
+
+#, python-format
+msgid "Too many requests. Please try again in %(count)d minute."
+msgid_plural "Too many requests. Please try again in %(count)d minutes."
+msgstr[0] "Zu viele Anfragen. Bitte versuch es in %(count)d Minute noch einmal."
+msgstr[1] "Zu viele Anfragen. Bitte versuch es in %(count)d Minuten noch einmal."

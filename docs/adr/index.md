@@ -24,4 +24,5 @@ implements it. See [0001](0001-record-architecture-decisions.md) for how records
 0015-recipe-card-in-the-chat-with-mcp-apps
 0016-idempotency-in-one-transaction-and-owner-lock
 0017-one-email-address-per-account
+0019-limits-on-expensive-work
 ```
