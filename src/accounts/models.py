@@ -2,12 +2,13 @@
 
 import hashlib
 import secrets
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from django.contrib.auth.models import AbstractUser, BaseUserManager
-from django.db import models
+from django.db import models, transaction
 from django.db.models.functions import Lower
 from django.utils.translation import gettext_lazy as _
+from rest_framework.authtoken.models import Token
 
 if TYPE_CHECKING:
     # Django adds the reverse relations at runtime; these declarations tell the type checker.
@@ -59,6 +60,8 @@ class User(AbstractUser):
         tombstones: "RelatedManager[Tombstone]"
         device_tokens: "RelatedManager[DeviceToken]"
         idempotency_records: "RelatedManager[IdempotencyRecord]"
+        # AbstractBaseUser's raw password between set_password() and save(), which the stubs leave out.
+        _password: str | None
 
     # Sign-in is by email; removing AbstractUser's username field is not something the stubs can describe.
     username = None  # pyright: ignore[reportAssignmentType]
@@ -91,6 +94,21 @@ class User(AbstractUser):
     def __str__(self):
         """Return the email address."""
         return self.email
+
+    def save(self, **kwargs: Any) -> None:
+        """Save the user; a new password also deletes the personal API token and the tokens of all app devices.
+
+        Whoever got hold of a token must not keep access once the password changes. Django itself ends the
+        sessions of other browsers. Here rather than in a view or signal, so that a reset, a change on the web or
+        in the app, the Django admin and `manage.py changepassword` all do it.
+        """
+        # Django's marker for a new password; not set when signing in only stores a stronger hash of the same one.
+        password_changed = self._password is not None
+        with transaction.atomic():
+            super().save(**kwargs)
+            if password_changed:
+                Token.objects.filter(user=self).delete()
+                self.device_tokens.all().delete()
 
 
 class DeviceToken(models.Model):

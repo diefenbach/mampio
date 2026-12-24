@@ -2337,3 +2337,16 @@ msgstr[1] "noch %(left)s heute"
 
 msgid "Daily limit reached, try again tomorrow"
 msgstr "Tageslimit erreicht, morgen geht's wieder"
+
+#: src/mampio/templates/account/messages/password_changed.txt
+msgid "Your password has been changed."
+msgstr "Dein Passwort wurde geändert."
+
+#: src/mampio/templates/account/messages/password_set.txt
+msgid "Your password has been set."
+msgstr "Dein Passwort wurde festgelegt."
+
+#: src/mampio/templates/account/messages/password_changed.txt
+#: src/mampio/templates/account/messages/password_set.txt
+msgid "Other browsers, apps and assistants have been signed out. Create a new token in the settings to reconnect an assistant."
+msgstr "Andere Browser, Apps und Assistenten wurden abgemeldet. Erstelle in den Einstellungen ein neues Token, um einen Assistenten wieder zu verbinden."

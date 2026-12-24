@@ -44,7 +44,7 @@ A successful sign-in answers HTTP 200 with the signed-in user and, in `meta`, bo
   does not sign the device out of the REST API.
 - **`access_token`** is the device's token for `/api/v1/`. It starts with `mpa_`, does not expire, and stays valid
   until the app revokes it (`DELETE /api/v1/auth/token/`), the user signs the device out on the web (Settings →
-  Sign-in → Signed-in apps), or the account is deleted. A revoked token answers 401. Store it
+  Sign-in → Signed-in apps), the account gets a new password, or it is deleted. A revoked token answers 401. Store it
   in the Keychain. A new sign-in on the same device creates a new access token; revoke the old one first.
 - Send the optional header `X-Device-Name` (at most 100 characters, for example "Anna's iPhone") with the request
   that completes the sign-in; it names the access token so the user can recognise the device.
@@ -68,7 +68,9 @@ it the server answers 400 with an error for `at_least_18` and creates no account
 and works by link, as on the web: the email links to the web page that confirms the address. Until then the sign-up
 answers 401 with the pending flow `verify_email`; after confirming in the browser the user signs in in
 the app with email and password. Password reset: `POST /_allauth/app/v1/auth/password/request` with `{"email": ...}`;
-the link opens the web page that sets the new password.
+the link opens the web page that sets the new password. A new password, set on the web or in
+the app, ends the access tokens of all devices and their allauth sessions; a change made in the app answers with a new
+`session_token` for this device, which then signs in again for a new access token.
 
 ### Sign in with Apple and Google (native)
 
