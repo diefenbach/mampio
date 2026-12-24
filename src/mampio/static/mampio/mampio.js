@@ -13,7 +13,10 @@ export async function postJson(url, body) {
   return response;
 }
 
+let failedAt = 0;
+
 export function showSaveError() {
+  failedAt = performance.now();
   const alert = document.getElementById("save-error");
   if (alert) {
     alert.setAttribute("role", "alert");
@@ -214,7 +217,9 @@ document.addEventListener("htmx:beforeRequest", (event) => {
   form.dispatchEvent(new CustomEvent("mampio:pending", { detail: true }));
 });
 document.addEventListener("htmx:afterRequest", (event) => {
-  if (event.detail.successful) {
+  // A request that was already waiting when another one failed must not hide that failure.
+  const startedAt = event.detail.requestConfig?.triggeringEvent?.timeStamp ?? Infinity;
+  if (event.detail.successful && startedAt > failedAt) {
     const alert = document.getElementById("save-error");
     if (alert) alert.hidden = true;
   }
