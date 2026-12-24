@@ -276,6 +276,13 @@ for (const name of requestFailures) {
     showError(load ? "load" : "save", requestKey(request));
   });
 }
+// Back and Forward load the page with a request of their own; htmx reports no event when the network fails.
+document.addEventListener("htmx:historyCacheMiss", (event) => {
+  const { xhr } = event.detail;
+  xhr.addEventListener("loadend", () => {
+    if (xhr.status < 200 || xhr.status >= 400) showError("load");
+  });
+});
 function clearPrivateHistory() {
   try {
     localStorage.removeItem("htmx-history-cache");

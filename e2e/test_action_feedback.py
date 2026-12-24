@@ -167,6 +167,25 @@ def test_an_error_moves_into_a_dialog_opened_later_and_outlives_it(authenticated
 
 
 @pytest.mark.parametrize("failure", [500, "offline"])
+def test_a_failed_back_says_so_until_the_page_loads(authenticated_page, user, live_server, failure):
+    shopping_list = ShoppingList.objects.create(user=user, title="Market")
+    page = authenticated_page
+    url = f"{live_server.url}/lists/{shopping_list.pk}/"
+    page.goto(url)
+    page.get_by_role("link", name="Edit list", exact=True).click()
+    expect(page.get_by_label("Title", exact=True)).to_have_value("Market")
+    page.route(url, lambda route: fail(route, failure))
+
+    page.evaluate("history.back()")
+
+    expect(page.get_by_role("alert")).to_contain_text(LOAD_FAILED)
+    page.unroute(url)
+    page.evaluate("history.forward()")
+    expect(page.get_by_role("alert")).to_have_count(0)
+    expect(page.get_by_label("Title", exact=True)).to_have_value("Market")
+
+
+@pytest.mark.parametrize("failure", [500, "offline"])
 def test_failed_servings_request_does_not_count(authenticated_page, user, live_server, failure):
     recipe = create_recipe(user, title="Curry", servings=4, ingredients=[{"name": "Tofu", "quantity": "400 g"}])
     page = authenticated_page
