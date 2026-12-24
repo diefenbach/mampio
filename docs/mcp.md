@@ -8,33 +8,19 @@ Tools have no user argument. Records belong to the owner of the DRF token in `Au
 
 The help page of the web app shows each of these with the real server URL and, once revealed, the token filled in. In production the URL is `https://app.mampio.com/mcp`.
 
-**Claude (web & phone)**: add Mampio as a [custom connector](https://claude.com/docs/connectors/custom/add-unlisted), in the Claude app on the phone or on claude.ai in the browser (step-by-step guide: <https://mampio.com/help/claude.html>):
+**Claude (web, desktop & phone)**: add Mampio as a [custom connector](https://claude.com/docs/connectors/custom/add-unlisted), on claude.ai in the browser or in the Claude app on the computer or phone (step-by-step guide: <https://mampio.com/help/claude.html>):
 
-1. Open **Settings → Plugins → +** and choose **Add custom connector**.
+1. Open **Settings → Plugins** (or **Connectors**) **→ +** and choose **Add custom connector**.
 2. Enter the server URL `https://app.mampio.com/mcp` and continue. The name **Mampio** is filled in from the server.
 3. Under **Authentication**, choose **API key**; the detected **No sign-in** does not work with Mampio. Paste only the token, without `Bearer`, and leave **Send as** at **Authorization: Bearer**.
 4. Choose **Add**.
 
-The connector belongs to the Claude account, so it is added once and then works on the web and in the phone apps. Claude's Free plan allows one custom connector. If the dialog offers no API key, use Claude Desktop instead (below). Claude connects from Anthropic's servers, so this works only with a server on the public internet, not with a local one.
+The connector belongs to the Claude account, so it is added once and then works in the Claude web, desktop and phone apps. Claude's Free plan allows one custom connector. Claude connects from Anthropic's servers, so this works only with a server on the public internet, not with a local one.
 
 **Claude Code**, once in a terminal:
 
 ```sh
 claude mcp add --transport http mampio https://app.mampio.com/mcp --header "Authorization: Bearer <token>"
-```
-
-**Claude Desktop** has no setting for headers of a remote server, so it connects through the [mcp-remote](https://github.com/geelen/mcp-remote) bridge (needs Node.js). Add this to `claude_desktop_config.json` (macOS: `~/Library/Application Support/Claude/`, Windows: `%APPDATA%\Claude\`) and restart Claude Desktop. There must be no space around the colon in `Authorization:${AUTH_HEADER}`:
-
-```json
-{
-  "mcpServers": {
-    "mampio": {
-      "command": "npx",
-      "args": ["-y", "mcp-remote", "https://app.mampio.com/mcp", "--header", "Authorization:${AUTH_HEADER}"],
-      "env": {"AUTH_HEADER": "Bearer <token>"}
-    }
-  }
-}
 ```
 
 **Codex** (CLI and IDE extension) reads the token from an environment variable:
