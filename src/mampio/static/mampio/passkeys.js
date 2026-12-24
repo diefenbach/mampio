@@ -51,16 +51,18 @@ async function addWithOneClick(link) {
   quietRequest.abort();
   try {
     const response = await createPasskey(link.dataset.passkeyAdd, link.dataset.csrf);
-    if (response.status === 403) {
-      window.location.assign(link.href);
+    if (response.ok) {
+      window.location.reload();
       return;
     }
-    if (!response.ok) throw new Error(`Passkey could not be saved (${response.status})`);
-    window.location.reload();
+    // 403 is expected: the sign-in is too old, and the add page confirms access first.
+    if (response.status !== 403) console.error("Passkey could not be saved", response.status);
   } catch (error) {
     if (error.name === "NotAllowedError") return; // The user closed the browser's prompt.
     console.error(error);
   }
+  // Whatever went wrong, the add page lets the user try again and says what happened.
+  window.location.assign(link.href);
 }
 
 // A browser without WebAuthn has no use for the hint; the settings explain why (passkey-support.js).

@@ -2139,6 +2139,9 @@ msgstr "Damit du deine Passkeys auseinanderhalten kannst, z. B. „iPhone“ ode
 msgid "Create passkey"
 msgstr "Passkey erstellen"
 
+msgid "The passkey could not be created. Please try again, or use another browser or device."
+msgstr "Der Passkey konnte nicht erstellt werden. Versuch es noch einmal oder nimm einen anderen Browser oder ein anderes Gerät."
+
 msgid "This browser does not support passkeys."
 msgstr "Dieser Browser unterstützt keine Passkeys."
 

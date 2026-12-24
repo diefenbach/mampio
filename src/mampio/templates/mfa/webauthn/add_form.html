@@ -14,6 +14,7 @@
   {# Mampio only uses passkeys to sign in, so every key is passwordless; allauth's script reads this checkbox. #}
   <input type="checkbox" name="{{ form.passwordless.html_name }}" id="{{ form.passwordless.auto_id }}" checked hidden>
   {{ form.credential }}
+  <div class="alert alert-danger" role="alert" data-passkey-error hidden>{% translate "The passkey could not be created. Please try again, or use another browser or device." %}</div>
   {% include "mampio/components/passkey_unsupported.html" %}
   <div class="d-grid gap-2">
     <button class="btn btn-primary" data-passkey-action id="mfa_webauthn_add" type="button"><i class="bi bi-person-lock" aria-hidden="true"></i> {% translate "Create passkey" %}</button>
