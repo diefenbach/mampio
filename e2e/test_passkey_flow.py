@@ -116,3 +116,30 @@ def test_closing_the_browsers_prompt_shows_no_sign_in_error(page, live_server):
     button.click()
 
     expect(error).to_be_hidden()
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+def test_the_confirm_access_page_says_when_the_passkey_fails(authenticated_page, virtual_authenticator, live_server):
+    page = authenticated_page
+    add_passkey(page, live_server.url)
+    page.goto(f"{live_server.url}/accounts/2fa/webauthn/reauthenticate/")
+    page.evaluate(
+        """
+        () => {
+          const reasons = ["SecurityError", "NotAllowedError"];
+          navigator.credentials.get = async () => {
+            throw new DOMException("No passkey.", reasons.shift());
+          };
+        }
+        """
+    )
+    error = page.get_by_role("alert").filter(has_text="Confirming access with a passkey did not work.")
+    expect(error).to_be_hidden()
+    button = page.get_by_role("button", name="Use a security key")
+
+    button.click()
+    expect(error).to_be_visible()
+
+    button.click()  # The user closes the browser's prompt: no error.
+    expect(error).to_be_hidden()

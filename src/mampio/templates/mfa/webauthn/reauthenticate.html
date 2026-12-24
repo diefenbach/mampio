@@ -1,6 +1,8 @@
 {% extends "mfa/webauthn/reauthenticate.html" %}
-{% comment %}allauth's page for confirming access with a passkey, plus the explanation for browsers without WebAuthn.{% endcomment %}
+{% load i18n %}
+{% comment %}allauth's page for confirming access with a passkey, plus an error when that fails and the explanation for browsers without WebAuthn.{% endcomment %}
 {% block reauthenticate_content %}
 {{ block.super }}
+<div class="alert alert-danger mt-3" role="alert" data-passkey-error hidden>{% translate "Confirming access with a passkey did not work. Please try again, or use another way to confirm." %}</div>
 {% include "mampio/components/passkey_unsupported.html" %}
 {% endblock reauthenticate_content %}
