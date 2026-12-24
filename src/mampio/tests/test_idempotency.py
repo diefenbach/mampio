@@ -146,6 +146,40 @@ def test_a_request_still_running_with_the_key_answers_409(client, user, token, s
     assert not shopping_list.items.exists()
 
 
+def test_a_key_whose_request_was_killed_can_be_used_again_after_five_minutes(client, user, token, shopping_list):
+    """A killed worker never stores a response or releases the key."""
+    IdempotencyRecord.objects.create(user=user, key=KEY, fingerprint="0" * 64,
+                                     created_at=timezone.now() - datetime.timedelta(minutes=6))
+
+    first = add_milk(client, token, shopping_list)
+    retry = add_milk(client, token, shopping_list)
+
+    assert first.status_code == retry.status_code == 200
+    assert not first.has_header("Idempotent-Replayed")
+    assert retry["Idempotent-Replayed"] == "true"
+    assert list(shopping_list.items.values_list("name", "quantity")) == [("Milk", "1 l")]
+
+
+def test_a_key_stays_reserved_for_a_slow_request(client, user, token, shopping_list):
+    IdempotencyRecord.objects.create(user=user, key=KEY, fingerprint="0" * 64,
+                                     created_at=timezone.now() - datetime.timedelta(minutes=4))
+
+    response = add_milk(client, token, shopping_list)
+
+    assert response.status_code == 409
+    assert not shopping_list.items.exists()
+
+
+def test_a_finished_response_is_still_replayed_after_five_minutes(client, token, shopping_list):
+    add_milk(client, token, shopping_list)
+    IdempotencyRecord.objects.update(created_at=timezone.now() - datetime.timedelta(days=29))
+
+    retry = add_milk(client, token, shopping_list)
+
+    assert retry["Idempotent-Replayed"] == "true"
+    assert shopping_list.items.get().quantity == "1 l"
+
+
 def test_a_server_error_is_not_stored_so_the_write_can_be_retried(client, token, shopping_list):
     def database_down(execute, sql, params, many, context):
         if sql.startswith('INSERT INTO "shopping_shoppingitem"'):

@@ -2,7 +2,8 @@
 
 A write (POST, PUT, PATCH, DELETE) with an `Idempotency-Key` header is carried out once per user and key; the
 response is stored, and a retry with the same key, method, path and body gets it again with
-`Idempotent-Replayed: true` instead of being carried out again.
+`Idempotent-Replayed: true` instead of being carried out again. The exception is a request whose process was killed:
+it leaves no response, so after ABANDONED_AFTER a retry is carried out, even if the killed one had already written.
 """
 
 import hashlib
@@ -27,6 +28,8 @@ from mampio.models import IdempotencyRecord
 HEADER = "Idempotency-Key"
 REPLAYED_HEADER = "Idempotent-Replayed"
 RETENTION = timedelta(days=30)
+# Well above gunicorn's worker timeout of 30 seconds, so a request that is still running keeps its key.
+ABANDONED_AFTER = timedelta(minutes=5)
 _VALID_KEY = re.compile(r"[\x21-\x7e]{1,255}")
 
 
@@ -68,7 +71,12 @@ def _begin(request: Request, key: str) -> IdempotencyRecord:
     """Reserve the key for this request, or raise _Replay or IdempotencyError when it is taken."""
     user = signed_in_user(request)
     fingerprint = _fingerprint(request)
-    user.idempotency_records.filter(created_at__lt=timezone.now() - RETENTION).delete()
+    now = timezone.now()
+    user.idempotency_records.filter(created_at__lt=now - RETENTION).delete()
+    # Of several retries at once, the unique constraint below lets one take over the key; the others get 409.
+    user.idempotency_records.filter(
+        key=key, status_code__isnull=True, created_at__lt=now - ABANDONED_AFTER
+    ).delete()
     try:
         with transaction.atomic():
             return IdempotencyRecord.objects.create(user=user, key=key, fingerprint=fingerprint)
