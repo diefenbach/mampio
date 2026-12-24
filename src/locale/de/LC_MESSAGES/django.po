@@ -1901,11 +1901,11 @@ msgstr "Schritt-für-Schritt-Anleitung"
 msgid "Open Settings → Plugins → + and choose Add custom connector."
 msgstr "Öffne „Einstellungen“ → „Plugins“ → „+“ und wähle „Benutzerdefinierten Konnektor hinzufügen“."
 
-msgid "Enter this server URL and continue. The name Mampio is filled in for you."
-msgstr "Gib diese Server-URL ein und wähle „Weiter“. Der Name „Mampio“ ist dann schon eingetragen."
+msgid "Enter this server URL and continue. If the name is not filled in, enter Mampio."
+msgstr "Gib diese Server-URL ein und wähle „Weiter“. Falls der Name nicht schon eingetragen ist, gib „Mampio“ ein."
 
-msgid "Under Authentication, choose API key instead of the detected No sign-in, and paste your token:"
-msgstr "Wähle als Anmeldemethode „API-Schlüssel“ statt der erkannten „Keine Anmeldung“ und füge dein Token ein:"
+msgid "Under Authentication, choose API key if it is not selected yet, and paste your token:"
+msgstr "Wähle als Anmeldemethode „API-Schlüssel“, falls noch nicht ausgewählt, und füge dein Token ein:"
 
 msgid "Leave Send as at Authorization: Bearer."
 msgstr "Lass „Senden als“ auf „Authorization: Bearer“."

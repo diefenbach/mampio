@@ -37,14 +37,14 @@
           <ol class="api-steps">
             <li>{% translate "Open Settings → Plugins → + and choose Add custom connector." %}</li>
             <li>
-              {% translate "Enter this server URL and continue. The name Mampio is filled in for you." %}
+              {% translate "Enter this server URL and continue. If the name is not filled in, enter Mampio." %}
               <div class="api-snippet mt-1">
                 <pre id="api-snippet-claude-web-url"><code>{{ mcp_url }}</code></pre>
                 {% with snippet_id="api-snippet-claude-web-url" %}{% partial copy_button %}{% endwith %}
               </div>
             </li>
             <li>
-              {% translate "Under Authentication, choose API key instead of the detected No sign-in, and paste your token:" %}
+              {% translate "Under Authentication, choose API key if it is not selected yet, and paste your token:" %}
               <div class="api-snippet my-1">
                 <pre id="api-snippet-claude-web-token"><code><span data-api-token-slot>&lt;your-token&gt;</span></code></pre>
                 {% with snippet_id="api-snippet-claude-web-token" %}{% partial copy_button %}{% endwith %}
