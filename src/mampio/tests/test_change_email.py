@@ -114,3 +114,24 @@ def test_a_pending_change_can_be_cancelled(client, signed_in):
 
     assert addresses(signed_in) == {("kai@example.com", True)}
     assert "new@example.com" not in re.sub(r'<div class="alert.*?</div>', "", client.get(CHANGE_PAGE).content.decode(), flags=re.DOTALL)
+
+
+@pytest.mark.parametrize(
+    ("language", "subject", "text"),
+    [
+        ("en", "Email Changed", "Your email has been changed from kai@example.com to new@example.com."),
+        ("de", "E-Mail-Adresse geändert", "Deine E-Mail-Adresse wurde von kai@example.com auf new@example.com geändert."),
+    ],
+)
+def test_the_old_address_is_told_about_the_change(client, mailoutbox, signed_in, language, subject, text):
+    with browser_language(client, language):
+        change_email(client, "new@example.com")
+        [confirmation] = mailoutbox
+        mailoutbox.clear()
+        client.post(confirmation_link(confirmation))
+
+    [notice] = mailoutbox
+    assert notice.to == ["kai@example.com"]
+    assert notice.subject == f"[Mampio] {subject}"
+    assert text in notice.body
+    assert not re.search(r"\b(Sie|Ihr|Ihre|Ihrem)\b", notice.body)

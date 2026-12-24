@@ -102,6 +102,8 @@ ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
 ACCOUNT_UNIQUE_EMAIL = True
 # An account has one email address; a new one replaces it once confirmed (docs/adr/0017-one-email-address-per-account.md).
 ACCOUNT_CHANGE_EMAIL = True
+# Mail the user when the password, email address, connected accounts or passkeys change; the old address hears of a new one.
+ACCOUNT_EMAIL_NOTIFICATIONS = True
 # "strict" lets the owner of an address sign up although another account holds it unconfirmed. Sign-up and password
 # reset still never tell whether an address has an account.
 ACCOUNT_PREVENT_ENUMERATION = "strict"

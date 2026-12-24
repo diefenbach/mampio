@@ -2374,3 +2374,60 @@ msgstr[1] "noch %(left)s heute"
 
 msgid "Daily limit reached, try again tomorrow"
 msgstr "Tageslimit erreicht, morgen geht's wieder"
+
+# Mails about account changes; the texts are allauth's, whose German translation is formal.
+msgid "Your password was reset"
+msgstr "Dein Passwort wurde zurückgesetzt"
+
+msgid "You are receiving this mail because the following change was made to your account:"
+msgstr "Du bekommst diese E-Mail, weil dein Konto geändert wurde:"
+
+#, python-format
+msgid "If you do not recognize this change then please take proper security precautions immediately. The change to your account originates from:\n\n- IP address: %(ip)s\n- Browser: %(user_agent)s\n- Date: %(timestamp)s"
+msgstr "Warst du das nicht? Dann setze sofort dein Passwort zurück und prüfe dein Konto. Die Änderung kam von:\n\n- IP-Adresse: %(ip)s\n- Browser: %(user_agent)s\n- Datum: %(timestamp)s"
+
+#, python-format
+msgid "Your email has been changed from %(from_email)s to %(to_email)s."
+msgstr "Deine E-Mail-Adresse wurde von %(from_email)s auf %(to_email)s geändert."
+
+msgid "Email Changed"
+msgstr "E-Mail-Adresse geändert"
+
+msgid "Your password has been changed."
+msgstr "Dein Passwort wurde geändert."
+
+msgid "Your password has been set."
+msgstr "Dein Passwort wurde festgelegt."
+
+msgid "Your password has been reset."
+msgstr "Dein Passwort wurde zurückgesetzt."
+
+#, python-format
+msgid "Email address %(deleted_email)s has been removed from your account."
+msgstr "Die E-Mail-Adresse %(deleted_email)s wurde aus deinem Konto entfernt."
+
+#, python-format
+msgid "A third-party account from %(provider)s has been connected to your account."
+msgstr "Dein Konto ist jetzt mit %(provider)s verbunden."
+
+#, python-format
+msgid "A third-party account from %(provider)s has been disconnected from your account."
+msgstr "Dein Konto ist nicht mehr mit %(provider)s verbunden."
+
+msgid "Third-Party Account Connected"
+msgstr "Konto verbunden"
+
+msgid "Third-Party Account Disconnected"
+msgstr "Verbindung entfernt"
+
+msgid "A new security key has been added."
+msgstr "Ein neuer Passkey wurde hinzugefügt."
+
+msgid "A security key has been removed."
+msgstr "Ein Passkey wurde entfernt."
+
+msgid "Security Key Added"
+msgstr "Passkey hinzugefügt"
+
+msgid "Security Key Removed"
+msgstr "Passkey entfernt"

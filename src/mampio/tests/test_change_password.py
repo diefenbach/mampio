@@ -100,3 +100,40 @@ def test_a_google_only_account_can_set_a_password(client, mocker, google_only_us
     client.post(reverse("account_set_password"), {"password1": NEW_PASSWORD, "password2": NEW_PASSWORD})
 
     assert sign_in(Client(), google_only_user, NEW_PASSWORD)
+
+
+@pytest.mark.parametrize(
+    ("language", "subject", "text"),
+    [
+        ("en", "Password Changed", "Your password has been changed."),
+        ("de", "Passwort geändert", "Dein Passwort wurde geändert."),
+    ],
+)
+def test_the_account_is_told_by_mail_about_a_changed_password(client, mailoutbox, user, language, subject, text):
+    sign_in(client, user, OLD_PASSWORD)
+
+    with browser_language(client, language):
+        client.post(
+            reverse("account_change_password"),
+            {"oldpassword": OLD_PASSWORD, "password1": NEW_PASSWORD, "password2": NEW_PASSWORD},
+        )
+
+    [notice] = mailoutbox
+    assert notice.to == [user.email]
+    assert notice.subject == f"[Mampio] {subject}"
+    assert text in notice.body
+    assert not re.search(r"\b(Sie|Ihr|Ihre|Ihrem)\b", notice.body)
+
+
+def test_the_account_is_told_by_mail_about_a_reset_password(client, mailoutbox, user):
+    client.post(reverse("account_reset_password"), {"email": user.email})
+    [link] = re.findall(r"https?://[^/\s]+(/\S+/password/reset/key/\S+)", mailoutbox[0].body)
+    mailoutbox.clear()
+
+    form_page = client.get(link)
+    client.post(form_page.url, {"password1": NEW_PASSWORD, "password2": NEW_PASSWORD})
+
+    [notice] = mailoutbox
+    assert notice.to == [user.email]
+    assert notice.subject == "[Mampio] Your password was reset"
+    assert "Your password has been reset." in notice.body
