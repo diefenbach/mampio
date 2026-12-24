@@ -1,4 +1,4 @@
-"""Links from the app to the mampio.com website: the footer on every page, with the blog, the roadmap, the imprint
+"""Links from the app to the mampio.com website: the footer on every page, with the help, the blog, the roadmap, the imprint
 and the privacy policy and terms of use, the feedback link to GitHub, and the notice on the sign-up form."""
 
 import re
@@ -11,6 +11,7 @@ from mampio.services import share_recipe
 from mampio.tests.language import browser_language
 
 ENGLISH_FOOTER = (
+    '<a href="https://mampio.com/help/">Help</a>',
     'href="https://mampio.com/"',
     'href="https://mampio.com/blog/"',
     '<a href="https://mampio.com/roadmap.html">Roadmap</a>',
@@ -19,6 +20,7 @@ ENGLISH_FOOTER = (
     '<a href="https://mampio.com/terms.html">Terms of use</a>',
 )
 GERMAN_FOOTER = (
+    '<a href="https://mampio.com/de/hilfe/">Hilfe</a>',
     'href="https://mampio.com/de/"',
     'href="https://mampio.com/de/blog/"',
     '<a href="https://mampio.com/de/roadmap.html">Roadmap</a>',
@@ -52,8 +54,8 @@ CREDIT = {
     'und <span class="footer-egg" data-egg="Liebe" tabindex="0" role="img" aria-label="Liebe">❤️</span>.</span>',
 }
 LINK_ORDER = {
-    "en": ["Website", "Blog", "Documentation", "Roadmap", "Imprint", "Privacy", "Terms of use", "Feedback"],
-    "de": ["Website", "Blog", "Dokumentation", "Roadmap", "Impressum", "Datenschutz", "Nutzungsbedingungen", "Feedback"],
+    "en": ["Help", "Website", "Blog", "Documentation", "Roadmap", "Imprint", "Privacy", "Terms of use", "Feedback"],
+    "de": ["Hilfe", "Website", "Blog", "Dokumentation", "Roadmap", "Impressum", "Datenschutz", "Nutzungsbedingungen", "Feedback"],
 }
 LANGUAGES = [("en", ENGLISH_FOOTER, GERMAN_FOOTER), ("de", GERMAN_FOOTER, ENGLISH_FOOTER)]
 
