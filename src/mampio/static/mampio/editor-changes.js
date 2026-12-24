@@ -4,8 +4,7 @@
 // Without JavaScript the buttons work as plain Save and Cancel.
 import { markEditorClean, setEditorDirty } from "./editor.js";
 
-const FORMS =
-  "#article-editor-form, #department-editor-form, #recipe-editor-form, #list-editor-form, #recipe-create-form, #list-create-form";
+const FORMS = "[data-editor-form]";
 
 // A field differs from what the server rendered (its default value), so typing right after an HTMX swap counts too.
 const fieldChanged = (field) => {

@@ -174,15 +174,12 @@ bindPageElements();
 // a quick save or cancel does not flicker. Only a slow one shows a spinner on the
 // button that started it. The add-item form disables its own fields instead.
 const pendingForms = new WeakMap();
-const editorForms =
-  "#recipe-editor-form, #list-editor-form, #article-editor-form, #department-editor-form";
+const editorForms = "[data-editor-form]";
 const draftForms = `${editorForms}, #item-form form`;
 const spinnerDelay = 400;
 document.addEventListener("htmx:beforeRequest", (event) => {
   if (
-    document.querySelector(
-      '#recipe-editor-form[aria-busy="true"], #list-editor-form[aria-busy="true"], #article-editor-form[aria-busy="true"], #department-editor-form[aria-busy="true"]',
-    ) &&
+    document.querySelector('[data-editor-form][aria-busy="true"]') &&
     event.detail.target?.matches("main")
   ) {
     event.preventDefault();
