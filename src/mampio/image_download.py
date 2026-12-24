@@ -11,6 +11,7 @@ import io
 import ipaddress
 import socket
 import ssl
+import threading
 import time
 from urllib.parse import urljoin, urlsplit
 
@@ -72,10 +73,11 @@ class _PinnedHTTPConnection(http.client.HTTPConnection):
     def __init__(self, host: str, port: int, ip: str, timeout: float) -> None:
         super().__init__(host, port, timeout=timeout)
         self._ip = ip
+        self.opened: socket.socket | None = None
 
     def connect(self) -> None:
         """Open the TCP connection to the checked address instead of resolving the host again."""
-        self.sock = socket.create_connection((self._ip, self.port), self.timeout)
+        self.sock = self.opened = socket.create_connection((self._ip, self.port), self.timeout)
 
 
 class _PinnedHTTPSConnection(http.client.HTTPSConnection):
@@ -85,11 +87,15 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
         self._tls = ssl.create_default_context()
         super().__init__(host, port, timeout=timeout, context=self._tls)
         self._ip = ip
+        self.opened: socket.socket | None = None
 
     def connect(self) -> None:
         """Open TCP to the checked address, then TLS with SNI and verification for the hostname."""
         sock = socket.create_connection((self._ip, self.port), self.timeout)
-        self.sock = self._tls.wrap_socket(sock, server_hostname=self.host)
+        # The handshake runs once `opened` is set, so the deadline can cut it off too.
+        tls = self._tls.wrap_socket(sock, server_hostname=self.host, do_handshake_on_connect=False)
+        self.sock = self.opened = tls
+        tls.do_handshake()
 
 
 def _remaining(deadline: float) -> float:
@@ -100,12 +106,34 @@ def _remaining(deadline: float) -> float:
     return left
 
 
-def fetch_image_bytes(url: str) -> bytes:
+def _cut_off_at(deadline: float, connection: _PinnedHTTPConnection | _PinnedHTTPSConnection) -> threading.Timer:
+    """Start a timer that shuts the connection's socket down at the deadline; cancel it when the download is over.
+
+    A socket timeout bounds only each single receive, and TLS handshake and headers take any number of them: a
+    server that sends a byte now and then would hold the download for as long as it likes.
+    """
+    def shut_down() -> None:
+        if connection.opened is not None:
+            try:
+                # Not SSLSocket.shutdown, which would take the TLS state away from the thread that is reading.
+                socket.socket.shutdown(connection.opened, socket.SHUT_RDWR)
+            except OSError:
+                pass  # already closed
+
+    timer = threading.Timer(_remaining(deadline), shut_down)
+    timer.daemon = True
+    timer.start()
+    return timer
+
+
+def fetch_image_bytes(url: str, deadline: float | None = None) -> bytes:
     """Download at most MAX_BYTES from a public http(s) URL, following at most MAX_REDIRECTS.
 
-    No cookies or credentials are sent. Raises ImageDownloadError on any failure.
+    Gives up after TOTAL_TIMEOUT seconds, or at `deadline` (as in time.monotonic) when that is earlier; only the
+    system's name lookup can take longer. No cookies or credentials are sent. Raises ImageDownloadError on any failure.
     """
-    deadline = time.monotonic() + TOTAL_TIMEOUT
+    own_deadline = time.monotonic() + TOTAL_TIMEOUT
+    deadline = own_deadline if deadline is None else min(deadline, own_deadline)
     for _attempt in range(MAX_REDIRECTS + 1):
         try:
             parts = urlsplit(url)
@@ -123,6 +151,7 @@ def fetch_image_bytes(url: str) -> bytes:
         path = parts.path or "/"
         if parts.query:
             path = f"{path}?{parts.query}"
+        timer = _cut_off_at(deadline, connection)
         try:
             # http.client sends only ASCII; existing percent escapes stay as they are.
             connection.request("GET", iri_to_uri(path), headers={
@@ -142,20 +171,21 @@ def fetch_image_bytes(url: str) -> bytes:
                 raise ImageDownloadError(_("The image is too large."))
             body = bytearray()
             while True:
-                # Each receive is bounded by the socket timeout (at most CONNECT_TIMEOUT), so the
-                # whole download ends at most one receive after the deadline.
                 left = _remaining(deadline)
                 if connection.sock is not None:
                     connection.sock.settimeout(left)
                 chunk = response.read1(_CHUNK)
                 if not chunk:
+                    _remaining(deadline)  # a connection cut off at the deadline ends like a complete one
                     return bytes(body)
                 body.extend(chunk)
                 if len(body) > MAX_BYTES:
                     raise ImageDownloadError(_("The image is too large."))
         except (OSError, http.client.HTTPException, ValueError):
+            _remaining(deadline)  # says so when the deadline cut the connection off
             raise ImageDownloadError(_("The image server could not be reached.")) from None
         finally:
+            timer.cancel()
             connection.close()
     raise ImageDownloadError(_("The image URL redirects too often."))
 
@@ -191,6 +221,9 @@ def reencode_image(data: bytes, *, max_side: int = MAX_SIDE, quality: int = 85) 
         raise NotAnImageError(_("The URL does not point to a supported image.")) from None
 
 
-def download_image(url: str) -> bytes:
-    """Fetch the URL and return the image re-encoded as WebP; raises ImageDownloadError."""
-    return reencode_image(fetch_image_bytes(url))
+def download_image(url: str, deadline: float | None = None) -> bytes:
+    """Fetch the URL, at the latest until `deadline`, and return the image re-encoded as WebP.
+
+    Raises ImageDownloadError.
+    """
+    return reencode_image(fetch_image_bytes(url) if deadline is None else fetch_image_bytes(url, deadline))

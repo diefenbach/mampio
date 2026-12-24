@@ -265,6 +265,7 @@ Idempotency-Key: 6f1c7a52-3f4e-4a51-9a0e-6d0c1b9e2a11
   key. One detail can be missing in such a replay: a recipe picture from `image_url`, which is downloaded after the
   recipe is stored; the changes bring it if it was stored later.
 - A response with status 500 or above normally means that nothing was written; retry with the same key.
+- A response with status 429 is not stored either; after `Retry-After` seconds, retry with the same key.
 - A key is 1 to 255 visible ASCII characters; anything else answers 400 with `code` `invalid_idempotency_key`.
 - Keys belong to the user: two users never share a key's response. `GET` ignores the header.
 

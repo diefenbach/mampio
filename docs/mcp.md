@@ -81,7 +81,7 @@ See {doc}`adr/0015-recipe-card-in-the-chat-with-mcp-apps` for the reasons.
 
 ## Rate limits
 
-Every tool call counts against the token owner's limits, the same as for the REST API: at most **120 calls per minute** and **5,000 per day**. A call over a limit fails with the tool error `Too many requests, try again in N seconds.` and changes nothing; wait that long, then retry. The MCP server counts on its own, separately from the REST API, and a restart resets the counts. See {doc}`api` for the HTTP behaviour.
+Every tool call counts against the token owner's limits, the same as for the REST API: at most **120 calls per minute** and **5,000 per day**. Imports (30 per hour) and pictures (100 per hour) have limits of their own. A call over a limit fails with the tool error `Too many requests, try again in N seconds.` and changes nothing; wait that long, then retry. The MCP server counts on its own, separately from the REST API, and a restart resets the counts. See {doc}`api` for the HTTP behaviour.
 
 ## Collection queries
 

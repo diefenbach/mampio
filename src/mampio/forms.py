@@ -20,10 +20,13 @@ from accounts.models import User
 
 from .departments import department_choices
 from .errors import ServiceError
-from .validation import DESCRIPTION_LIMIT, SERVINGS_LIMIT, STEP_LIMIT
+from .validation import DESCRIPTION_LIMIT, SERVINGS_LIMIT, STEP_LIMIT, check_import_size, check_recipe_lines
+from .workload import count_user_work
 from .api.serializers import RecipeSerializer, ShoppingListSerializer
 from .models import Department, Article, MealPlanEntry, Recipe, RecipeIngredient, RecipeStep, ShoppingItem, ShoppingList
-from .services import MAX_FORM_IMAGE_BYTES, _normalized_name, check_image_size, reencoded_upload, save_article
+from .services import (
+    MAX_FORM_IMAGE_BYTES, _normalized_name, check_image_size, check_list_items, reencoded_upload, save_article,
+)
 
 
 class ShoppingListForm(forms.ModelForm):
@@ -362,6 +365,11 @@ class ImportForm(forms.Form):
                 _("Could not tell whether this is a shopping list or a recipe.")
             )
         lists, recipes = split
+        try:
+            check_import_size(lists=lists or [], recipes=recipes or [])
+            count_user_work("import", self.user.pk)
+        except ServiceError as error:
+            raise forms.ValidationError(str(error)) from None
         return {
             "lists": self._validate(ShoppingListSerializer, lists),
             "recipes": self._validate(RecipeSerializer, recipes),
@@ -436,14 +444,15 @@ class RecipeForm(forms.ModelForm):
 
     def clean_image(self) -> object:
         """Re-encode a new upload as the API does, so neither its metadata (such as the place a photo was
-        taken) nor its file name is stored; only the size limit is higher, for phone photos. An unchanged or
-        cleared image passes.
+        taken) nor its file name is stored; only the size limit is higher, for phone photos. The upload counts
+        toward the hourly pictures of the recipe's owner. An unchanged or cleared image passes.
         """
         image = self.cleaned_data["image"]
         if not isinstance(image, UploadedFile):
             return image
         try:
             check_image_size(image.size or 0, limit=MAX_FORM_IMAGE_BYTES)  # before reading the file into memory
+            count_user_work("picture", self.instance.user_id)
             return ContentFile(
                 reencoded_upload(image.read(), limit=MAX_FORM_IMAGE_BYTES), name=f"{uuid4().hex}.webp"
             )
@@ -626,6 +635,21 @@ class OrderedEditorLineFormSet(BaseInlineFormSet):
             if line.pk in seen:
                 raise forms.ValidationError(_("Each line can only be submitted once."))
             seen.add(line.pk)
+        try:
+            self.check_count(len(self.forms) - len(self.deleted_forms))
+        except ServiceError as error:
+            raise forms.ValidationError(str(error)) from None
+
+    def check_count(self, count: int) -> None:
+        """Raise ServiceError when the parent record cannot have `count` lines."""
+        if self.model is ShoppingItem:
+            check_list_items(self.instance, count, adding=self.added_count())
+        else:
+            check_recipe_lines("ingredients" if self.model is RecipeIngredient else "steps", count)
+
+    def added_count(self) -> int:
+        """Return how many lines the draft adds to the stored ones (negative when it removes more)."""
+        return len(self.forms) - len(self.deleted_forms) - self.initial_form_count()
 
     def save_ordered(self):
         """Delete removed lines, then save the rest with positions in the submitted order; return the

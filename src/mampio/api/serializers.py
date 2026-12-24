@@ -12,7 +12,7 @@ from django.utils.translation import gettext_lazy as _
 from mampio.errors import ServiceError
 from mampio.presenters import recipe_data, shopping_list_data, item_data, article_data
 from mampio.validation import (
-    DESCRIPTION_LIMIT, COUNT_LIMIT, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT, SERVINGS_LIMIT, STEP_LIMIT, clean_count,
+    DESCRIPTION_LIMIT, COUNT_LIMIT, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT, SERVINGS_LIMIT, STEP_LIMIT, check_record_lines, clean_count,
 )
 from mampio.models import Article, Department, MealPlanEntry, Recipe, RecipeIngredient, RecipeStep, ShoppingItem, ShoppingList
 from mampio.services import (
@@ -36,6 +36,10 @@ class StrictInputMixin(serializers.Serializer):
         return super().to_internal_value(data)
 
 
+# Only the first unknown departments of one request get suggestions, which are slow to find.
+DEPARTMENT_SUGGESTIONS = 5
+
+
 def _department_code(serializer: serializers.Serializer, value: str) -> str:
     """Resolve a department name or code for the request's user; return its code, or "" for none.
 
@@ -47,9 +51,11 @@ def _department_code(serializer: serializers.Serializer, value: str) -> str:
         return ""
     if user is None:
         raise serializers.ValidationError(_("Invalid department."))
+    failed = serializer.context.get("unknown_departments", 0)
     try:
-        department = resolve_department(user, value)
+        department = resolve_department(user, value, suggest=failed < DEPARTMENT_SUGGESTIONS)
     except DepartmentResolutionError as error:
+        serializer.context["unknown_departments"] = failed + 1  # pyright: ignore[reportIndexIssue]  # the stubs say Mapping; it is a dict
         raise serializers.ValidationError(error.as_dict()) from None
     return department.code if department else ""
 
@@ -183,6 +189,15 @@ class ReorderRecipesSerializer(StrictSerializer):
     recipe_ids = serializers.ListField(child=serializers.IntegerField())
 
 
+class BoundedLinesMixin(serializers.Serializer):
+    """Refuse a recipe or list with too many lines before validating each of them."""
+
+    def to_internal_value(self, data: object) -> dict:
+        """Raise RecordLimitError for too many lines, then validate as usual."""
+        check_record_lines(data)
+        return super().to_internal_value(data)
+
+
 class CompleteChildSerializer(StrictUpdateSerializer):
     """Supplied nested collections replace children, even during a root PATCH."""
 
@@ -313,7 +328,7 @@ class DeletedItemsSerializer(StrictSerializer):
     deleted_count = serializers.IntegerField(min_value=0)
 
 
-class ShoppingListSerializer(StrictUpdateSerializer):
+class ShoppingListSerializer(BoundedLinesMixin, StrictUpdateSerializer):
     """A shopping list and its items. An omitted icon stays the basket."""
 
     items = ShoppingItemSerializer(many=True, required=False)
@@ -366,7 +381,7 @@ class RecipeStepSerializer(CompleteChildSerializer):
         extra_kwargs = {"position": {"required": False}}
 
 
-class RecipeSerializer(StrictUpdateSerializer):
+class RecipeSerializer(BoundedLinesMixin, StrictUpdateSerializer):
     """A recipe with optional nutrition. Empty nutrition means the value is unknown."""
 
     description = serializers.CharField(max_length=DESCRIPTION_LIMIT, required=False, allow_blank=True)
