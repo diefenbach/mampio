@@ -243,7 +243,7 @@ def test_mcp_update_stores_a_new_image(mcp, user, image_server):
 def test_imports_download_each_image_and_report_the_failed_ones(client, api, mcp, user, fetch_image, entry):
     picture = io.BytesIO()
     Image.new("RGB", (8, 8)).save(picture, "PNG")
-    fetch_image.side_effect = lambda url: picture.getvalue() if "good" in url else fetch_image_failure()
+    fetch_image.side_effect = lambda url, deadline: picture.getvalue() if "good" in url else fetch_image_failure()
     records = [{"title": "Good", "image_url": "https://example.com/good.jpg"},
                {"title": "Bad", "image_url": "https://example.com/bad.jpg"}]
 

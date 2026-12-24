@@ -124,10 +124,10 @@ class IdempotencyMixin(APIView):
             raise
 
     def finalize_response(self, request: Request, response: Response, *args: Any, **kwargs: Any) -> Response:
-        """Store the response for the reserved key; a server error releases the key instead."""
+        """Store the response for the reserved key; a server error or a "try again later" releases the key instead."""
         record = self._idempotency_record
         if record is not None:
-            if response.status_code >= 500:
+            if response.status_code >= 500 or response.status_code == 429:
                 self._release()
             else:
                 record.status_code = response.status_code

@@ -8,6 +8,7 @@ stable code.
 import logging
 import re
 import secrets
+import time
 import unicodedata
 from difflib import SequenceMatcher
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
@@ -35,11 +36,16 @@ from .departments import DEFAULT_DEPARTMENTS
 from .quantities import scale_quantity
 from .image_download import MAX_BYTES as MAX_IMAGE_BYTES, ImageDownloadError, NotAnImageError, download_image, reencode_image
 from .image_generation import ImageGenerationError, generate_image, recipe_image_prompt
-from .errors import ObjectNotFoundError, QuantityOverflowError, SelectionMismatchError, ServiceError
+from .errors import (
+    ObjectNotFoundError, QuantityOverflowError, RecordLimitError, SelectionMismatchError, ServiceError,
+    TooManyRequestsError,
+)
 from .validation import (
     NAME_LIMIT, QUANTITY_LIMIT, RECIPE_FIELDS, COUNT_LIMIT, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT,
-    clean_recipe_changes, clean_servings, clean_text,
+    USER_ARTICLES_LIMIT, USER_DEPARTMENTS_LIMIT, USER_ITEMS_LIMIT, USER_LISTS_LIMIT,
+    USER_RECIPES_LIMIT, USER_RECIPE_LINES_LIMIT, check_import_size, check_list_size, clean_recipe_changes, clean_servings, clean_text,
 )
+from .workload import count_user_work, picture_slot
 from .models import (
     Article,
     Department,
@@ -47,6 +53,7 @@ from .models import (
     MealPlanEntry,
     Recipe,
     RecipeIngredient,
+    RecipeStep,
     ShoppingItem,
     ShoppingList,
     Tombstone,
@@ -65,6 +72,12 @@ UPLOADED_IMAGE_DIR = "recipes/"
 # Generated pictures cost money: the limit of all users together per calendar day. Each user's own limit is
 # User.generated_pictures_per_day.
 GENERATED_PICTURES_TOTAL = 50
+# One import downloads at most this many pictures, in at most this many seconds: together with the rest of the
+# request it must stay below gunicorn's 30 s worker timeout.
+IMPORT_DOWNLOADS = 20
+IMPORT_DOWNLOAD_SECONDS = 15.0
+# How long an upload waits for a picture slot (mampio.workload) before it is refused.
+UPLOAD_SLOT_WAIT = 5.0
 
 _QUANTITY_AMOUNT = re.compile(r"^(\d+(?:[.,]\d+)?)\s*([^\d/–-]*)$")
 _INGREDIENT_AMOUNT = r"\d+(?:[.,]\d+)?(?:/\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?"
@@ -343,8 +356,11 @@ def _department_match_key(value: str) -> str:
     return " ".join("and" if word == "und" else word for word in words)
 
 
-def resolve_department(user: User, value: Department | str | None) -> Department | None:
-    """Resolve owned codes or unambiguous names; return suggestions instead of guessing."""
+def resolve_department(user: User, value: Department | str | None, *, suggest: bool = True) -> Department | None:
+    """Resolve owned codes or unambiguous names; return suggestions instead of guessing.
+
+    Finding similar names is slow; suggest=False leaves the suggestions out of the error.
+    """
     if value is None or value == "":
         return None
     if isinstance(value, Department):
@@ -377,6 +393,8 @@ def resolve_department(user: User, value: Department | str | None) -> Department
         return matches[0]
     if matches:
         raise DepartmentResolutionError(query, ambiguous=True, candidates=[candidate(department) for department in matches])
+    if not suggest:
+        raise DepartmentResolutionError(query)
     ranked = []
     query_words = [word for word in query_key.split() if word != "and"]
     for department in departments:
@@ -392,7 +410,10 @@ def resolve_department(user: User, value: Department | str | None) -> Department
 
 
 def remember_article(user: User, name: str, department: Department | str | None = None) -> Article | None:
-    """Store the item name for later suggestions, reusing a case-insensitive match."""
+    """Store the item name for later suggestions, reusing a case-insensitive match.
+
+    Returns None, and stores nothing, for a blank name or a new one beyond USER_ARTICLES_LIMIT.
+    """
     resolved_department = resolve_department(user, department)
     name = _normalized_name(name)
     if not name:
@@ -403,6 +424,8 @@ def remember_article(user: User, name: str, department: Department | str | None 
             existing.department = resolved_department
             existing.save(update_fields=["department", "updated_at"])
         return existing
+    if user.articles.count() >= USER_ARTICLES_LIMIT:
+        return None  # a suggestion less is better than a shopping-list item that cannot be added
     try:
         with transaction.atomic():
             return user.articles.create(name=name, department=resolved_department)
@@ -460,6 +483,11 @@ def save_articles(user: User, records: Sequence[Mapping[str, Any]], deleted_ids:
         article = existing.get(record["id"])
         if article is None or (article.name, article.department_id) != (name, target.pk if target else None):
             changed.append(record)
+    added = sum(1 for record in records if record["id"] is None)
+    if added and len(existing) - len(deleted_ids) + added > USER_ARTICLES_LIMIT:
+        raise RecordLimitError(
+            _("You can have at most %(limit)d saved articles. Delete some first.") % {"limit": USER_ARTICLES_LIMIT}
+        )
     user.articles.filter(pk__in=deleted_ids).delete()
     # Free names before applying renames so two existing articles can exchange names.
     for record in changed:
@@ -485,6 +513,11 @@ def save_departments(user: User, records: Sequence[Mapping[str, Any]], deleted_i
         if name.casefold() in names:
             raise ServiceError(_("A department with this name already exists."))
         names.add(name.casefold())
+    added = sum(1 for record in records if record["id"] is None)
+    if added and len(existing) - len(deleted_ids) + added > USER_DEPARTMENTS_LIMIT:
+        raise RecordLimitError(
+            _("You can have at most %(limit)d departments. Delete some first.") % {"limit": USER_DEPARTMENTS_LIMIT}
+        )
     user.departments.filter(pk__in=deleted_ids).delete()
     codes = {department.code for pk, department in existing.items() if pk not in deleted_ids}
     position = max((department.position for department in existing.values()), default=0)
@@ -664,6 +697,49 @@ def revoke_device_token(user: User, key: str) -> None:
         raise ServiceError(_("This request was not made with an app access token."))
 
 
+def check_new_list(user: User, *, adding: int = 1) -> None:
+    """Raise RecordLimitError when `adding` more shopping lists would exceed the user's limit."""
+    if user.shopping_lists.count() + adding > USER_LISTS_LIMIT:
+        raise RecordLimitError(
+            _("You can have at most %(limit)d shopping lists. Delete some first.") % {"limit": USER_LISTS_LIMIT}
+        )
+
+
+def check_new_recipe(user: User, *, adding: int = 1) -> None:
+    """Raise RecordLimitError when `adding` more recipes would exceed the user's limit."""
+    if user.recipes.count() + adding > USER_RECIPES_LIMIT:
+        raise RecordLimitError(
+            _("You can have at most %(limit)d recipes. Delete some first.") % {"limit": USER_RECIPES_LIMIT}
+        )
+
+
+def check_recipe_lines_total(user: User, *, adding: int = 0) -> None:
+    """Raise RecordLimitError when the user's recipes together have, or with `adding` more would have, too many
+    ingredients and steps.
+
+    Without `adding`, call it after writing lines, inside the transaction, so that the error undoes them.
+    """
+    count = (adding + RecipeIngredient.objects.filter(recipe__user=user).count()
+             + RecipeStep.objects.filter(recipe__user=user).count())
+    if count > USER_RECIPE_LINES_LIMIT:
+        raise RecordLimitError(
+            _("Your recipes can have at most %(limit)d ingredients and steps together. Delete some first.")
+            % {"limit": USER_RECIPE_LINES_LIMIT}
+        )
+
+
+def check_list_items(shopping_list: ShoppingList, count: int, *, adding: int) -> None:
+    """Raise ServiceError when the list cannot have `count` items, or its owner `adding` more on all lists."""
+    check_list_size(count)
+    if adding > 0:
+        total = ShoppingItem.objects.filter(shopping_list__user=shopping_list.user_id).count()
+        if total + adding > USER_ITEMS_LIMIT:
+            raise RecordLimitError(
+                _("Your shopping lists can have at most %(limit)d items together. Delete some first.")
+                % {"limit": USER_ITEMS_LIMIT}
+            )
+
+
 @transaction.atomic
 def create_item(
     shopping_list: ShoppingList,
@@ -681,15 +757,11 @@ def create_item(
     # to this list then observe the preceding committed quantity and article.
     ShoppingList.objects.select_for_update().get(pk=shopping_list.pk)
     article = remember_article(shopping_list.user, name, department)
-    existing = next(
-        (
-            item
-            for item in shopping_list.items.order_by("position", "id")
-            if _normalized_name(item.name).casefold() == name.casefold()
-        ),
-        None,
-    )
-    if existing is not None:
+    # Only the names: loading every item for every added one made long imports slower than the worker timeout.
+    items = list(shopping_list.items.order_by("position", "id").values_list("pk", "name"))
+    existing_pk = next((pk for pk, stored in items if _normalized_name(stored).casefold() == name.casefold()), None)
+    if existing_pk is not None:
+        existing = shopping_list.items.get(pk=existing_pk)
         quantity_entries = _quantity_parts(existing.quantity)
         if quantity:
             quantity_entries.append(quantity)
@@ -701,6 +773,8 @@ def create_item(
             existing.department = resolve_department(shopping_list.user, department)
         existing.save(update_fields=["quantity", "checked", "department", "updated_at"])
         return existing
+    # Counting all items of the user for every item of an import would be slow; every 50th is exact enough.
+    check_list_items(shopping_list, len(items) + 1, adding=1 if len(items) % 50 == 0 else 0)
     if position is None:
         position = (shopping_list.items.aggregate(last=Max("position"))["last"] or 0) + 1
     _validate_item_quantity(quantity)
@@ -747,6 +821,7 @@ def create_shopping_list(
     """Create a list and its items. An omitted icon stays the basket default."""
     title = clean_text(title, field="title", limit=NAME_LIMIT, required=True, normalize=True)
     icon = _clean_list_icon(icon)
+    check_new_list(user)
     shopping_list = user.shopping_lists.create(
         title=title,
         date=date or timezone.localdate(),
@@ -765,7 +840,9 @@ def import_shopping_lists(
 ) -> list[ShoppingList]:
     """Insert imported lists at the front and shift the user's existing lists down."""
     records = [dict(record) for record in lists_data]
+    check_import_size(lists=records)
     lock_owner_positions(user.pk)
+    check_new_list(user, adding=len(records))
     user.shopping_lists.update(position=F("position") + len(records), updated_at=timezone.now())
     created = []
     for index, record in enumerate(records, start=1):
@@ -807,20 +884,33 @@ def _lines_in_order[Line: str | Mapping[str, Any]](lines: Sequence[Line] | None)
     return [line for _index, line in sorted(enumerate(lines or [], start=1), key=place)]
 
 
-def _write_lines(manager: Manager, lines: Sequence[str | Mapping[str, Any]] | None) -> None:
+def _write_lines(recipe: Recipe, lines: Sequence[str | Mapping[str, Any]]) -> None:
     """Replace every step with the given lines, numbered from 1 in their order; blank text is skipped."""
-    manager.all().delete()
+    recipe.steps.all().delete()
     texts = [text for line in _lines_in_order(lines) if (text := _line_text(line))]
-    for position, text in enumerate(texts, start=1):
-        manager.create(text=text, position=position)
+    RecipeStep.objects.bulk_create(
+        RecipeStep(recipe=recipe, text=text, position=position) for position, text in enumerate(texts, start=1)
+    )
 
 
-def _write_ingredients(manager: Manager, ingredients: Sequence[Mapping[str, Any]] | None) -> None:
+def _write_ingredients(recipe: Recipe, ingredients: Sequence[Mapping[str, Any]]) -> None:
     """Replace every ingredient, numbered from 1 in their order; lines that have no name are skipped."""
-    manager.all().delete()
+    recipe.ingredients.all().delete()
     named = [(name, line) for line in _lines_in_order(ingredients) if (name := _normalized_name(line.get("name") or ""))]
-    for position, (name, line) in enumerate(named, start=1):
-        manager.create(name=name, quantity=(line.get("quantity") or "").strip(), position=position)
+    RecipeIngredient.objects.bulk_create(
+        RecipeIngredient(recipe=recipe, name=name, quantity=(line.get("quantity") or "").strip(), position=position)
+        for position, (name, line) in enumerate(named, start=1)
+    )
+
+
+def _insert_recipe(user: User, changes: Mapping[str, Any], position: int) -> Recipe:
+    """Store a new recipe with its lines from cleaned input; its picture is left to the caller."""
+    recipe = user.recipes.create(
+        position=position, **{field: changes[field] for field in RECIPE_FIELDS if field in changes}
+    )
+    _write_ingredients(recipe, changes.get("ingredients", []))
+    _write_lines(recipe, changes.get("steps", []))
+    return recipe
 
 
 @transaction.atomic
@@ -851,15 +941,14 @@ def create_recipe(
         **({"steps": list(steps)} if steps is not None else {}),
     })
     if recipe is None:
-        values = {field: changes[field] for field in RECIPE_FIELDS}
-        recipe = user.recipes.create(position=position, **values)
+        check_new_recipe(user)
+        recipe = _insert_recipe(user, changes, position)
+        check_recipe_lines_total(user)
         sync_recipe_image(recipe, previous_url="")
-        # Scalars are already saved; only write supplied children below.
-        changes = {key: value for key, value in changes.items() if key not in RECIPE_FIELDS}
-    else:
-        recipe = user.recipes.select_for_update().filter(pk=recipe.pk).first()
-        if recipe is None:
-            raise ObjectNotFoundError(_("Recipe not found."))
+        return recipe
+    recipe = user.recipes.select_for_update().filter(pk=recipe.pk).first()
+    if recipe is None:
+        raise ObjectNotFoundError(_("Recipe not found."))
     return _save_recipe_changes(recipe, changes)
 
 
@@ -874,9 +963,11 @@ def _save_recipe_changes(recipe: Recipe, changes: Mapping[str, Any]) -> Recipe:
     if "image_url" in changes:
         sync_recipe_image(recipe, previous_url=previous_url)
     if "ingredients" in changes:
-        _write_ingredients(recipe.ingredients, changes["ingredients"])
+        _write_ingredients(recipe, changes["ingredients"])
     if "steps" in changes:
-        _write_lines(recipe.steps, changes["steps"])
+        _write_lines(recipe, changes["steps"])
+    if changes.get("ingredients") or changes.get("steps"):
+        check_recipe_lines_total(recipe.user)
     return recipe
 
 
@@ -933,7 +1024,7 @@ def _store_downloaded_image(recipe: Recipe, url: str, image_name: str, data: byt
     recipe.updated_at = current.updated_at
 
 
-def download_recipe_image(recipe: Recipe) -> str:
+def download_recipe_image(recipe: Recipe, *, deadline: float | None = None, for_user: bool = True) -> str:
     """Download the recipe's image URL once and store it as the recipe image.
 
     Call it outside a transaction: the download holds no lock; the result is stored in a short
@@ -941,11 +1032,18 @@ def download_recipe_image(recipe: Recipe) -> str:
     downloaded image is replaced (its file deleted). On failure the recipe keeps no downloaded
     image, the reason is logged, and the user-facing message is returned and set on
     `recipe.image_download_error`; on success an empty string is returned.
+
+    `deadline` (as in time.monotonic) can end the download earlier than its own time limit. The download counts
+    against the user's hourly pictures and fails at once when all picture slots are taken; the operator's command
+    passes for_user=False to skip the count and wait for a slot.
     """
     url, image_name = recipe.image_url, recipe.image.name or ""
     try:
-        data = download_image(url)
-    except ImageDownloadError as error:
+        if for_user:
+            count_user_work("picture", recipe.user_id)
+        with picture_slot(wait=0 if for_user else 60):
+            data = download_image(url, deadline)
+    except (ImageDownloadError, TooManyRequestsError) as error:
         with override("en"):
             logger.warning("Recipe %s: image download failed: %s", recipe.pk, str(error))
         _store_downloaded_image(recipe, url, image_name, None)
@@ -996,10 +1094,15 @@ def check_image_size(size: int) -> None:
 
 
 def _reencoded_upload(data: bytes) -> bytes:
-    """Return uploaded image data as WebP; ServiceError (field "image") when too large or not an image."""
+    """Return uploaded image data as WebP.
+
+    Raises ServiceError (field "image") when too large or not an image, and TooManyRequestsError when no picture
+    slot gets free in time.
+    """
     check_image_size(len(data))
     try:
-        return reencode_image(data)
+        with picture_slot(wait=UPLOAD_SLOT_WAIT):
+            return reencode_image(data)
     except NotAnImageError:
         raise ServiceError(
             _("The file is not a supported image (JPEG, PNG, WebP or GIF)."), field="image"
@@ -1098,15 +1201,20 @@ def generate_recipe_image(user: User, recipe_id: int) -> Recipe:
     recipe = _recipe_for_generated_image(user, recipe_id)
     if not settings.GEMINI_API_KEY:
         raise ServiceError(_("Generating pictures is not set up on this server."), field="image")
+    count_user_work("picture", user.pk)  # failed attempts do not count against the daily limits, but here
     reserved = _reserve_generated_picture(user)
     try:
-        data = generate_image(recipe_image_prompt(recipe))
+        with picture_slot():
+            data = generate_image(recipe_image_prompt(recipe))
         _recipe_for_generated_image(user, recipe_id)  # the user may have added a picture meanwhile
-        return set_owned_recipe_image(user, recipe_id=recipe_id, data=data, ai_generated=True)
+    except TooManyRequestsError:
+        reserved.delete()
+        raise
     except ImageGenerationError:
         reserved.delete()
         logger.exception("Recipe %s: generating a picture failed", recipe_id)
         raise ServiceError(_("The picture could not be generated. Please try again later."), field="image") from None
+    return set_owned_recipe_image(user, recipe_id=recipe_id, data=data, ai_generated=True)
 
 
 @transaction.atomic
@@ -1114,14 +1222,35 @@ def import_recipes(
     user: User, recipes_data: Sequence[Mapping[str, Any]]
 ) -> list[Recipe]:
     """Insert imported recipes at the front and shift the user's existing recipes down."""
-    records = [dict(record) for record in recipes_data]
+    records = [clean_recipe_changes({"title": "", **record}) for record in _without_positions(recipes_data)]
+    check_import_size(recipes=records)
     lock_owner_positions(user.pk)
+    check_new_recipe(user, adding=len(records))
     user.recipes.update(position=F("position") + len(records), updated_at=timezone.now())
-    created = []
-    for index, record in enumerate(records, start=1):
-        record.pop("position", None)
-        created.append(create_recipe(user, position=index, **record))
+    created = [_insert_recipe(user, record, position) for position, record in enumerate(records, start=1)]
+    check_recipe_lines_total(user)
+    transaction.on_commit(lambda: _download_imported_images(created))
     return created
+
+
+def _without_positions(records: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Copy import records without their position: an import places its records itself."""
+    return [{key: value for key, value in record.items() if key != "position"} for record in records]
+
+
+def _download_imported_images(recipes: Sequence[Recipe]) -> None:
+    """Download the pictures of imported recipes, up to IMPORT_DOWNLOADS and for IMPORT_DOWNLOAD_SECONDS.
+
+    The other recipes keep their image URL and say on `image_download_error` why they have no picture.
+    """
+    deadline = time.monotonic() + IMPORT_DOWNLOAD_SECONDS
+    for number, recipe in enumerate(recipe for recipe in recipes if recipe.image_url):
+        if number < IMPORT_DOWNLOADS and time.monotonic() < deadline:
+            download_recipe_image(recipe, deadline=deadline)
+        else:
+            recipe.image_download_error = _(
+                "The image was not downloaded because the import has too many pictures or their servers are too slow."
+            )
 
 
 @transaction.atomic
@@ -1580,6 +1709,7 @@ def add_meal_plan_week_to_list(
     title: str = "",
 ) -> ShoppingList:
     """Copy the week's planned recipes of the user's chosen meals onto one shopping list, merging quantities."""
+    count_user_work("import", user.pk)  # up to 21 recipes at once: as expensive as an import
     planned = [
         entry.recipe
         for entry in meal_plan_entries_for_week(user, week_start, planned_meals(user))
