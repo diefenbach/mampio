@@ -1,8 +1,8 @@
 """Oversized input: texts, numbers, pages and pictures above the limits, through the web forms, the import, the REST
 API and the MCP server. All of it is refused and nothing is stored.
 
-The limits are written out here as the attacker meets them; the limits per recipe, per import and for memory that
-main does not have yet come with sec-dos.
+The limits are written out here as the attacker meets them. The number of records, and how often expensive work runs,
+are in test_workload_limits.py.
 """
 
 import base64

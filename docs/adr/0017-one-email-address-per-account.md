@@ -48,6 +48,6 @@ Nobody used a second address: on 2026-12-24 production had 4 addresses for 4 use
   connect it in the settings instead.
 - Bad: the check overrides allauth's `authenticate_by_email` and `send_password_reset_mail` and relies on its
   `account_already_exists`; read allauth's changelog for them before an update. The tests in
-  `src/mampio/tests/test_email_ownership.py` run the attacks through the real flows.
+  `src/mampio/tests/attacks/auth/test_email_ownership.py` run the attacks through the real flows.
 - Bad: an account from `createsuperuser` that was only used in the admin has no confirmed address and gets no reset
   link; confirm it once, or use `manage.py changepassword`.

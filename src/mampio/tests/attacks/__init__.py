@@ -3,18 +3,17 @@ attacker would, so that a lost check fails the suite. Each test asserts the refu
 database or leaked in the answer.
 
 - ``access/``: another user's records by ID, the admin, shared recipes.
-- ``auth/``: requests without a sign-in, wrong and withdrawn tokens, signing in.
+- ``auth/``: requests without a sign-in, wrong and withdrawn tokens, guessing passwords on the web and for the admin,
+  taking over an account through an unconfirmed email address (Google, Apple, password reset), access that must end
+  with a new password, sensitive changes from an old session.
 - ``input/``: forged requests (CSRF), script injection (XSS), open redirects, malformed input.
-- ``limits/``: input above a size limit.
+- ``limits/``: input above a size limit, and work that keeps the server busy (DoS).
 
-Attacks played in the modules of the feature they belong to: private addresses behind picture URLs (SSRF,
-``test_image_download.py``) and request rates (``test_rate_limits.py``).
+Attacks played in the modules of the feature they belong to:
 
-Covered on merge of sec-*, to be moved here then:
-
-- sec-email: taking over an account through a Google or Apple sign-in with an unverified address, and through a
-  password reset for one.
-- sec-chain: tokens that outlive a password reset, sensitive changes from an old session without confirming access,
-  password guessing at the admin login, secrets in error reports.
-- sec-dos: many or very long recipe lines, many or slow picture downloads in one import.
+- private addresses behind picture URLs (SSRF): ``test_image_download.py``
+- request rates: ``test_rate_limits.py``
+- a second email address, and a change of address the owner is not told about: ``test_change_email.py``
+- tokens read from the database: ``test_api_token_hashing.py``
+- secrets in error reports: ``test_sentry_scrubbing.py``
 """
