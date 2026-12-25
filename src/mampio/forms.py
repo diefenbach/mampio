@@ -2,7 +2,6 @@
 records.
 """
 
-import json
 from typing import Any, Literal, TypeVar, cast
 from uuid import uuid4
 
@@ -20,7 +19,7 @@ from accounts.models import User
 
 from .departments import department_choices
 from .errors import ServiceError
-from .validation import DESCRIPTION_LIMIT, SERVINGS_LIMIT, STEP_LIMIT, check_import_size, check_recipe_lines
+from .validation import DESCRIPTION_LIMIT, SERVINGS_LIMIT, STEP_LIMIT, check_import_size, check_recipe_lines, parse_json
 from .workload import count_user_work
 from .api.serializers import RecipeSerializer, ShoppingListSerializer
 from .models import Department, Article, MealPlanEntry, Recipe, RecipeIngredient, RecipeStep, ShoppingItem, ShoppingList
@@ -355,8 +354,8 @@ class ImportForm(forms.Form):
     def clean_json_data(self) -> dict[str, Any]:
         """Parse the JSON and validate each side with the API serializers."""
         try:
-            payload = json.loads(self.cleaned_data["json_data"])
-        except json.JSONDecodeError as error:
+            payload = parse_json(self.cleaned_data["json_data"])
+        except ValueError as error:
             raise forms.ValidationError(_("Enter valid JSON.")) from error
 
         split = _split_import_payload(payload)

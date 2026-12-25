@@ -4,7 +4,6 @@ to the planner or a list.
 Every view requires a login and only finds the signed-in user's recipes.
 """
 
-import json
 from collections import Counter
 from typing import Any, TypedDict
 from urllib.parse import urlencode
@@ -55,6 +54,7 @@ from .services import (
     sync_recipe_image,
     week_start_for,
 )
+from .validation import parse_json
 
 
 class UserRecipeMixin(LoginRequiredMixin):
@@ -144,9 +144,9 @@ class RecipeReorderView(LoginRequiredMixin, View):
         input.
         """
         try:
-            payload = json.loads(request.body)
+            payload = parse_json(request.body)
             reorder_recipes(request.user, [int(value) for value in payload["recipe_ids"]])
-        except (ValueError, KeyError, TypeError, json.JSONDecodeError):
+        except (ValueError, KeyError, TypeError, OverflowError):  # int() of Infinity overflows
             return HttpResponseBadRequest(_("Invalid order."))
         return HttpResponse(status=204)
 

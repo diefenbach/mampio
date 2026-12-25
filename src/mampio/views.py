@@ -49,6 +49,7 @@ from .services import (
     remember_article,
     reorder_shopping_lists,
 )
+from .validation import parse_json
 
 
 class UserListMixin(LoginRequiredMixin):
@@ -153,9 +154,9 @@ class ShoppingListReorderView(LoginRequiredMixin, View):
         """Save a new list order from a JSON body `{"list_ids": [...]}`; 204, or 400 for invalid input.
         """
         try:
-            payload = json.loads(request.body)
+            payload = parse_json(request.body)
             reorder_shopping_lists(request.user, [int(value) for value in payload["list_ids"]])
-        except (ValueError, KeyError, TypeError, json.JSONDecodeError):
+        except (ValueError, KeyError, TypeError, OverflowError):  # int() of Infinity overflows
             return HttpResponseBadRequest(_("Invalid order."))
         return HttpResponse(status=204)
 
@@ -169,8 +170,8 @@ class ListHideCompletedView(LoginRequiredMixin, View):
         """
         shopping_list = get_object_or_404(ShoppingList, pk=pk, user=request.user)
         try:
-            hide = json.loads(request.body)["hide"]
-        except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+            hide = parse_json(request.body)["hide"]
+        except (KeyError, TypeError, ValueError):
             return HttpResponseBadRequest(_("Invalid request."))
         if not isinstance(hide, bool):
             return HttpResponseBadRequest(_("Invalid request."))
@@ -507,9 +508,11 @@ class ItemToggleView(LoginRequiredMixin, View):
 def return_list_for(request):
     """Return the user's list named by return_list or list, when that id is theirs."""
     raw = request.POST.get("return_list") or request.GET.get("list")
-    if not str(raw).isdigit():
+    try:
+        pk = int(raw or "")
+    except ValueError:
         return None
-    return ShoppingList.objects.filter(pk=int(raw), user=request.user).first()
+    return ShoppingList.objects.filter(pk=pk, user=request.user).first()
 
 
 def redirect_to_articles(request):

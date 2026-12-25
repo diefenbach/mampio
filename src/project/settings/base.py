@@ -225,6 +225,11 @@ REST_FRAMEWORK = {
         "mampio.authentication.BearerTokenAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
+    "DEFAULT_PARSER_CLASSES": [
+        "mampio.api.parsers.SafeJSONParser",
+        "rest_framework.parsers.FormParser",
+        "rest_framework.parsers.MultiPartParser",
+    ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     # One budget per user, shared by the API and the MCP server (mampio.api.throttling); anonymous requests
     # are limited per client IP. Counts live in the default cache (LocMemCache): per process, reset on restart.
