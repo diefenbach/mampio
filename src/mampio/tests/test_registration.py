@@ -11,6 +11,7 @@ from django.contrib.messages import get_messages
 from django.test import Client, override_settings
 from django.urls import reverse
 from mampio.models import Department
+from mampio.tests.language import browser_language
 
 GOOGLE_PROVIDERS = {
     "google": {
@@ -40,10 +41,10 @@ APPLE_ENVIRONMENT = {
 }
 
 
-def signup(client, email="new@example.com", password="Sup3r-secret-pass"):
+def signup(client, email="new@example.com", password="Sup3r-secret-pass", **fields):
     return client.post(
         reverse("account_signup"),
-        {"email": email, "password1": password, "password2": password},
+        {"email": email, "password1": password, "password2": password, "at_least_18": "on"} | fields,
     )
 
 
@@ -62,6 +63,27 @@ def test_signup_sends_a_confirmation_email_and_does_not_sign_in(client, mailoutb
     assert len(mailoutbox) == 1
     assert mailoutbox[0].to == ["new@example.com"]
     assert client.get(reverse("mampio:home")).status_code == 302
+
+
+AGE_CONFIRMATION = {
+    "en": ("I confirm that I am at least 18 years old.", "This field is required."),
+    "de": ("Ich bestätige, dass ich mindestens 18 Jahre alt bin.", "Dieses Feld ist zwingend erforderlich."),
+}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_signup_without_confirming_the_age_creates_no_account(client, mailoutbox, language):
+    label, error = AGE_CONFIRMATION[language]
+
+    with browser_language(client, language):
+        response = signup(client, at_least_18="")
+
+    content = response.content.decode()
+    assert label in content
+    assert error in content
+    assert not get_user_model().objects.exists()
+    assert mailoutbox == []
 
 
 @pytest.mark.django_db
@@ -146,8 +168,13 @@ def test_google_button_is_shown_when_configured(client):
     assert reverse("google_login") in content
 
 
-def complete_google_login(client, mocker, claims):
-    response = client.post(reverse("google_login"))
+def confirm_age(client, email):
+    """Finish a first Google or Apple sign-in on the page that asks for the age."""
+    return client.post(reverse("socialaccount_signup"), {"email": email, "at_least_18": "on"})
+
+
+def complete_google_login(client, mocker, claims, process="login"):
+    response = client.post(reverse("google_login"), {"process": process})
     assert response.status_code == 302
     state = parse_qs(urlparse(response.url).query)["state"][0]
     mocker.patch(
@@ -160,10 +187,10 @@ def complete_google_login(client, mocker, claims):
 
 @pytest.mark.django_db
 @override_settings(SOCIALACCOUNT_PROVIDERS=GOOGLE_PROVIDERS)
-def test_google_login_creates_a_verified_account(client, mocker):
-    response = complete_google_login(
-        client, mocker, {"sub": "google-1", "email": "cook@gmail.com", "email_verified": True}
-    )
+def test_google_login_creates_a_verified_account_and_asks_for_the_age_only_once(client, mocker):
+    claims = {"sub": "google-1", "email": "cook@gmail.com", "email_verified": True}
+    complete_google_login(client, mocker, claims)
+    response = confirm_age(client, "cook@gmail.com")
 
     assert response.status_code == 302
     assert response.url == reverse("mampio:home")
@@ -171,6 +198,32 @@ def test_google_login_creates_a_verified_account(client, mocker):
     assert EmailAddress.objects.get(user=user).verified
     assert SocialAccount.objects.filter(user=user, provider="google", uid="google-1").exists()
     assert Department.objects.filter(user=user).exists()
+
+    client.logout()
+    assert complete_google_login(client, mocker, claims).url == reverse("mampio:home")
+    assert client.get(reverse("mampio:home")).status_code == 200
+
+
+@pytest.mark.django_db
+@override_settings(SOCIALACCOUNT_PROVIDERS=GOOGLE_PROVIDERS)
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_first_google_login_without_confirming_the_age_creates_no_account(client, mocker, language):
+    label, error = AGE_CONFIRMATION[language]
+
+    with browser_language(client, language):
+        response = complete_google_login(
+            client, mocker, {"sub": "google-1", "email": "cook@gmail.com", "email_verified": True}
+        )
+        assert not get_user_model().objects.exists()
+        page = client.get(response.url).content.decode()
+        refused = client.post(reverse("socialaccount_signup"), {"email": "cook@gmail.com"}).content.decode()
+
+    assert label in page
+    assert "cook@gmail.com" in page
+    assert error not in page
+    assert error in refused
+    assert not get_user_model().objects.exists()
+    assert client.get(reverse("mampio:home")).status_code == 302
 
 
 @pytest.mark.django_db
@@ -265,9 +318,9 @@ def test_apple_callback_accepts_only_post(client):
 @override_settings(SOCIALACCOUNT_PROVIDERS=APPLE_PROVIDERS)
 def test_apple_login_with_a_hidden_email_creates_a_new_verified_account(client, mocker, user):
     relay = "x7k2p9@privaterelay.appleid.com"
-    response = complete_apple_login(
-        client, mocker, {"sub": "apple-1", "email": relay, "email_verified": "true"}
-    )
+    complete_apple_login(client, mocker, {"sub": "apple-1", "email": relay, "email_verified": "true"})
+    assert not get_user_model().objects.filter(email=relay).exists()
+    response = confirm_age(client, relay)
 
     assert response.status_code == 302
     assert response.url == reverse("mampio:home")

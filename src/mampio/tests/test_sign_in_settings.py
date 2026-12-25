@@ -10,6 +10,7 @@ from django.test import Client, override_settings
 from django.urls import reverse
 
 from accounts.models import DeviceToken
+from mampio.tests.conftest import sign_in_with_password
 from mampio.tests.language import browser_language
 from mampio.tests.test_registration import APPLE_PROVIDERS, GOOGLE_PROVIDERS
 
@@ -82,7 +83,7 @@ def test_connections_page_has_a_remove_button_per_account(client, user):
 def test_removing_one_connection_keeps_the_other(client, user):
     google = connect(user, "google", "google-kai")
     apple = connect(user, "apple", "apple-kai")
-    client.force_login(user)
+    sign_in_with_password(client, user)
 
     response = client.post(CONNECTIONS, {"account": google.pk})
 

@@ -66,7 +66,7 @@ def test_one_key_sent_twice_at_once_adds_the_item_once():
     token = DeviceToken.issue(user)
     barrier = Barrier(2)
 
-    def add() -> int:
+    def add() -> tuple[int, bool]:
         close_old_connections()
         try:
             barrier.wait(timeout=10)
@@ -75,12 +75,57 @@ def test_one_key_sent_twice_at_once_adds_the_item_once():
                 content_type="application/json",
                 headers={"Authorization": f"Bearer {token}", "Idempotency-Key": "same-key"},
             )
-            return response.status_code
+            return response.status_code, response.has_header("Idempotent-Replayed")
         finally:
             connections.close_all()
 
     with ThreadPoolExecutor(max_workers=2) as pool:
-        statuses = sorted(future.result(timeout=20) for future in [pool.submit(add), pool.submit(add)])
+        answers = sorted(future.result(timeout=20) for future in [pool.submit(add), pool.submit(add)])
 
-    assert statuses in ([200, 200], [200, 409])
+    assert answers == [(200, False), (200, True)]
+    assert shopping_list.items.get(name="Eggs").quantity == "6"
+
+
+def test_a_request_whose_connection_dies_after_the_write_is_carried_out_once():
+    """A killed worker takes its connection along: PostgreSQL must undo the write together with the key."""
+    postgres_only()
+    user, shopping_list = filled_account("killed@example.com")
+    token = DeviceToken.issue(user)
+
+    def add():
+        return Client().post(
+            f"/api/v1/shopping-lists/{shopping_list.pk}/add-item/", json.dumps({"name": "Eggs", "quantity": "6"}),
+            content_type="application/json",
+            headers={"Authorization": f"Bearer {token}", "Idempotency-Key": "killed-key"},
+        )
+
+    def killed_worker() -> None:
+        close_old_connections()
+
+        def kill(execute, sql, params, many, context):
+            if not sql.startswith('UPDATE "shopping_idempotencyrecord"'):
+                return execute(sql, params, many, context)
+            killer = connection.copy(alias="killer")
+            try:
+                with killer.cursor() as cursor:
+                    cursor.execute("SELECT pg_terminate_backend(%s, 5000)", [connection.connection.info.backend_pid])
+            finally:
+                killer.close()
+            raise SystemExit(1)
+
+        try:
+            with connection.execute_wrapper(kill):
+                add()
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with pytest.raises(SystemExit):
+            pool.submit(killed_worker).result(timeout=20)
+    assert not shopping_list.items.filter(name="Eggs").exists()
+
+    retry = add()
+
+    assert retry.status_code == 200
+    assert not retry.has_header("Idempotent-Replayed")
     assert shopping_list.items.get(name="Eggs").quantity == "6"

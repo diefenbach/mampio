@@ -60,17 +60,22 @@
   </section>
 
   {% partialdef api_card inline %}
-  <section class="card settings-card settings-card-wide" id="settings-api" aria-labelledby="settings-api-title" data-api-card{% if api_token_revealed %} data-revealed{% endif %}>
+  <section class="card settings-card settings-card-wide" id="settings-api" aria-labelledby="settings-api-title" data-api-card>
     <div class="card-body settings-card-body">
       <h2 id="settings-api-title" class="settings-card-title"><i class="bi bi-plug" aria-hidden="true"></i> {% translate "API & assistants" %}</h2>
       {% if api_token %}
-        <div class="api-token-row">
-          {% include "mampio/components/api_token_value.html" %}
-          <button class="btn btn-sm btn-outline-secondary" type="button" data-api-copy="{{ api_token.key }}">
-            <i class="bi bi-clipboard" aria-hidden="true"></i>
-            <span class="api-swap"><span data-label-copy>{% translate "Copy" %}</span><span data-label-copied>{% translate "Copied" %}</span></span>
-          </button>
-        </div>
+        {% if new_api_token %}
+          <p class="small mb-2" role="status">{% translate "This is your new token. Copy it now: Mampio shows it only this once." %}</p>
+          <div class="api-token-row">
+            <code class="api-token" data-api-token>{{ new_api_token }}</code>
+            <button class="btn btn-sm btn-outline-secondary" type="button" data-api-copy="{{ new_api_token }}">
+              <i class="bi bi-clipboard" aria-hidden="true"></i>
+              <span class="api-swap"><span data-label-copy>{% translate "Copy" %}</span><span data-label-copied>{% translate "Copied" %}</span></span>
+            </button>
+          </div>
+        {% else %}
+          <p class="small mb-2">{% blocktranslate with date=api_token.created_at|date:"SHORT_DATE_FORMAT" %}You have a token, created on {{ date }}. It was shown only then; if you no longer have it, create a new one.{% endblocktranslate %}</p>
+        {% endif %}
         <p class="text-secondary small mt-2 mb-1"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> {% translate "A new token replaces this one, and this one stops working at once. Update every assistant and script that uses it." %}</p>
         <form class="d-flex flex-wrap gap-3" method="post" action="{% url 'mampio:settings-api-token' %}" hx-post="{% url 'mampio:settings-api-token' %}" hx-target="#settings-api" hx-swap="outerHTML">
           {% csrf_token %}
@@ -106,7 +111,8 @@
           <li class="text-secondary">{% translate "No passkeys yet." %}</li>
         {% endfor %}
       </ul>
-      <p class="small mb-3"><a href="{% url 'mfa_add_webauthn' %}">{% translate "Add a passkey" %}</a></p>
+      <p class="small mb-3" data-passkey-action><a href="{% url 'mfa_add_webauthn' %}">{% translate "Add a passkey" %}</a></p>
+      {% include "mampio/components/passkey_unsupported.html" %}
       <h3 class="settings-subtitle small mb-1">{% translate "Connected accounts" %}</h3>
       <ul class="list-unstyled small mb-1">
         {% for account in social_accounts %}
@@ -135,10 +141,18 @@
     </div>
   </section>
 
-  <section class="card settings-card" aria-labelledby="settings-account-title">
+  <section class="card settings-card" id="settings-account" aria-labelledby="settings-account-title">
     <div class="card-body settings-card-body">
       <h2 id="settings-account-title" class="settings-card-title"><i class="bi bi-person" aria-hidden="true"></i> {% translate "Account" %}</h2>
-      <p class="text-secondary small mb-3">{{ user.get_username }}</p>
+      <p class="text-secondary small mb-1">{{ user.get_username }}</p>
+      <p class="small mb-3 d-flex flex-wrap column-gap-3 row-gap-1">
+        <a href="{% url 'account_email' %}">{% translate "Change email address" %}</a>
+        {% if user.has_usable_password %}
+          <a href="{% url 'account_change_password' %}">{% translate "Change password" %}</a>
+        {% else %}
+          <a href="{% url 'account_set_password' %}">{% translate "Set password" %}</a>
+        {% endif %}
+      </p>
       <div class="settings-actions">
         <form method="post" action="{% url 'account_logout' %}" data-logout>
           {% csrf_token %}

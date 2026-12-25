@@ -5,7 +5,6 @@ import json
 import pytest
 from django.urls import reverse
 from mcp.server.mcpserver.exceptions import ToolError
-from rest_framework.authtoken.models import Token
 
 from mampio.errors import ServiceError
 from mampio.mcp_server import add_recipe_to_list as mcp_add_recipe_to_list
@@ -16,6 +15,7 @@ from mampio.mcp_server import RecipeUpdateInput
 from mampio.models import Recipe
 from mampio.services import create_recipe, create_shopping_list, recipe_export_data
 from mampio.tests.test_mcp import authorization_context
+from mampio.tests.tokens import token_for
 
 
 def _curry(user, servings=2):
@@ -64,7 +64,7 @@ def test_service_rejects_invalid_servings(user, servings):
 
 @pytest.mark.django_db
 def test_api_creates_and_updates_servings(client, user):
-    headers = {"HTTP_AUTHORIZATION": f"Bearer {Token.objects.create(user=user).key}"}
+    headers = {"HTTP_AUTHORIZATION": f"Bearer {token_for(user).key}"}
     created = client.post(reverse("recipe-list"), json.dumps({"title": "Curry", "servings": 2}),
                           content_type="application/json", **headers)
     assert created.status_code == 201
@@ -80,7 +80,7 @@ def test_api_creates_and_updates_servings(client, user):
 
 @pytest.mark.django_db
 def test_mcp_creates_and_updates_servings(user):
-    ctx = authorization_context(Token.objects.create(user=user))
+    ctx = authorization_context(token_for(user))
     created = mcp_create_recipe(title="Curry", servings=2, ctx=ctx)
     assert created["servings"] == 2
 
@@ -178,7 +178,7 @@ def test_adding_without_servings_copies_the_recipe_quantities(client, user):
 def test_api_adds_a_recipe_for_other_servings(client, user):
     recipe = _curry(user)
     shopping_list = create_shopping_list(user, title="Einkauf", date="2026-11-29")
-    headers = {"HTTP_AUTHORIZATION": f"Bearer {Token.objects.create(user=user).key}"}
+    headers = {"HTTP_AUTHORIZATION": f"Bearer {token_for(user).key}"}
     response = client.post(reverse("recipe-add-to-list", args=[recipe.pk]),
                            json.dumps({"list_id": shopping_list.pk, "servings": 1}),
                            content_type="application/json", **headers)
@@ -189,7 +189,7 @@ def test_api_adds_a_recipe_for_other_servings(client, user):
 @pytest.mark.django_db
 def test_mcp_adds_a_recipe_for_other_servings(user):
     recipe = _curry(user)
-    ctx = authorization_context(Token.objects.create(user=user))
+    ctx = authorization_context(token_for(user))
     result = mcp_add_recipe_to_list(ctx=ctx, recipe_id=recipe.pk, list_title="Einkauf", servings=4)
     assert {item["name"]: item["quantity"] for item in result["items"]}["Tofu"] == "400 g"
 
@@ -197,7 +197,7 @@ def test_mcp_adds_a_recipe_for_other_servings(user):
 @pytest.mark.django_db
 def test_servings_for_a_recipe_without_servings_are_refused(user):
     recipe = _curry(user, servings=None)
-    ctx = authorization_context(Token.objects.create(user=user))
+    ctx = authorization_context(token_for(user))
     with pytest.raises(ToolError):
         mcp_add_recipe_to_list(ctx=ctx, recipe_id=recipe.pk, list_title="Einkauf", servings=4)
     assert not user.shopping_lists.filter(title="Einkauf").exists()

@@ -559,10 +559,22 @@ textarea:focus,
 .recipe-card-picture { aspect-ratio: 3 / 2; }
 .recipe-picture { aspect-ratio: 3 / 2; max-height: 18rem; }
 .recipe-picture { border-bottom-left-radius: var(--bs-border-radius); border-bottom-right-radius: var(--bs-border-radius); }
+.ai-badge { position: absolute; right: .75rem; bottom: .75rem; background: rgba(0, 0, 0, .65); color: #fff; font-weight: 500; }
+/* The width leaves room for the AI badge in the other corner; a long hint wraps below the button. */
+.generate-picture { position: absolute; left: .75rem; bottom: .75rem; display: flex; flex-wrap: wrap; align-items: stretch; gap: .35rem .5rem; max-width: calc(100% - 7.5rem); }
+.generate-picture .btn:disabled { opacity: .85; }
+/* Same height, colour, corners and shadow as the btn-sm btn-light shadow-sm button beside it. */
+.generate-picture-hint { display: inline-flex; align-items: center; padding: .25rem .5rem; border: var(--bs-border-width) solid var(--bs-light); border-radius: var(--bs-border-radius-sm); background: var(--bs-light); box-shadow: var(--bs-box-shadow-sm); color: var(--ek-ink); font-size: .875rem; line-height: 1.5; }
+.generate-picture.htmx-request .generate-picture-hint { display: none; }
+.generate-picture:not(.htmx-request) .generate-picture-busy, .generate-picture.htmx-request .generate-picture-idle { display: none; }
 #steps { counter-reset: step; }
 #steps .step-number::before { counter-increment: step; content: counter(step) "."; margin-inline-end: .35rem; }
 .errorlist { color: #b02a37; list-style: none; padding: 0; font-size: .875rem; }
 .alert > :last-child { margin-bottom: 0; }
+/* Above everything, also an open dialog (1055), so a failure is seen wherever the page is scrolled to. */
+#save-error { position: fixed; top: .75rem; left: 50%; transform: translateX(-50%); z-index: 1090; width: max-content; max-width: min(40rem, calc(100vw - 1.5rem)); margin: 0; box-shadow: 0 .6rem 1.6rem rgba(90, 62, 40, .14); }
+/* Warnings and errors from the server stay in view while scrolling; the action bars (1030) stay below them. */
+.alert[data-sticky] { position: sticky; top: .75rem; z-index: 1040; }
 .alert[data-autohide] {
   overflow: hidden;
   max-height: 8rem;
@@ -714,8 +726,8 @@ textarea:focus,
 }
 
 /* A save or cancel that takes a moment: its button swaps the icon for a spinner (see the pending lock in mampio.js). */
-.btn.is-pending .bi { display: none; }
-.btn.is-pending::before {
+.btn.is-pending .bi, .generate-picture.htmx-request .bi { display: none; }
+.btn.is-pending::before, .generate-picture.htmx-request .btn::before {
   animation: mampio-spin .75s linear infinite;
   border: .15em solid currentColor;
   border-radius: 50%;
@@ -906,15 +918,6 @@ body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-in
 .home-meal-add { opacity: .75; }
 .home-list-progress { height: .55rem; background-color: var(--ek-blush); }
 .home-list-progress .progress-bar { background-color: var(--ek-sage); }
-/* On desktop the recipe cards set the row height: the list card adds no height of its own and fills the row. */
-@media (min-width: 992px) {
-  .home-today-list { height: 0; min-height: max(100%, 13rem); overflow: hidden; }
-  .home-today-list .card-body { min-height: 0; }
-}
-/* Items that do not fit wrap into a second, clipped column, so no item is cut in half. */
-.home-list-preview { min-height: 0; overflow: hidden; flex: 0 1 auto; flex-direction: column; flex-wrap: wrap; display: flex; }
-.home-list-preview li { width: 100%; }
-.home-list-go { flex-shrink: 0; margin-top: auto; }
 .home-today-list-empty { border: 2px dashed var(--ek-line); background: rgba(255, 253, 251, .6); }
 @media (max-width: 767.98px) {
   .home-meals .home-meal-card { flex-direction: row; }
@@ -992,8 +995,6 @@ body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-in
 /* Both labels of a button sit on top of each other, so swapping them never changes the button's width. */
 .api-swap { display: inline-grid; }
 .api-swap > span { grid-area: 1 / 1; }
-[data-api-card][data-revealed] [data-label-show],
-[data-api-card]:not([data-revealed]) [data-label-hide],
 [data-copied] [data-label-copy],
 :not([data-copied]) > .api-swap [data-label-copied] { visibility: hidden; }
 .api-facts { display: grid; grid-template-columns: max-content 1fr; gap: .25rem .75rem; margin-bottom: .75rem; }
@@ -1017,6 +1018,10 @@ body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-in
 .footer-egg { position: relative; display: inline-block; cursor: default; outline-offset: 2px; }
 .footer-egg::after { content: attr(data-egg); position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, 4px); opacity: 0; pointer-events: none; padding: 1px 8px; border-radius: 999px; background: var(--ek-sage); color: #fff; font-size: .75rem; font-weight: 600; white-space: nowrap; }
 .footer-egg:hover::after, .footer-egg:focus::after { animation: footer-egg-rise 1.3s ease-out forwards; }
+/* The heart can end its line at the edge of a phone: its sign grows to the left there, so the page never scrolls sideways. */
+@media (max-width: 767.98px) {
+  .footer-egg:last-child::after { left: auto; right: 0; translate: 50%; }
+}
 @keyframes footer-egg-rise { 0% { opacity: 0; transform: translate(-50%, 4px); } 20% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -22px); } }
 @media (prefers-reduced-motion: reduce) {
   @keyframes footer-egg-rise { 0%, 100% { opacity: 0; transform: translate(-50%, -6px); } 20%, 70% { opacity: 1; transform: translate(-50%, -6px); } }

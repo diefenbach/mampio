@@ -5,11 +5,11 @@ from datetime import date
 import pytest
 from django.urls import reverse
 from django.utils import timezone
-from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
 from mampio.models import MealPlanEntry, ShoppingList
 from mampio.services import create_recipe, set_meal_plan_recipe, week_start_for
+from mampio.tests.tokens import token_for
 
 pytestmark = pytest.mark.django_db
 
@@ -17,7 +17,7 @@ pytestmark = pytest.mark.django_db
 @pytest.fixture
 def api(user):
     client = APIClient()
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {token.key}")
     return client
 
