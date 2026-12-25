@@ -127,13 +127,13 @@ def test_an_oversized_picture_is_refused_by_the_api(attacker, api, picture: Pict
     assert database_snapshot() == before
 
 
-def test_a_picture_with_too_many_pixels_is_refused_by_mcp(attacker):
-    """Too many bytes never reach the tool: the MCP library refuses a request body over 4 MiB."""
+@pytest.mark.parametrize("picture", [lambda: heavy(5), bomb], ids=["bytes", "pixels"])
+def test_an_oversized_picture_is_refused_by_mcp(attacker, picture: Picture):
     before = database_snapshot()
 
     called = call(
         attacker, "set_recipe_image",
-        {"recipe_id": attacker.recipe.pk, "image_base64": base64.b64encode(bomb()).decode()},
+        {"recipe_id": attacker.recipe.pk, "image_base64": base64.b64encode(picture()).decode()},
     )
 
     assert "too large" in tool_error(called)["message"]

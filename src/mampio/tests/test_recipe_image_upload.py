@@ -23,6 +23,7 @@ from mampio import mcp_server as server
 from mampio.models import Recipe
 from mampio.services import create_recipe
 from mampio.tests.language import browser_language
+from mampio.tests.mcp_client import mcp_http_client, post_rpc
 from mampio.tests.test_mcp import authorization_context
 from mampio.tests.tokens import token_for
 
@@ -288,3 +289,19 @@ def test_mcp_treats_another_users_recipe_as_missing(user, other_user, tool):
     foreign.refresh_from_db()
     assert foreign.image.name == stored
     assert default_storage.exists(stored)
+
+
+@pytest.mark.parametrize("size, status", [(TOO_LARGE - 1, 200), (2 * TOO_LARGE, 413)], ids=["5 MB", "10 MB"])
+def test_the_mcp_server_accepts_a_request_with_a_picture_of_5_mb_but_not_any_size(user, size, status):
+    """Base64 makes the picture a third larger, and the MCP library's own limit is 4 MiB per request."""
+    recipe = create_recipe(user, title="Soup")
+    data = picture().ljust(size, b"\0")
+    arguments = {"recipe_id": recipe.pk, "image_base64": base64.b64encode(data).decode()}
+
+    with mcp_http_client() as client:
+        response = post_rpc(client, "tools/call", {"name": "set_recipe_image", "arguments": arguments},
+                            authorization=f"Bearer {token_for(user).key}")
+
+    recipe.refresh_from_db()
+    assert response.status_code == status
+    assert bool(recipe.image) is (status == 200)
