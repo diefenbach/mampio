@@ -4,10 +4,11 @@ import datetime
 
 import pytest
 from django.urls import reverse
-from rest_framework.authtoken.models import Token
+from accounts.models import DeviceToken
 from mampio.models import ShoppingItem, ShoppingList
 from project.settings import base as base_settings
 from mampio.tests.language import browser_language
+from mampio.tests.tokens import token_for
 
 
 @pytest.mark.django_db
@@ -179,7 +180,7 @@ def test_list_and_recipe_status_messages_use_the_active_language(client, user):
 
 @pytest.mark.django_db
 def test_api_errors_are_english_and_can_be_german(client, user):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     shopping_list = ShoppingList.objects.create(user=user, title="Week")
     headers = {"HTTP_AUTHORIZATION": f"Bearer {token.key}"}
     import_url = reverse("shopping-list-import-json")
@@ -312,3 +313,38 @@ def test_home_today_follows_the_browser_language(
 
     assert expected in content
     assert unexpected not in content
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("request_kind, german", [
+    ("cursor", "Das ist kein Sync-Cursor."),
+    ("expired", "Der Sync-Cursor ist abgelaufen. Synchronisiere alles neu."),
+    ("revoke", "Diese Anfrage kam nicht mit einem Zugangstoken der App."),
+    ("key", "Ein Idempotency-Key besteht aus 1 bis 255 sichtbaren ASCII-Zeichen."),
+    ("reused", "Dieser Idempotency-Key wurde schon für eine andere Anfrage benutzt."),
+    ("delete", "Das Passwort ist nicht korrekt."),
+])
+def test_app_api_errors_can_be_german(client, user, request_kind, german):
+    personal = token_for(user)
+    token = DeviceToken.issue(user)
+    headers = {"Authorization": f"Bearer {token}"}
+    shopping_list = ShoppingList.objects.create(user=user, title="Week")
+    add_item = f"/api/v1/shopping-lists/{shopping_list.pk}/add-item/"
+    client.post(add_item, {"name": "Milk"}, content_type="application/json", headers={**headers, "Idempotency-Key": "used"})
+
+    with browser_language(client, "de"):
+        if request_kind == "cursor":
+            response = client.get("/api/v1/sync/changes/", {"since": "x"}, headers=headers)
+        elif request_kind == "expired":
+            response = client.get("/api/v1/sync/changes/", {"since": "2000-01-01T00:00:00+00:00"}, headers=headers)
+        elif request_kind == "revoke":
+            response = client.delete("/api/v1/auth/token/", headers={"Authorization": f"Bearer {personal.key}"})
+        elif request_kind == "delete":
+            response = client.post("/api/v1/account/delete/", {"confirmation": "wrong"},
+                                   content_type="application/json", headers=headers)
+        else:
+            key = {"key": "ä", "reused": "used"}[request_kind]
+            response = client.post(add_item, {"name": "Bread"}, content_type="application/json",
+                                   headers={**headers, "Idempotency-Key": key})
+
+    assert response.json()["detail"] == german

@@ -8,15 +8,17 @@ conventions (`~/Development/agents/AGENTS.md`); where they disagree, this file w
 - Keep browser JavaScript small. HTMX is preferred for partial page updates; SortableJS is reserved for item ordering.
 - Templates: a fragment that belongs to one page and is rendered on its own for HTMX is a `{% partialdef %}` in that page; views render it as `"mampio/<page>.html#<name>"`. A piece used on several pages is a file in `templates/mampio/components/`, included with `{% include %}`. There are no `partials/` folders.
 - All data is scoped to `request.user`; never trust an object ID without filtering through the current user.
-  The one deliberate exception is the Django admin: it is for the operator only and shows the lists, articles,
-  and recipes of all users. Grant staff access only to the operator, never to ordinary users.
+  There are two deliberate exceptions. The Django admin is for the operator only and shows the lists, articles,
+  and recipes of all users; grant staff access only to the operator, never to ordinary users. A recipe its owner
+  explicitly shares gets a public read-only page at `/r/<share_token>/`, found only by its random token (never by
+  ID); it shows that recipe alone, nothing about the owner, and answers 404 once sharing stops.
 - Use Django's `BigAutoField` primary keys. Foreign keys must use `settings.AUTH_USER_MODEL`.
 - Put business operations that are shared by the web UI and API in `mampio/services.py`.
 - Use the environment-specific settings modules deliberately: `development` for local Django work, `production` in the Docker image, and `test` for pytest. Read configuration only from environment variables.
 - Use `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, and `POSTGRES_PORT` for database configuration; do not introduce `DATABASE_URL` or dotenv-loading dependencies.
 - `docker-compose.yaml` exists only for the local PostgreSQL service (port 5450). Set up with `bin/setup`, start the app and the MCP server locally with `bin/run` (ports 8050 and 8051), and run every CI check with `bin/test`; the production Compose stack lives separately.
 - Keep source assets in `src/mampio/static/`. Generated `staticfiles/` are production output for the shared Nginx volume and must never be committed.
-- Documentation-only and housekeeping changes (`docs/`, `AGENTS.md`, `README.md` without matching `src/` changes, and CI tweaks such as skipping deploy for those paths) do not need a separate GitHub branch or pull request. Commit sensible chunks on `main`, push, and let CI on `main` run; production deploy is skipped when only non-runtime paths changed (see `.github/workflows/ci-cd.yml`).
+- Every change goes through a branch and a pull request, including documentation-only and housekeeping changes (`docs/`, `AGENTS.md`, `README.md`, CI tweaks); never push to `main` directly, also not with admin rights that could bypass branch protection. Merge only after the required checks pass. Production deploy is still skipped when only non-runtime paths changed (see `.github/workflows/ci-cd.yml`).
 - Git and pull requests (agents, for application work):
   - Before every commit that touches Python code, run `uv run ruff check src e2e` and `uv run pyright` (same as CI) and fix any findings first.
   - Push with `git push -u origin HEAD:your-branch` so the remote branch name matches the feature branch.
@@ -27,6 +29,7 @@ conventions (`~/Development/agents/AGENTS.md`); where they disagree, this file w
 - Keep Django model, service, API, permission, and view tests under `src/mampio/tests/`. Put browser journeys in `e2e/`, using Playwright through pytest-playwright. Browser tests run with `uv run pytest`; install Chromium once with `uv run playwright install chromium`.
 - For HTMX state-changing requests outside a form, send Django's CSRF token explicitly. Cover the browser interaction with an E2E test when it is user-visible.
 - pytest-xdist runs `uv run pytest` in parallel (`-n auto`).
+- The browser tests (`e2e/`) run only locally with `bin/test`, not in CI: they are out of CI for now because they were flaky there, and come back once they are stabilised (ADR 0013, flaky e2e todo in `private/todos/todos.md`). Run them before asking for a merge.
 - Do not add a PWA or SPA.
 
 ## Engineering principles

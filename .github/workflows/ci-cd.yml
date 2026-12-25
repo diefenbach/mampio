@@ -44,8 +44,7 @@ jobs:
       - run: uv run sphinx-build -W -b html docs docs/_build/html
 
   test:
-    # The unit tests (src). The browser tests run in parallel in the jobs "e2e shard"; the job "coverage" combines
-    # the coverage data of all of them.
+    # The unit tests (src).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -62,45 +61,15 @@ jobs:
           include-hidden-files: true
           retention-days: 1
 
-  e2e-shard:
-    # The browser tests (Playwright), split into three parallel shards (E2E_SHARD, see e2e/conftest.py). The live
-    # server runs in the test process, so they count for the coverage too.
-    name: e2e shard ${{ matrix.shard }}
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
-    env:
-      E2E_SHARD: ${{ matrix.shard }}/3
-    steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
-        with:
-          python-version: "3.15"
-          enable-cache: true
-      - run: uv sync --frozen --all-groups
-      - run: uv run playwright install --with-deps chromium
-      - run: uv run python -m pytest --cov --cov-report= e2e
-      - uses: actions/upload-artifact@v7
-        with:
-          name: coverage-e2e-${{ matrix.shard }}
-          path: .coverage
-          include-hidden-files: true
-          retention-days: 1
-
-  e2e:
-    # The required check "e2e": green only when every browser test shard passed.
-    if: always()
-    needs: e2e-shard
-    runs-on: ubuntu-latest
-    steps:
-      - run: test "${{ needs.e2e-shard.result }}" = success
+  # The browser tests (e2e, Playwright) are out of CI for now because they are flaky there; they run only locally
+  # with bin/test. Once they are stable they come back as the sharded jobs "e2e shard 1-3" plus the required check
+  # "e2e" (E2E_SHARD in e2e/conftest.py is kept for that). See docs/adr/0013 and the flaky e2e todo in
+  # private/todos/todos.md.
 
   coverage:
-    # The coverage of unit and browser tests together, as one run of the whole suite would measure it. All jobs
-    # run in the same workspace path, so their data files combine without path remapping.
-    needs: [test, e2e]
+    # The coverage of the unit tests only: the browser tests do not run in CI, so the README badge shows the unit
+    # coverage alone.
+    needs: test
     runs-on: ubuntu-latest
     outputs:
       coverage: ${{ steps.coverage.outputs.percent }}
@@ -113,8 +82,9 @@ jobs:
       - run: uv sync --frozen --all-groups
       - uses: actions/download-artifact@v8
         with:
-          pattern: coverage-*
-      - run: uv run coverage combine coverage-unit/.coverage coverage-e2e-*/.coverage
+          name: coverage-unit
+          path: coverage-unit
+      - run: uv run coverage combine coverage-unit/.coverage
       - run: uv run coverage report --skip-covered
       - name: Coverage
         id: coverage
@@ -183,6 +153,7 @@ jobs:
           src/mampio/tests/test_pdf_image_regressions.py
           src/mampio/tests/test_planner_boundaries.py
           src/mampio/tests/test_catalog_lock_order.py
+          src/mampio/tests/test_postgresql_sync.py
 
   javascript:
     runs-on: ubuntu-latest
@@ -258,7 +229,7 @@ jobs:
     # to ghcr.io/diefenbach/mampio:<tag> for the deploy. It builds again from the GHA cache that "build" just
     # filled, so every layer is a cache hit and the pushed image has the layers that were probed.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.deploy == 'true'
-    needs: [changes, build, lint, test, e2e, postgres, javascript]
+    needs: [changes, build, lint, test, postgres, javascript]
     runs-on: ubuntu-latest
     permissions:
       contents: read

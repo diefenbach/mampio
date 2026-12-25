@@ -1,10 +1,15 @@
 import { postJson, showSaveError } from "./mampio.js";
 
 import "./editor.js";
-import { findSuggestions } from "./suggestions.js";
+// The list, article and department editors open from here through HTMX, so their side bar and change state load too.
+import "./editor-side.js";
+import "./editor-changes.js";
+import "./article-suggestions.js";
 
-let suggestionSequence = 0;
+// What fillDepartment wrote into a select, and the choice it replaced.
+const filledDepartments = new WeakMap();
 
+// Fill the department of a saved article. Any other name keeps the user's choice, or brings it back.
 function fillDepartment(input) {
   const row = input.closest(".editor-line, form");
   const select = row?.querySelector('select[name="department"], select[name$="-department"]');
@@ -13,7 +18,13 @@ function fillDepartment(input) {
   const article = [...document.querySelectorAll("#articles option")].find(
     (option) => option.value.toLocaleLowerCase() === name,
   );
-  select.value = article?.dataset.department ?? "";
+  const filled = filledDepartments.get(select);
+  const chosen = filled?.value === select.value ? filled.chosen : select.value;
+  const value = article?.dataset.department ?? chosen;
+  if (article?.dataset.department) filledDepartments.set(select, { value, chosen });
+  else filledDepartments.delete(select);
+  if (select.value === value) return;
+  select.value = value;
   select.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
@@ -26,118 +37,38 @@ document.addEventListener("input", (event) => {
     fillDepartment(event.target);
 });
 
-function hideArticleSuggestions(field) {
-  const list = field?.querySelector(".article-suggestions");
-  const input = field?.querySelector("input[name=name]");
-  if (list) {
-    list.hidden = true;
-    list
-      .querySelectorAll('[aria-selected="true"]')
-      .forEach((option) => option.setAttribute("aria-selected", "false"));
-  }
-  if (input) {
-    input.setAttribute("aria-expanded", "false");
-    input.removeAttribute("aria-activedescendant");
-  }
-}
-
-function showArticleSuggestions(input) {
-  const field = input.closest(".article-field");
-  const list = field?.querySelector(".article-suggestions");
-  if (!list) return;
-  const query = input.value.trim().toLocaleLowerCase();
-  if (document.activeElement !== input || !query) {
-    hideArticleSuggestions(field);
-    return;
-  }
-  if (!list.id) list.id = `article-suggestions-${++suggestionSequence}`;
-  input.setAttribute("aria-controls", list.id);
-  input.removeAttribute("aria-activedescendant");
-  const names = findSuggestions(
-    document.querySelectorAll("#articles option"),
-    (option) => option.value && option.value.toLocaleLowerCase().includes(query),
-  ).map((option) => option.value);
-  list.replaceChildren(
-    ...names.map((name, index) => {
-      const item = document.createElement("li");
-      item.setAttribute("role", "presentation");
-      const button = document.createElement("button");
-      button.type = "button";
-      button.tabIndex = -1;
-      button.id = `${list.id}-option-${index}`;
-      button.className = "article-suggestion";
-      button.setAttribute("role", "option");
-      button.setAttribute("aria-selected", "false");
-      button.textContent = name;
-      item.append(button);
-      return item;
-    }),
-  );
-  const open = names.length > 0;
-  list.hidden = !open;
-  input.setAttribute("aria-expanded", String(open));
-}
-
-document.addEventListener("focusin", (event) => {
-  if (event.target.matches?.(".article-field input[name=name]"))
-    showArticleSuggestions(event.target);
-});
-document.addEventListener("input", (event) => {
-  if (event.target.matches?.(".article-field input[name=name]"))
-    showArticleSuggestions(event.target);
-});
-document.addEventListener("focusout", (event) => {
-  const field = event.target.closest?.(".article-field");
-  if (!field || field.contains(event.relatedTarget)) return;
-  hideArticleSuggestions(field);
-});
-document.addEventListener("mousedown", (event) => {
-  if (event.target.closest?.(".article-suggestion")) event.preventDefault();
-});
+// The side bar's "Add item" opens the add-item form like its own toggle, brings it into view and focuses the name.
 document.addEventListener("click", (event) => {
-  const button = event.target.closest?.(".article-suggestion");
-  if (!button) return;
-  const field = button.closest(".article-field");
-  const input = field.querySelector("input[name=name]");
-  input.value = button.textContent;
-  fillDepartment(input);
-  input.focus();
-  hideArticleSuggestions(field);
-});
-document.addEventListener("keydown", (event) => {
-  const input = event.target;
-  if (event.isComposing || !input.matches?.(".article-field input[name=name]")) return;
-  const field = input.closest(".article-field");
-  const list = field.querySelector(".article-suggestions");
-  if (event.key === "Escape") {
-    hideArticleSuggestions(field);
+  if (!event.target.closest?.("[data-open-item-form]")) return;
+  const panel = document.querySelector(".item-form-panel");
+  if (!panel) return;
+  if (panel.open && panel.classList.contains("is-ready")) {
+    panel.open = false;
     return;
   }
-  if (event.key === "Enter" && !list.hidden && input.hasAttribute("aria-activedescendant")) {
-    event.preventDefault();
-    document.getElementById(input.getAttribute("aria-activedescendant"))?.click();
-    return;
-  }
-  if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
-  event.preventDefault();
-  if (list.hidden) showArticleSuggestions(input);
-  if (list.hidden) return;
-  const options = [...list.querySelectorAll("button")];
-  if (!options.length) return;
-  const current = options.findIndex(
-    (option) => option.id === input.getAttribute("aria-activedescendant"),
-  );
-  const direction = event.key === "ArrowDown" ? 1 : -1;
-  const next =
-    current < 0
-      ? direction === 1
-        ? 0
-        : options.length - 1
-      : (current + direction + options.length) % options.length;
-  options.forEach((option, index) => option.setAttribute("aria-selected", String(index === next)));
-  input.setAttribute("aria-activedescendant", options[next].id);
-  options[next].scrollIntoView({ block: "nearest" });
+  panel.open = true;
+  panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  panel.querySelector('input[name="name"]')?.focus({ preventScroll: true });
 });
+// The side bar button mirrors the form's state (also when its X closes it): expanded, and a minus instead of the plus.
+function syncSideAdd() {
+  const panel = document.querySelector(".item-form-panel");
+  const button = document.querySelector("[data-open-item-form]");
+  if (!panel || !button) return;
+  const open = panel.open && panel.classList.contains("is-ready");
+  button.setAttribute("aria-expanded", String(open));
+  button.classList.toggle("is-open", open);
+  const icon = button.querySelector(".bi");
+  icon?.classList.toggle("bi-plus-lg", !open);
+  icon?.classList.toggle("bi-dash-lg", open);
+}
+document.addEventListener(
+  "toggle",
+  (event) => {
+    if (event.target.matches?.(".item-form-panel")) syncSideAdd();
+  },
+  true,
+);
 document.addEventListener("htmx:oobAfterSwap", (event) => {
   if (event.detail.target.id === "item-form") {
     // Leave focus alone when the user already moved into the new form before this frame.
@@ -148,6 +79,22 @@ document.addEventListener("htmx:oobAfterSwap", (event) => {
     });
   }
 });
+
+// While an add waits in the queue on #items, its form is not locked yet: ignore a repeated submit.
+const waitingForms = new WeakSet();
+document.addEventListener(
+  "submit",
+  (event) => {
+    if (!event.target.matches("#item-form form")) return;
+    if (waitingForms.has(event.target)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    waitingForms.add(event.target);
+  },
+  true,
+);
+document.addEventListener("htmx:afterRequest", (event) => waitingForms.delete(event.detail.elt));
 
 function syncDepartmentVisibility() {
   const container = document.getElementById("items");
@@ -166,7 +113,31 @@ function bindShoppingList() {
   const itemsContainer = document.getElementById("items");
   if (!itemsContainer || boundLists.has(itemsContainer)) return;
   boundLists.add(itemsContainer);
+  // Send the state the user wants, not a toggle, so tapping a waiting item again does not undo it.
+  itemsContainer.addEventListener("click", (event) => {
+    const item = event.target.closest("button")?.closest(".shopping-item");
+    if (!item) return;
+    globalThis.htmx
+      .ajax("POST", item.dataset.toggleUrl, {
+        source: itemsContainer,
+        event,
+        target: itemsContainer,
+        swap: "innerHTML",
+        values: { checked: !item.classList.contains("checked") },
+      })
+      .catch(() => {}); // mampio.js shows failed saves.
+  });
   const checkedItemsToggle = document.getElementById("toggle-checked-items");
+  // The add-item form starts collapsed to its button, unless it shows errors; opening it focuses the name.
+  const itemFormPanel = document.querySelector(".item-form-panel");
+  if (itemFormPanel) {
+    if (!itemFormPanel.querySelector(".errorlist")) itemFormPanel.open = false;
+    // From here the open attribute decides; until now mampio.css showed it collapsed (no flash).
+    itemFormPanel.classList.add("is-ready");
+    itemFormPanel.addEventListener("toggle", () => {
+      if (itemFormPanel.open) itemFormPanel.querySelector('input[name="name"]')?.focus();
+    });
+  }
   const hideCompletedUrl = itemsContainer?.dataset.hideCompletedUrl;
 
   function setCompletedItemsHidden(hidden) {
@@ -186,6 +157,10 @@ function bindShoppingList() {
         : checkedItemsToggle.dataset.shortLabelHide;
     }
     checkedItemsToggle.setAttribute("aria-label", text);
+    checkedItemsToggle.setAttribute("title", text);
+    const icon = checkedItemsToggle.querySelector(".bi");
+    icon?.classList.toggle("bi-eye", hidden);
+    icon?.classList.toggle("bi-eye-slash", !hidden);
     checkedItemsToggle.setAttribute("aria-pressed", hidden ? "true" : "false");
   }
 

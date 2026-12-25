@@ -6,12 +6,12 @@ import pytest
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.urls import reverse
-from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
 from mampio.models import MealPlanEntry, ShoppingList
 from mampio.services import create_recipe, week_start_for
 from mampio.tests.language import browser_language
+from mampio.tests.tokens import token_for
 
 SETTINGS = reverse("mampio:settings")
 HTMX = {"HTTP_HX_REQUEST": "true"}
@@ -156,13 +156,14 @@ def test_settings_keeps_the_list_to_return_to_for_articles_and_departments(clien
 
 
 @pytest.mark.django_db
-def test_user_menu_offers_only_settings_and_log_out(client, user):
+def test_user_menu_offers_only_settings_help_and_log_out(client, user):
     client.force_login(user)
 
     menu = _account_menu(client.get(reverse("mampio:recipes")).content.decode())
 
     assert f'href="{SETTINGS}"' in menu
     assert ">Settings</span>" in menu
+    assert f'href="{reverse("mampio:help")}"' in menu
     assert f'action="{reverse("account_logout")}"' in menu
     for name in ("articles", "departments", "import-json", "export-json", "account-delete"):
         assert reverse(f"mampio:{name}") not in menu
@@ -251,7 +252,7 @@ def test_api_week_still_lists_all_meals_when_dinner_is_not_planned(client, user)
     client.force_login(user)
     client.post(SETTINGS, {"meals": ["breakfast"]})
     api = APIClient()
-    api.credentials(HTTP_AUTHORIZATION=f"Bearer {Token.objects.create(user=user).key}")
+    api.credentials(HTTP_AUTHORIZATION=f"Bearer {token_for(user).key}")
 
     response = api.get(reverse("meal-plan-list"), {"week": monday.isoformat()})
 
@@ -311,7 +312,7 @@ def test_api_copy_of_the_week_leaves_out_meals_that_are_not_planned(client, user
     client.force_login(user)
     client.post(SETTINGS, {"meals": ["dinner"]})
     api = APIClient()
-    api.credentials(HTTP_AUTHORIZATION=f"Bearer {Token.objects.create(user=user).key}")
+    api.credentials(HTTP_AUTHORIZATION=f"Bearer {token_for(user).key}")
 
     response = api.post(
         reverse("meal-plan-add-to-list"), {"week": monday.isoformat(), "title": "Week shop"}, format="json"

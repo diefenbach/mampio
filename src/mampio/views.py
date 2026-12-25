@@ -9,6 +9,7 @@ import json
 from datetime import timedelta
 from typing import Any
 
+from allauth.mfa.models import Authenticator
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -32,8 +33,9 @@ from django.views.generic import (
 from .authentication import signed_in_user
 from .forms import DepartmentEditorFormSet, ArticleEditorFormSet, ArticleForm, ExportForm, ImportForm, ShoppingItemForm, ShoppingListForm, ShoppingItemEditorFormSet
 from .models import Article, MealPlanEntry, ShoppingItem, ShoppingList
+from .errors import QuantityOverflowError, RecordLimitError
 from .services import (
-    QuantityOverflowError,
+    check_new_list,
     save_articles,
     save_departments,
     create_item,
@@ -47,6 +49,7 @@ from .services import (
     remember_article,
     reorder_shopping_lists,
 )
+from .validation import parse_json
 
 
 class UserListMixin(LoginRequiredMixin):
@@ -57,6 +60,10 @@ class UserListMixin(LoginRequiredMixin):
     def get_queryset(self):
         """Return the signed-in user's shopping lists."""
         return ShoppingList.objects.filter(user=self.request.user)
+
+
+# Open items the Today card shows in full; the card grows to fit them and counts the rest.
+HOME_LIST_PREVIEW_ITEMS = 5
 
 
 class HomeView(LoginRequiredMixin, TemplateView):
@@ -99,7 +106,9 @@ class HomeView(LoginRequiredMixin, TemplateView):
             items = list(today_list.items.all())
             context["today_list_done"] = sum(1 for item in items if item.checked)
             context["today_list_total"] = len(items)
-            context["today_list_open"] = [item for item in items if not item.checked][:5]
+            open_items = [item for item in items if not item.checked]
+            context["today_list_open"] = open_items[:HOME_LIST_PREVIEW_ITEMS]
+            context["today_list_more"] = max(len(open_items) - HOME_LIST_PREVIEW_ITEMS, 0)
         newest_lists = user.shopping_lists.order_by("-created_at", "-id")
         if today_list:
             newest_lists = newest_lists.exclude(pk=today_list.pk)
@@ -107,7 +116,23 @@ class HomeView(LoginRequiredMixin, TemplateView):
         context["recipes"] = user.recipes.order_by(
             "-created_at", "-id"
         ).prefetch_related("ingredients")[:3]
+        context["show_passkey_hint"] = not user.passkey_hint_dismissed and not (
+            Authenticator.objects.filter(user=user, type=Authenticator.Type.WEBAUTHN).exists()
+        )
         return context
+
+
+class PasskeyHintDismissView(LoginRequiredMixin, View):
+    """Hide the home page's "add a passkey" hint for good, on every device; HTMX gets an empty response."""
+
+    def post(self, request: HttpRequest) -> HttpResponse:
+        """Store the dismissal on the user and go back to the home page."""
+        user = signed_in_user(request)
+        user.passkey_hint_dismissed = True
+        user.save(update_fields=["passkey_hint_dismissed"])
+        if request.headers.get("HX-Request") == "true":
+            return HttpResponse("")
+        return redirect("mampio:home")
 
 
 class ShoppingListListView(LoginRequiredMixin, ListView):
@@ -129,9 +154,9 @@ class ShoppingListReorderView(LoginRequiredMixin, View):
         """Save a new list order from a JSON body `{"list_ids": [...]}`; 204, or 400 for invalid input.
         """
         try:
-            payload = json.loads(request.body)
+            payload = parse_json(request.body)
             reorder_shopping_lists(request.user, [int(value) for value in payload["list_ids"]])
-        except (ValueError, KeyError, TypeError, json.JSONDecodeError):
+        except (ValueError, KeyError, TypeError, OverflowError):  # int() of Infinity overflows
             return HttpResponseBadRequest(_("Invalid order."))
         return HttpResponse(status=204)
 
@@ -145,8 +170,8 @@ class ListHideCompletedView(LoginRequiredMixin, View):
         """
         shopping_list = get_object_or_404(ShoppingList, pk=pk, user=request.user)
         try:
-            hide = json.loads(request.body)["hide"]
-        except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+            hide = parse_json(request.body)["hide"]
+        except (KeyError, TypeError, ValueError):
             return HttpResponseBadRequest(_("Invalid request."))
         if not isinstance(hide, bool):
             return HttpResponseBadRequest(_("Invalid request."))
@@ -181,7 +206,14 @@ class ShoppingListCreateView(LoginRequiredMixin, CreateView):
     template_name = "mampio/lists/form.html"
 
     def form_valid(self, form):
-        """Assign the new list to the user and confirm with a message."""
+        """Assign the new list to the user and confirm with a message; a user at the list limit gets the form
+        again with an error.
+        """
+        try:
+            check_new_list(signed_in_user(self.request))
+        except RecordLimitError as error:
+            form.add_error("title", str(error))
+            return self.form_invalid(form)
         form.instance.user = self.request.user
         response = super().form_valid(form)
         messages.success(self.request, _("Shopping list created."))
@@ -224,7 +256,7 @@ class ImportView(LoginRequiredMixin, View):
         if lists is not None:
             try:
                 count = len(import_shopping_lists(request.user, lists))
-            except QuantityOverflowError as error:
+            except (QuantityOverflowError, RecordLimitError) as error:
                 form.add_error("json_data", str(error))
                 return render(request, self.template_name, {"form": form}, status=422)
             messages.success(
@@ -235,7 +267,11 @@ class ImportView(LoginRequiredMixin, View):
                 % {"count": count},
             )
         if recipes is not None:
-            created = import_recipes(request.user, recipes)
+            try:
+                created = import_recipes(request.user, recipes)
+            except RecordLimitError as error:
+                form.add_error("json_data", str(error))
+                return render(request, self.template_name, {"form": form}, status=422)
             count = len(created)
             messages.success(
                 request,
@@ -404,6 +440,8 @@ class ItemCreateView(LoginRequiredMixin, View):
                 )
             except QuantityOverflowError as error:
                 form.add_error("quantity", str(error))
+            except RecordLimitError as error:
+                form.add_error("name", str(error))
             else:
                 if request.headers.get("HX-Request"):
                     response = render(
@@ -447,13 +485,16 @@ class ItemToggleView(LoginRequiredMixin, View):
     """Mark one item completed or open again."""
 
     def post(self, request, list_pk, pk):
-        """Toggle the item's checked state; HTMX gets the regrouped items (completed items move down),
-        others are redirected to the list.
+        """Set the item's checked state to `checked` ("true" or "false"), or toggle it when that is missing.
+
+        Sending the wanted state makes a repeated tap harmless. HTMX gets the regrouped items
+        (completed items move down), others are redirected to the list.
         """
         item = get_object_or_404(
             ShoppingItem, pk=pk, shopping_list__pk=list_pk, shopping_list__user=request.user
         )
-        item.checked = not item.checked
+        wanted = request.POST.get("checked")
+        item.checked = not item.checked if wanted is None else wanted == "true"
         item.save(update_fields=["checked", "updated_at"])
         if request.headers.get("HX-Request"):
             return render(
@@ -467,9 +508,11 @@ class ItemToggleView(LoginRequiredMixin, View):
 def return_list_for(request):
     """Return the user's list named by return_list or list, when that id is theirs."""
     raw = request.POST.get("return_list") or request.GET.get("list")
-    if not str(raw).isdigit():
+    try:
+        pk = int(raw or "")
+    except ValueError:
         return None
-    return ShoppingList.objects.filter(pk=int(raw), user=request.user).first()
+    return ShoppingList.objects.filter(pk=pk, user=request.user).first()
 
 
 def redirect_to_articles(request):
@@ -519,6 +562,8 @@ class ArticleListView(LoginRequiredMixin, View):
                                     "name": data["name"], "department": data["department"]})
             try:
                 save_articles(request.user, records, deleted_ids)
+            except RecordLimitError as error:
+                formset.non_form_errors().append(str(error))
             except (ValueError, IntegrityError):
                 formset.non_form_errors().append(_("The articles could not be saved. Check for duplicate names and try again."))
             else:
@@ -572,6 +617,8 @@ class DepartmentListView(LoginRequiredMixin, View):
                     records.append({"id": department.pk if department else None, "name": data["name"]})
             try:
                 save_departments(request.user, records, deleted_ids)
+            except RecordLimitError as error:
+                formset.non_form_errors().append(str(error))
             except (ValueError, IntegrityError):
                 formset.non_form_errors().append(_("The departments could not be saved. Check for duplicate names and try again."))
             else:

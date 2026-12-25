@@ -77,6 +77,58 @@ def test_buttons_and_arrow_keys_step_through_the_recipe(authenticated_page, live
     expect(page).to_have_url(f"{live_server.url}/recipes/{recipe.pk}/")
 
 
+@pytest.fixture
+def long_recipe(user):
+    return create_recipe(user, title="Stew", ingredients=[], steps=[f"Do part {n}." for n in range(1, 7)])
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+def test_a_double_click_moves_two_steps(authenticated_page, live_server, long_recipe):
+    """The second click arrives while the track is still scrolling to the first one's step, and must count too."""
+    page = authenticated_page
+    page.goto(f"{live_server.url}/recipes/{long_recipe.pk}/cook/")
+
+    page.get_by_role("link", name="Next", exact=True).dblclick()
+    expect_step(page, 3)
+
+    page.get_by_role("link", name="Previous", exact=True).dblclick()
+    expect_step(page, 1)
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+def test_quick_arrow_keys_each_move_one_step(authenticated_page, live_server, long_recipe):
+    page = authenticated_page
+    page.goto(f"{live_server.url}/recipes/{long_recipe.pk}/cook/")
+
+    for _ in range(3):
+        page.keyboard.press("ArrowRight")
+    expect_step(page, 4)
+
+    for _ in range(2):
+        page.keyboard.press("ArrowLeft")
+    expect_step(page, 2)
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+def test_next_continues_from_the_step_reached_by_swiping(authenticated_page, live_server, long_recipe):
+    page = authenticated_page
+    page.goto(f"{live_server.url}/recipes/{long_recipe.pk}/cook/")
+    page.get_by_role("link", name="Next", exact=True).click()
+    expect_step(page, 2)
+
+    # Scrolling the track itself is what a swipe does; the buttons are not involved.
+    page.locator("[data-cook-track]").evaluate(
+        "track => track.scrollTo({left: track.children[3].offsetLeft, behavior: 'instant'})"
+    )
+    expect_step(page, 4)
+
+    page.get_by_role("link", name="Next", exact=True).click()
+    expect_step(page, 5)
+
+
 @pytest.mark.e2e
 @pytest.mark.django_db(transaction=True)
 def test_tapping_an_ingredient_strikes_it_through(authenticated_page, live_server, recipe):
@@ -107,8 +159,10 @@ def test_tapping_what_a_step_needs_strikes_that_ingredient_everywhere(authentica
     page = authenticated_page
     page.goto(f"{live_server.url}/recipes/{recipe.pk}/cook/")
     first_card = page.locator("#step-1")
-    expect(first_card.get_by_text("You need")).to_be_visible()
-    chip = first_card.get_by_role("button", name="½ EL Sojasoße", exact=True)
+    # The chips sit in the step card's footer; "You need" is only for screen readers there.
+    needed = first_card.locator("footer.cook-needed")
+    expect(needed).to_contain_text("You need")
+    chip = needed.get_by_role("button", name="½ EL Sojasoße", exact=True)
 
     chip.click()
 

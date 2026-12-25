@@ -8,7 +8,7 @@ from typing import Any
 
 from django.utils.translation import gettext as _
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -16,7 +16,7 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from mampio.authentication import signed_in_user
-from mampio.errors import ObjectNotFoundError, ServiceError
+from mampio.errors import ObjectNotFoundError, ServiceError, TooManyRequestsError
 from mampio.models import Article, Department, Recipe, ShoppingItem, ShoppingList
 from mampio.services import (
     DepartmentResolutionError,
@@ -48,6 +48,9 @@ from mampio.services import (
     query_owned_shopping_items,
     query_owned_articles,
 )
+from mampio.validation import check_import_size
+from mampio.workload import count_user_work
+from .idempotency import IdempotencyMixin
 from .serializers import (
     DepartmentSerializer,
     ArticleSerializer,
@@ -113,6 +116,8 @@ class ServiceErrorsMixin(APIView):
                 data["department"] = detail
             elif exc.field:
                 data[exc.field] = str(exc)
+            if isinstance(exc, TooManyRequestsError):
+                return Response(data, status=429, headers={"Retry-After": str(exc.retry_after)})
             return Response(data, status=404 if isinstance(exc, ObjectNotFoundError) else 400)
         response = super().handle_exception(exc)
         if isinstance(response.data, dict):
@@ -123,7 +128,14 @@ class ServiceErrorsMixin(APIView):
         return response
 
 
-class DepartmentViewSet(ServiceErrorsMixin, mixins.UpdateModelMixin, viewsets.ReadOnlyModelViewSet):
+@extend_schema_view(
+    list=extend_schema(summary="List departments"),
+    retrieve=extend_schema(summary="Get a department"),
+    update=extend_schema(summary="Replace a department"),
+    partial_update=extend_schema(summary="Rename a department"),
+    resolve=extend_schema(summary="Resolve a department name"),
+)
+class DepartmentViewSet(IdempotencyMixin, ServiceErrorsMixin, mixins.UpdateModelMixin, viewsets.ReadOnlyModelViewSet):
     """Read, resolve and rename departments without changing their stable codes."""
 
     serializer_class = DepartmentSerializer
@@ -155,7 +167,14 @@ class DepartmentViewSet(ServiceErrorsMixin, mixins.UpdateModelMixin, viewsets.Re
         return Response(department_data(department))
 
 
-class ShoppingItemViewSet(ServiceErrorsMixin, mixins.DestroyModelMixin, mixins.UpdateModelMixin, viewsets.ReadOnlyModelViewSet):
+@extend_schema_view(
+    list=extend_schema(summary="List shopping items across lists"),
+    retrieve=extend_schema(summary="Get a shopping item"),
+    update=extend_schema(summary="Replace a shopping item"),
+    partial_update=extend_schema(summary="Update a shopping item"),
+    destroy=extend_schema(summary="Delete a shopping item"),
+)
+class ShoppingItemViewSet(IdempotencyMixin, ServiceErrorsMixin, mixins.DestroyModelMixin, mixins.UpdateModelMixin, viewsets.ReadOnlyModelViewSet):
     """Items on the user's lists: list, read, update, delete."""
 
     serializer_class = ShoppingItemUpdateSerializer
@@ -176,7 +195,13 @@ class ShoppingItemViewSet(ServiceErrorsMixin, mixins.DestroyModelMixin, mixins.U
         delete_owned_shopping_item(signed_in_user(self.request), item_id=instance.pk)
 
 
-class ArticleViewSet(ServiceErrorsMixin, mixins.UpdateModelMixin, viewsets.ReadOnlyModelViewSet):
+@extend_schema_view(
+    list=extend_schema(summary="List saved articles"),
+    retrieve=extend_schema(summary="Get a saved article"),
+    update=extend_schema(summary="Replace a saved article"),
+    partial_update=extend_schema(summary="Update a saved article"),
+)
+class ArticleViewSet(IdempotencyMixin, ServiceErrorsMixin, mixins.UpdateModelMixin, viewsets.ReadOnlyModelViewSet):
     """The user's saved articles: list, read, update."""
 
     serializer_class = ArticleSerializer
@@ -193,7 +218,20 @@ class ArticleViewSet(ServiceErrorsMixin, mixins.UpdateModelMixin, viewsets.ReadO
         return Article.objects.filter(user=self.request.user).select_related("department")
 
 
-class ShoppingListViewSet(ServiceErrorsMixin, viewsets.ModelViewSet):
+@extend_schema_view(
+    list=extend_schema(summary="List shopping lists"),
+    create=extend_schema(summary="Create a shopping list"),
+    retrieve=extend_schema(summary="Get a shopping list"),
+    update=extend_schema(summary="Replace a shopping list"),
+    partial_update=extend_schema(summary="Update a shopping list"),
+    destroy=extend_schema(summary="Delete a shopping list"),
+    add_item=extend_schema(summary="Add an item to a shopping list"),
+    delete_completed=extend_schema(summary="Delete the checked items of a list"),
+    reorder=extend_schema(summary="Reorder the items of a list"),
+    reorder_lists=extend_schema(summary="Reorder shopping lists"),
+    import_json=extend_schema(summary="Import shopping lists"),
+)
+class ShoppingListViewSet(IdempotencyMixin, ServiceErrorsMixin, viewsets.ModelViewSet):
     """Shopping lists of the authenticated user, including reorder and JSON import."""
 
     serializer_class = ShoppingListSerializer
@@ -283,13 +321,30 @@ class ShoppingListViewSet(ServiceErrorsMixin, viewsets.ModelViewSet):
                 {"detail": _("Expected a list or {'lists': [...]}.")},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        check_import_size(lists=records)
+        count_user_work("import", signed_in_user(request).pk)
         serializer = self.get_serializer(data=records, many=True)
         serializer.is_valid(raise_exception=True)
         lists = import_shopping_lists(request.user, serializer.validated_data)
         return Response(self.get_serializer(lists, many=True).data, status=status.HTTP_201_CREATED)
 
 
-class RecipeViewSet(ServiceErrorsMixin, viewsets.ModelViewSet):
+@extend_schema_view(
+    list=extend_schema(summary="List recipes"),
+    create=extend_schema(summary="Create a recipe"),
+    retrieve=extend_schema(summary="Get a recipe"),
+    update=extend_schema(summary="Replace a recipe"),
+    partial_update=extend_schema(summary="Update a recipe"),
+    destroy=extend_schema(summary="Delete a recipe"),
+    add_to_list=extend_schema(summary="Add a recipe's ingredients to a list"),
+    favorite=extend_schema(summary="Mark or unmark a recipe as favourite"),
+    image=extend_schema(summary="Upload a recipe picture"),
+    reorder_recipes=extend_schema(summary="Reorder recipes"),
+    reorder_ingredients=extend_schema(summary="Reorder a recipe's ingredients"),
+    reorder_steps=extend_schema(summary="Reorder a recipe's steps"),
+    import_json=extend_schema(summary="Import recipes"),
+)
+class RecipeViewSet(IdempotencyMixin, ServiceErrorsMixin, viewsets.ModelViewSet):
     """Recipes of the authenticated user, including reorder and JSON import."""
 
     serializer_class = RecipeSerializer
@@ -306,6 +361,13 @@ class RecipeViewSet(ServiceErrorsMixin, viewsets.ModelViewSet):
         return Recipe.objects.filter(user=self.request.user).prefetch_related(
             "ingredients", "steps"
         )
+
+    def data_after_commit(self, response: Response) -> Any:
+        """Render a saved or imported recipe again: its picture is downloaded only after the commit."""
+        if self.action not in ("create", "update", "partial_update", "import_json"):
+            return response.data
+        serializer = response.data.serializer
+        return serializer.to_representation(serializer.instance)
 
     def perform_destroy(self, instance):
         """Delete the recipe through the shared service."""
@@ -349,10 +411,11 @@ class RecipeViewSet(ServiceErrorsMixin, viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         upload = serializer.validated_data["image"]
         check_image_size(upload.size)  # before reading the file into memory
+        count_user_work("picture", signed_in_user(request).pk)
         recipe = set_owned_recipe_image(signed_in_user(request), recipe_id=recipe.pk, data=upload.read())
         return Response(self.get_serializer(recipe).data)
 
-    @extend_schema(request=None, responses={200: RecipeSerializer, 404: OpenApiTypes.OBJECT})
+    @extend_schema(summary="Remove a recipe picture", request=None, responses={200: RecipeSerializer, 404: OpenApiTypes.OBJECT})
     @image.mapping.delete
     def delete_image(self, request, pk=None):
         """Remove the recipe's picture and return the recipe."""
@@ -421,6 +484,8 @@ class RecipeViewSet(ServiceErrorsMixin, viewsets.ModelViewSet):
                 {"detail": _("Expected a list or {'recipes': [...]}.")},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        check_import_size(recipes=records)
+        count_user_work("import", signed_in_user(request).pk)
         serializer = self.get_serializer(data=records, many=True)
         serializer.is_valid(raise_exception=True)
         recipes = import_recipes(request.user, serializer.validated_data)
@@ -429,7 +494,13 @@ class RecipeViewSet(ServiceErrorsMixin, viewsets.ModelViewSet):
         )
 
 
-class MealPlanViewSet(ServiceErrorsMixin, viewsets.GenericViewSet):
+@extend_schema_view(
+    list=extend_schema(summary="Get the meal plan of a week"),
+    update=extend_schema(summary="Plan a recipe for a meal"),
+    destroy=extend_schema(summary="Clear a planned meal"),
+    add_to_list=extend_schema(summary="Add a week's planned recipes to a list"),
+)
+class MealPlanViewSet(IdempotencyMixin, ServiceErrorsMixin, viewsets.GenericViewSet):
     """Weekly planning scoped to the authenticated user and addressed by date."""
 
     serializer_class = MealPlanSlotSerializer

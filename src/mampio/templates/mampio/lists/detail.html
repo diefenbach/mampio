@@ -1,12 +1,12 @@
 {% extends "mampio/base.html" %}
 {% load departments i18n static %}
 {% partialdef item %}
-<div class="shopping-item{% if item.checked %} checked{% endif %}" data-item-id="{{ item.id }}">
+<div class="shopping-item{% if item.checked %} checked{% endif %}" data-item-id="{{ item.id }}" data-toggle-url="{% url 'mampio:item-toggle' shopping_list.pk item.pk %}">
   <div class="shopping-item-body py-1 px-3 d-flex align-items-center gap-2">
-    <button id="item-{{ item.id }}-toggle" class="btn btn-sm p-0 border-0 bg-transparent" hx-post="{% url 'mampio:item-toggle' shopping_list.pk item.pk %}" hx-target="#items" hx-swap="innerHTML" aria-label="{% translate 'Toggle completed' %}">
+    <button type="button" id="item-{{ item.id }}-toggle" class="btn btn-sm p-0 border-0 bg-transparent" aria-label="{% translate 'Toggle completed' %}">
       <span class="checkmark">{% if item.checked %}☑{% else %}☐{% endif %}</span>
     </button>
-    <button type="button" id="item-{{ item.id }}-title" class="item-title-toggle flex-grow-1" hx-post="{% url 'mampio:item-toggle' shopping_list.pk item.pk %}" hx-target="#items" hx-swap="innerHTML">
+    <button type="button" id="item-{{ item.id }}-title" class="item-title-toggle flex-grow-1">
       <span class="item-name">{{ item.name }}</span>
       {% if item.quantity %}<small class="item-quantity text-secondary ms-2">{{ item.quantity }}</small>{% endif %}
     </button>
@@ -32,7 +32,7 @@
 {% endpartialdef %}
 {% partialdef item_form %}
 {% if oob %}<div id="item-form" hx-swap-oob="innerHTML">{% endif %}
-<form hx-post="{% url 'mampio:item-create' shopping_list.pk %}" hx-target="#items" hx-swap="innerHTML" hx-sync="#items:queue first" class="row g-2 align-items-end">
+<form hx-post="{% url 'mampio:item-create' shopping_list.pk %}" hx-target="#items" hx-swap="innerHTML" hx-sync="#items:queue all" class="row g-2 align-items-end">
   {% csrf_token %}
   {{ form.non_field_errors }}
   <div class="col-12 col-sm">
@@ -64,6 +64,8 @@
 {% endpartialdef %}
 {% block title %}{{ object.title }} · Mampio{% endblock %}
 {% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-xl-9 editor-with-side">
 <a class="btn btn-outline-secondary btn-sm list-back-button mb-3" href="{% url 'mampio:list' %}" aria-label="{% translate 'Shopping lists' %}">
   <i class="bi bi-arrow-left" aria-hidden="true"></i>
   <span>{% translate "Shopping lists" %}</span>
@@ -79,31 +81,48 @@
   </div>
   {% include "mampio/components/list_date.html" with list=object %}
 </header>
-<section class="card shadow-sm mb-3">
-  <div class="card-body" id="item-form">{% partial item_form %}</div>
-</section>
-{# Fixed to the bottom of the screen: a full-width bar on phones, a floating pill on wide screens. Short labels on every width; the full action names are the aria-labels. #}
-<div id="list-actions" class="action-bar d-flex flex-row gap-2" role="group" aria-label="{% translate 'List actions' %}">
-  <button id="toggle-checked-items" type="button" class="btn btn-outline-secondary" aria-pressed="{% if object.hide_completed_items %}true{% else %}false{% endif %}" aria-label="{% if object.hide_completed_items %}{% translate 'Show completed' %}{% else %}{% translate 'Hide completed' %}{% endif %}" data-label-hide="{% translate 'Hide completed' %}" data-label-show="{% translate 'Show completed' %}" data-short-label-hide="{% translate 'Hide' context 'completed items' %}" data-short-label-show="{% translate 'Show' context 'completed items' %}">
-    <i class="bi bi-eye-slash" aria-hidden="true"></i>
+{# From lg this slot is the editor side bar beside the column (see .editor-side-actions in mampio.css); below it the actions are the row or phone bar. #}
+<div class="editor-side-actions-slot">
+{# On phones a full-width bar of icons fixed to the bottom of the screen; from md a row under the header, icons only up to lg, labelled from lg. The full action names are the aria-labels and titles. #}
+<div id="list-actions" class="action-bar list-action-row d-flex flex-row gap-2" role="group" aria-label="{% translate 'List actions' %}">
+  {# Only in the side bar from lg (and only with JavaScript): the one way to open the add-item form there. #}
+  <button type="button" class="btn btn-primary list-side-add" data-open-item-form aria-expanded="false" aria-controls="item-form" aria-label="{% translate 'Add item' %}" title="{% translate 'Add item' %}">
+    <i class="bi bi-plus-lg" aria-hidden="true"></i>
+    <span>{% translate "Add" %}</span>
+  </button>
+  <button id="toggle-checked-items" type="button" class="btn btn-outline-secondary" aria-pressed="{% if object.hide_completed_items %}true{% else %}false{% endif %}" aria-label="{% if object.hide_completed_items %}{% translate 'Show completed' %}{% else %}{% translate 'Hide completed' %}{% endif %}" data-label-hide="{% translate 'Hide completed' %}" data-label-show="{% translate 'Show completed' %}" data-short-label-hide="{% translate 'Hide' context 'completed items' %}" data-short-label-show="{% translate 'Show' context 'completed items' %}" title="{% if object.hide_completed_items %}{% translate 'Show completed' %}{% else %}{% translate 'Hide completed' %}{% endif %}">
+    <i class="bi {% if object.hide_completed_items %}bi-eye{% else %}bi-eye-slash{% endif %}" aria-hidden="true"></i>
     <span class="btn-label-short">{% if object.hide_completed_items %}{% translate "Show" context "completed items" %}{% else %}{% translate "Hide" context "completed items" %}{% endif %}</span>
   </button>
-  <button id="delete-completed-trigger" type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#delete-completed-modal" aria-label="{% translate 'Delete completed' %}"{% if not completed_item_count %} disabled{% endif %}>
+  <button id="delete-completed-trigger" type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#delete-completed-modal" aria-label="{% translate 'Delete completed' %}" title="{% translate 'Delete completed' %}"{% if not completed_item_count %} disabled{% endif %}>
     <i class="bi bi-eraser" aria-hidden="true"></i>
     <span>{% translate "Clear" context "completed items" %}</span>
   </button>
-  <a href="{% url 'mampio:update' object.pk %}" hx-get="{% url 'mampio:update' object.pk %}" hx-target="main" hx-select="main" hx-swap="outerHTML show:none focus-scroll:false" data-editor-open hx-push-url="true" class="btn btn-outline-secondary" aria-label="{% translate 'Edit list' %}">
+  <a href="{% url 'mampio:update' object.pk %}" hx-get="{% url 'mampio:update' object.pk %}" hx-target="main" hx-select="main" hx-swap="outerHTML show:none focus-scroll:false" data-editor-open hx-push-url="true" class="btn btn-outline-secondary" aria-label="{% translate 'Edit list' %}" title="{% translate 'Edit list' %}">
     <i class="bi bi-pencil" aria-hidden="true"></i>
     <span>{% translate "Edit" %}</span>
   </a>
-  <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#delete-list-modal" aria-label="{% translate 'Delete list' %}">
+  <button type="button" class="btn btn-outline-danger ms-md-auto" data-bs-toggle="modal" data-bs-target="#delete-list-modal" aria-label="{% translate 'Delete list' %}" title="{% translate 'Delete list' %}">
     <i class="bi bi-trash" aria-hidden="true"></i>
     <span>{% translate "Delete" %}</span>
   </button>
 </div>
-{# Add and toggle responses each replace the whole list, so they share one sync queue on #items: a toggle is dropped while a request is pending, an add waits for it. #}
-<div id="items" class="{% if object.hide_completed_items %}hide-completed{% endif %}" data-hide-completed-url="{% url 'mampio:list-hide-completed' object.pk %}" hx-sync="this:drop">
+</div>
+{# Open without JavaScript; list-detail.js collapses it to the "Add item" button on load. The summary is that button when closed and the close button when open. #}
+<details class="item-form-panel mb-3" open>
+  <summary class="item-form-toggle">
+    <span class="item-form-toggle-open btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> {% translate "Add item" %}</span>
+    <span class="item-form-toggle-close btn btn-sm btn-outline-secondary" title="{% translate 'Close' %}"><i class="bi bi-x-lg" aria-hidden="true"></i><span class="visually-hidden">{% translate "Close" %}</span></span>
+  </summary>
+  <div class="card shadow-sm">
+    <div class="card-body" id="item-form">{% partial item_form %}</div>
+  </div>
+</details>
+{# Add and toggle responses each replace the whole list, so they share one queue on #items and run in order. list-detail.js sends the toggles from #items itself: htmx discards a queued request when its button was replaced meanwhile. #}
+<div id="items" class="{% if object.hide_completed_items %}hide-completed{% endif %}" data-hide-completed-url="{% url 'mampio:list-hide-completed' object.pk %}" hx-sync="this:queue all">
   {% partial items %}
+</div>
+</div>
 </div>
 <div class="modal fade" id="delete-completed-modal" tabindex="-1" aria-labelledby="delete-completed-title" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
@@ -140,7 +159,7 @@
     </div>
   </div>
 </div>
-<div class="action-bar-spacer" aria-hidden="true"></div>
+<div class="action-bar-spacer d-md-none" aria-hidden="true"></div>
 {% include "mampio/components/list_delete_modal.html" %}
 {% endblock %}
 {% block scripts %}

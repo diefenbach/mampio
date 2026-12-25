@@ -1,11 +1,13 @@
 """Web UI URLs: lists, articles, departments, recipes, the meal planner, and import/export."""
 
 from django.urls import path
-from . import account_views, planner_views, recipe_views, settings_views, views
+from . import account_views, passkey_views, planner_views, recipe_views, settings_views, views
 
 app_name = "mampio"
 urlpatterns = [
     path("", views.HomeView.as_view(), name="home"),
+    path("passkeys/new/", passkey_views.PasskeyCreateView.as_view(), name="passkey-create"),
+    path("passkey-hint/dismiss/", views.PasskeyHintDismissView.as_view(), name="passkey-hint-dismiss"),
     path("lists/", views.ShoppingListListView.as_view(), name="list"),
     path("planner/", planner_views.MealPlanView.as_view(), name="planner"),
     path("planner/assign/", planner_views.MealPlanAssignView.as_view(), name="planner-assign"),
@@ -23,6 +25,13 @@ urlpatterns = [
     path("recipes/reorder/", recipe_views.RecipeReorderView.as_view(), name="recipe-reorder"),
     path("recipes/new/", recipe_views.RecipeCreateView.as_view(), name="recipe-create"),
     path("settings/", settings_views.SettingsView.as_view(), name="settings"),
+    path("settings/api-token/", settings_views.ApiTokenView.as_view(), name="settings-api-token"),
+    path(
+        "settings/devices/<int:pk>/sign-out/",
+        settings_views.DeviceSignOutView.as_view(),
+        name="settings-device-sign-out",
+    ),
+    path("help/", settings_views.HelpView.as_view(), name="help"),
     path("account/delete/", account_views.AccountDeleteView.as_view(), name="account-delete"),
     path("import/", views.ImportView.as_view(), name="import-json"),
     path("export/", views.ExportView.as_view(), name="export-json"),
@@ -33,6 +42,8 @@ urlpatterns = [
         recipe_views.RecipeAddToPlannerView.as_view(),
         name="recipe-add-to-planner",
     ),
+    path("recipes/<int:pk>/generate-picture/", recipe_views.RecipeGeneratePictureView.as_view(), name="recipe-generate-picture"),
+    path("recipes/<int:pk>/share/", recipe_views.RecipeShareView.as_view(), name="recipe-share"),
     path("recipes/<int:pk>/cook/", recipe_views.RecipeCookView.as_view(), name="recipe-cook"),
     path("recipes/<int:pk>/pdf/", recipe_views.RecipePdfView.as_view(), name="recipe-pdf"),
     path("recipes/<int:pk>/edit/", recipe_views.RecipeUpdateView.as_view(), name="recipe-update"),

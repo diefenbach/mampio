@@ -1,0 +1,86 @@
+"""REST endpoints for the native app: revoking the device's access token, deleting the account, and the change
+feed (docs/sync.md)."""
+
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
+from rest_framework import serializers, status
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from mampio.authentication import signed_in_user
+from mampio.errors import ServiceError
+from mampio.forms import DeleteAccountForm
+from mampio.services import (
+    CursorExpiredError,
+    delete_account,
+    parse_sync_cursor,
+    revoke_device_token,
+    sync_changes,
+)
+
+from .idempotency import IdempotencyMixin
+from .views import ServiceErrorsMixin
+
+
+class DeviceTokenView(IdempotencyMixin, ServiceErrorsMixin):
+    """The access token of the app device that sends the request."""
+
+    @extend_schema(summary="Revoke this device's access token", request=None, responses={204: None})
+    def delete(self, request: Request) -> Response:
+        """Revoke the device access token the request was made with; other devices stay signed in.
+
+        A request made with the personal API token or a session is refused with 400 and changes nothing.
+        """
+        revoke_device_token(signed_in_user(request), str(request.auth or ""))
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class AccountDeleteView(ServiceErrorsMixin):
+    """Delete the signed-in account, as Settings → Delete account does on the web.
+
+    Ignores `Idempotency-Key`: the stored responses and the access token go with the account, so nothing could be
+    replayed.
+    """
+
+    @extend_schema(
+        summary="Delete the account",
+        request=inline_serializer("AccountDeleteRequest", {"confirmation": serializers.CharField()}),
+        responses={204: None},
+    )
+    def post(self, request: Request) -> Response:
+        """Delete the account and everything in it after the same confirmation as on the web.
+
+        `confirmation` is the current password, or the account's email address when it has no password. A
+        wrong confirmation answers 400 and deletes nothing.
+        """
+        user = signed_in_user(request)
+        data = request.data if isinstance(request.data, dict) else {}
+        form = DeleteAccountForm({"confirmation": data.get("confirmation", "")}, user=user)
+        if not form.is_valid():
+            raise ServiceError(form.errors["confirmation"][0], field="confirmation")
+        delete_account(user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class SyncChangesView(IdempotencyMixin, ServiceErrorsMixin):
+    """The app's change feed (docs/sync.md)."""
+
+    @extend_schema(
+        summary="Changes since a cursor",
+        parameters=[OpenApiParameter("since", OpenApiTypes.STR, required=False,
+                                     description="The cursor of the previous response; omit for everything.")],
+        responses={200: OpenApiTypes.OBJECT},
+    )
+    def get(self, request: Request) -> Response:
+        """Return the user's records changed since `since` and the deletions since; everything without it.
+
+        An unreadable cursor answers 400 `invalid_cursor`, one older than the tombstones 410 `cursor_expired`.
+        """
+        user = signed_in_user(request)
+        since = request.query_params.get("since")
+        try:
+            moment = None if since is None else parse_sync_cursor(since)
+            data = sync_changes(user, moment, absolute_url=request.build_absolute_uri)
+        except CursorExpiredError as error:
+            return Response({"code": error.code, "detail": str(error)}, status=status.HTTP_410_GONE)
+        return Response(data)

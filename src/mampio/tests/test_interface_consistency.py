@@ -7,20 +7,20 @@ import pytest
 from asgiref.sync import async_to_sync
 from django.urls import reverse
 from mcp.server.mcpserver.exceptions import ToolError
-from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
 from mampio import mcp_server as server
 from mampio.api.serializers import RecipeSerializer
 from mampio.services import create_item, create_recipe
 from mampio.tests.test_mcp import authorization_context
+from mampio.tests.tokens import token_for
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
 
 @pytest.fixture(params=["api", "mcp"])
 def interface(request, user):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {token.key}")
     ctx = authorization_context(token)
@@ -73,7 +73,7 @@ def test_api_stale_partial_update_preserves_intervening_mcp_write(user):
     pending = RecipeSerializer(recipe, data={"title": "Dinner"}, partial=True,
                                context={"request": SimpleNamespace(user=user)})
     assert pending.is_valid(), pending.errors
-    ctx = authorization_context(Token.objects.create(user=user))
+    ctx = authorization_context(token_for(user))
     server.update_recipe(ctx, recipe_id=recipe.pk, changes={"fat": 65})
     pending.save()
     recipe.refresh_from_db()
@@ -81,7 +81,7 @@ def test_api_stale_partial_update_preserves_intervening_mcp_write(user):
 
 
 def test_mcp_item_responses_use_one_shape(user, shopping_list):
-    ctx = authorization_context(Token.objects.create(user=user))
+    ctx = authorization_context(token_for(user))
     added = server.add_item_to_list(name="Tofu", list_id=shopping_list.pk, ctx=ctx)
     updated = server.update_shopping_item(item_id=added["id"], changes={"quantity": "1"}, ctx=ctx)
     checked = server.set_item_checked(name="Tofu", list_id=shopping_list.pk, ctx=ctx)
@@ -92,7 +92,7 @@ def test_mcp_item_responses_use_one_shape(user, shopping_list):
 def test_mcp_recipe_metadata_includes_child_ids_positions_and_picture(user, image_server):
     recipe = create_recipe(user, title="Soup", image_url="https://example.com/soup.jpg",
                            ingredients=[{"name": "Salt"}], steps=["Cook"])
-    ctx = authorization_context(Token.objects.create(user=user))
+    ctx = authorization_context(token_for(user))
     data = server.list_recipes(ctx)[0]
     recipe.refresh_from_db()
     assert data["picture_url"] == recipe.image.url
@@ -105,8 +105,8 @@ def test_checking_by_name_does_not_choose_an_arbitrary_duplicate(user, shopping_
     first = create_item(shopping_list, name="Tofu")
     second = create_item(shopping_list, name="Rice")
     server.update_shopping_item(item_id=second.pk, changes={"name": "Tofu"},
-                               ctx=authorization_context(Token.objects.create(user=user)))
-    ctx = authorization_context(Token.objects.get(user=user))
+                               ctx=authorization_context(token_for(user)))
+    ctx = authorization_context(token_for(user))
     with pytest.raises(ToolError, match="more than one"):
         server.set_item_checked(name="Tofu", list_id=shopping_list.pk, ctx=ctx)
     result = server.set_item_checked(item_id=second.pk, ctx=ctx)
@@ -117,7 +117,7 @@ def test_checking_by_name_does_not_choose_an_arbitrary_duplicate(user, shopping_
 
 def test_service_error_codes_match_for_foreign_recipe_updates(user, other_user):
     foreign = create_recipe(other_user, title="Private")
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     ctx = authorization_context(token)
     with pytest.raises(ToolError) as caught:
         server.update_recipe(ctx, recipe_id=foreign.pk, changes={"fat": 10})
@@ -130,7 +130,7 @@ def test_service_error_codes_match_for_foreign_recipe_updates(user, other_user):
 
 def test_overflow_error_codes_match(user, shopping_list):
     create_item(shopping_list, name="Milk", quantity="1 " + "a" * 98)
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     ctx = authorization_context(token)
     data = {"name": "Milk", "quantity": "1 " + "b" * 98}
     with pytest.raises(ToolError) as caught:
@@ -145,7 +145,7 @@ def test_overflow_error_codes_match(user, shopping_list):
 def test_rest_and_mcp_read_the_same_recipe_and_list_shapes(user, shopping_list):
     recipe = create_recipe(user, title="Soup", ingredients=[{"name": "Salt"}], steps=["Cook"])
     create_item(shopping_list, name="Tofu", quantity="400 g")
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     ctx = authorization_context(token)
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {token.key}")

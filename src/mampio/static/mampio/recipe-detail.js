@@ -1,4 +1,9 @@
 import "./recipe-actions.js";
-import "./recipe-editor.js";
+import "./editor.js";
+import "./image-drop.js";
+import "./editor-side.js";
+import "./editor-changes.js";
+import "./article-suggestions.js";
 import "./cook-shortcut.js";
 import "./servings-control.js";
+import "./share.js";

@@ -16,6 +16,11 @@ def test_signup_confirm_email_and_sign_in(page, live_server, mailoutbox):
     page.get_by_label("Password", exact=True).fill("Sup3r-secret-pass")
     page.get_by_label("Password (again)").fill("Sup3r-secret-pass")
     page.get_by_role("button", name="Create account").click()
+    # The browser holds the form back until the required box is ticked.
+    age = page.get_by_role("checkbox", name="I confirm that I am at least 18 years old.")
+    expect(age).to_be_focused()
+    age.check()
+    page.get_by_role("button", name="Create account").click()
     expect(page.get_by_role("heading", name="Verify Your Email Address")).to_be_visible()
 
     link = re.search(r"https?://\S+/accounts/confirm-email/\S+/", mailoutbox[0].body).group(0)

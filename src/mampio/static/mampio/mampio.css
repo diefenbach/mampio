@@ -27,6 +27,7 @@
 
 :root {
   --ek-cream: #fbf6ef;
+  --ek-paper: #fffdfb;
   --ek-ink: #3e4a38;
   --ek-sage: #7d9474;
   --ek-sage-dark: #5c7354;
@@ -37,6 +38,10 @@ body {
   background: var(--ek-cream);
   color: var(--ek-ink);
   font-family: Nunito, system-ui, sans-serif;
+  /* A column at least as tall as the window, so the footer below sits at the bottom of short pages. */
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
 }
 h1, h2, .navbar-brand { color: var(--ek-sage-dark); font-family: Fraunces, Georgia, serif; font-weight: 560; }
 .navbar {
@@ -314,6 +319,7 @@ body.editing .btn-group.edit-actions > .btn.edit-only:last-child {
   background-color: #f3ece4;
 }
 .recipe-suggestion-title { min-width: 0; }
+.recipe-suggestion-ingredients { display: block; color: var(--bs-secondary-color); font-size: .8125rem; }
 .recipe-field [hidden] { display: none !important; }
 .planner-day a { overflow-wrap: anywhere; }
 .planner-recipe { display: flex; align-items: flex-start; gap: .75rem; min-width: 0; }
@@ -427,6 +433,21 @@ body.editing .btn-group.edit-actions > .btn.edit-only:last-child {
   .planner-day:nth-child(n+5) .recipe-suggestions { inset-inline-start: auto; inset-inline-end: 0; }
 }
 .hide-completed .shopping-item.checked { display: none; }
+/* Add-item form: collapsed to a button; when open the same summary is a close button in the card's corner. */
+.item-form-panel { position: relative; }
+.item-form-toggle { list-style: none; display: inline-block; }
+.item-form-toggle::-webkit-details-marker { display: none; }
+.item-form-toggle:focus-visible { outline: 0; }
+.item-form-toggle:focus-visible > .btn { box-shadow: 0 0 0 .2rem rgba(125, 148, 116, .35); }
+.item-form-panel:not([open]) .item-form-toggle-close,
+.item-form-panel[open] .item-form-toggle-open { display: none; }
+.item-form-panel[open] > .item-form-toggle { position: absolute; top: .6rem; right: .6rem; z-index: 2; }
+/* With scripts, look collapsed from the first paint until list-detail.js has closed the panel (it then adds .is-ready). */
+.js .item-form-panel:not(.is-ready):not(:has(.errorlist)) > .card,
+.js .item-form-panel:not(.is-ready):not(:has(.errorlist)) .item-form-toggle-close { display: none; }
+.js .item-form-panel:not(.is-ready):not(:has(.errorlist)) .item-form-toggle-open { display: inline-block; }
+.js .item-form-panel:not(.is-ready):not(:has(.errorlist)) > .item-form-toggle { position: static; }
+.item-form-toggle-close { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; padding: 0; }
 .drag-handle { cursor: grab; font-size: 1.1rem; line-height: 1; }
 .checkmark { font-size: 1.3rem; }
 input:not([type="radio"]):not([type="checkbox"]):not(.form-control),
@@ -446,6 +467,34 @@ textarea:not(.form-control) {
   background-color: #fffdfb;
   color: var(--ek-ink);
   border-radius: .8rem;
+}
+/* Selects: the same rounded field as the inputs, with a sage chevron instead of the browser's arrow. */
+select:not([multiple]):not([size]),
+.form-select {
+  appearance: none;
+  height: auto;
+  padding: .375rem 2.25rem .375rem .75rem;
+  font-size: 1rem;
+  line-height: 1.5;
+  background-color: #fffdfb;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%235c7354' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m3.5 6 4.5 4.5L12.5 6'/%3E%3C/svg%3E");
+  background-position: right .8rem center;
+  background-repeat: no-repeat;
+  background-size: 14px 14px;
+  cursor: pointer;
+}
+/* An empty first choice ("no department", "choose a recipe") reads as a placeholder. */
+select:has(option[value=""]:checked) { color: var(--bs-secondary-color); }
+select option { color: var(--ek-ink); }
+/* One focus ring for every field: inputs, selects and text areas. */
+input:not([type="radio"]):not([type="checkbox"]):focus,
+select:focus,
+textarea:focus,
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--ek-sage);
+  box-shadow: 0 0 0 .2rem rgba(125, 148, 116, .25);
+  outline: 0;
 }
 .list-icon-choices { display: flex; flex-wrap: wrap; gap: .6rem; }
 .list-icon-choice { position: relative; margin: 0; cursor: pointer; }
@@ -506,13 +555,26 @@ textarea:not(.form-control) {
 .list-accent-house { --list-accent: #e2d4c6; }
 .list-accent-gift { --list-accent: #f0d0e0; }
 .list-accent-heart { --list-accent: #f3c9d0; }
-.recipe-picture, .recipe-card-picture { display: block; width: 100%; max-height: 18rem; object-fit: cover; background-color: #f3ece4; }
-.recipe-card-picture { height: 11rem; }
+.recipe-picture, .recipe-card-picture { display: block; width: 100%; object-fit: cover; background-color: #f3ece4; }
+.recipe-card-picture { aspect-ratio: 3 / 2; }
+.recipe-picture { aspect-ratio: 3 / 2; max-height: 18rem; }
 .recipe-picture { border-bottom-left-radius: var(--bs-border-radius); border-bottom-right-radius: var(--bs-border-radius); }
+.ai-badge { position: absolute; right: .75rem; bottom: .75rem; background: rgba(0, 0, 0, .65); color: #fff; font-weight: 500; }
+/* The width leaves room for the AI badge in the other corner; a long hint wraps below the button. */
+.generate-picture { position: absolute; left: .75rem; bottom: .75rem; display: flex; flex-wrap: wrap; align-items: stretch; gap: .35rem .5rem; max-width: calc(100% - 7.5rem); }
+.generate-picture .btn:disabled { opacity: .85; }
+/* Same height, colour, corners and shadow as the btn-sm btn-light shadow-sm button beside it. */
+.generate-picture-hint { display: inline-flex; align-items: center; padding: .25rem .5rem; border: var(--bs-border-width) solid var(--bs-light); border-radius: var(--bs-border-radius-sm); background: var(--bs-light); box-shadow: var(--bs-box-shadow-sm); color: var(--ek-ink); font-size: .875rem; line-height: 1.5; }
+.generate-picture.htmx-request .generate-picture-hint { display: none; }
+.generate-picture:not(.htmx-request) .generate-picture-busy, .generate-picture.htmx-request .generate-picture-idle { display: none; }
 #steps { counter-reset: step; }
 #steps .step-number::before { counter-increment: step; content: counter(step) "."; margin-inline-end: .35rem; }
 .errorlist { color: #b02a37; list-style: none; padding: 0; font-size: .875rem; }
 .alert > :last-child { margin-bottom: 0; }
+/* Above everything, also an open dialog (1055), so a failure is seen wherever the page is scrolled to. */
+#save-error { position: fixed; top: .75rem; left: 50%; transform: translateX(-50%); z-index: 1090; width: max-content; max-width: min(40rem, calc(100vw - 1.5rem)); margin: 0; box-shadow: 0 .6rem 1.6rem rgba(90, 62, 40, .14); }
+/* Warnings and errors from the server stay in view while scrolling; the action bars (1030) stay below them. */
+.alert[data-sticky] { position: sticky; top: .75rem; z-index: 1040; }
 .alert[data-autohide] {
   overflow: hidden;
   max-height: 8rem;
@@ -553,8 +615,59 @@ textarea:not(.form-control) {
 .recipe-card-actions .bi { display: flex; line-height: 1; }
 .recipe-card-actions .bi::before { display: block; vertical-align: 0; }
 
-.article-editor-footer, .department-editor-footer { position: sticky; bottom: 1rem; z-index: 4; background: #fffdfb; }
 .editor-line[hidden] { display: none !important; }
+/* Editor side bar: from lg the column becomes a grid of the content and a 10.5 rem side bar column whose card
+   stays sticky while scrolling; narrower screens keep each page's own actions (row from md, phone bar, static buttons).
+   From xl the content keeps the width of col-xl-9 and the side bar is added next to it. */
+.editor-side-actions { display: none; }
+@media (min-width: 992px) {
+  .editor-with-side { display: grid; grid-template-columns: minmax(0, 1fr) 10.5rem; column-gap: 1.5rem; align-content: start; }
+  .editor-with-side > * { grid-column: 1; }
+  .editor-with-side > .list-back-button { justify-self: start; }
+  .editor-with-side .editor-static-actions { display: none !important; }
+  .editor-side-actions,
+  .editor-with-side > .editor-side-actions-slot { display: block; grid-column: 2; grid-row: 1 / span 50; }
+  .editor-side-actions-inner,
+  .editor-side-actions-slot > .action-bar {
+    background: #fffdfb; border: 1px solid var(--ek-line); border-radius: 1rem; box-shadow: 0 .35rem 1.1rem rgba(90, 62, 40, .08);
+    display: flex; flex-direction: column; gap: .5rem; padding: .6rem; position: sticky; top: 1.5rem; margin-top: 3.25rem;
+  }
+  .editor-side-actions-inner .btn,
+  .editor-side-actions-slot > .action-bar > .btn { text-align: left; white-space: nowrap; }
+  .editor-side-actions-inner .bi { margin-right: .35rem; }
+  .editor-side-actions-inner hr { margin: .15rem 0; border-color: var(--ek-line); opacity: 1; }
+  /* The recipe editor's floating pill gives way to the side bar. */
+  .editor-with-side #editor-actions, body:has(.editor-side-actions) .action-bar-spacer { display: none !important; }
+  body:has(.editor-side-actions):has(.action-bar) .app-footer { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+}
+/* Change pill: below lg, with JavaScript, the editors drop their static Save/Cancel and the bottom pill; this pill
+   slides in from the bottom once something changed. Without JavaScript the static buttons stay. */
+.editor-change-pill, .editor-delete-below { display: none; }
+@media (max-width: 991.98px) {
+  .js .editor-static-actions, .js .editor-with-side #editor-actions, .js body:has(.editor-side-actions) .action-bar-spacer { display: none !important; }
+  .js body:has(.editor-side-actions) .app-footer { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+  .js body:has(.has-changes) .app-footer { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
+  .js .editor-delete-below { display: block; margin-bottom: 1.5rem; }
+  .js .editor-change-pill {
+    background: #fffdfb; border-top: 1px solid var(--ek-line); bottom: 0; box-shadow: 0 -.35rem 1.1rem rgba(90, 62, 40, .1);
+    display: flex; gap: .5rem; justify-content: flex-end; left: 0; padding: .6rem .75rem calc(.6rem + env(safe-area-inset-bottom));
+    position: fixed; right: 0; transform: translateY(120%); transition: transform .2s ease, visibility 0s linear .2s; visibility: hidden; z-index: 1030;
+  }
+  .js .editor-change-pill > .btn { flex: 1 1 0; }
+  .js body:has(.has-changes) .editor-change-pill { transform: none; transition: transform .2s ease; visibility: visible; }
+}
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .js .editor-change-pill {
+    border: 1px solid var(--ek-line); border-radius: 999px; bottom: calc(1.25rem + env(safe-area-inset-bottom)); box-shadow: 0 .6rem 1.6rem rgba(90, 62, 40, .16);
+    left: 50%; padding: .4rem; right: auto; transform: translate(-50%, calc(100% + 2rem));
+  }
+  .js .editor-change-pill > .btn { flex: 0 0 auto; }
+  .js body:has(.has-changes) .editor-change-pill { transform: translate(-50%, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .js .editor-change-pill { transition: none !important; } }
+@media (min-width: 1200px) {
+  .row > .col-xl-9.editor-with-side { width: calc(75% + 12rem); }
+}
 .editor-line .editor-drag { cursor: grab; }
 .editor-line textarea { resize: vertical; }
 
@@ -586,6 +699,9 @@ textarea:not(.form-control) {
     padding: .35rem .25rem;
   }
   .action-bar > .btn .bi { font-size: 1.3rem; }
+  /* The recipe bar shows icons only; the labels stay for screen readers (like Bootstrap's visually-hidden). */
+  #recipe-actions > .btn > span { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  #recipe-actions > .btn { padding: .55rem .25rem; }
   .action-bar-spacer { height: calc(4.5rem + env(safe-area-inset-bottom)); }
 }
 
@@ -610,8 +726,8 @@ textarea:not(.form-control) {
 }
 
 /* A save or cancel that takes a moment: its button swaps the icon for a spinner (see the pending lock in mampio.js). */
-.btn.is-pending .bi { display: none; }
-.btn.is-pending::before {
+.btn.is-pending .bi, .generate-picture.htmx-request .bi { display: none; }
+.btn.is-pending::before, .generate-picture.htmx-request .btn::before {
   animation: mampio-spin .75s linear infinite;
   border: .15em solid currentColor;
   border-radius: 50%;
@@ -692,9 +808,9 @@ textarea:not(.form-control) {
 .cook-step-number { color: var(--ek-sage-dark); font-family: Fraunces, Georgia, serif; font-size: clamp(1.75rem, 1.5rem + 1vw, 2.25rem); font-weight: 560; letter-spacing: -0.03em; }
 .cook-step-total { color: var(--bs-secondary-color); font-size: .95rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 /* What the step needs, as chips below the text, so the text stays in view on phones; tap to strike through. */
-.cook-needed { margin-top: 1.25rem; padding-top: .9rem; border-top: 1px solid var(--ek-line); }
-.cook-needed-label { margin: 0 0 .5rem; color: var(--bs-secondary-color); font-size: .85rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
-.cook-needed ul { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; margin: 0; padding: 0; }
+.cook-needed { padding: .9rem 1.5rem 1.1rem; background: var(--bs-card-cap-bg); border-top: 1px solid var(--ek-line); text-align: right; }
+.cook-needed-label { margin: 0 0 .5rem; text-align: left; color: var(--bs-secondary-color); font-size: .85rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.cook-needed ul { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: flex-end; list-style: none; margin: 0; padding: 0; }
 .cook-needed-chip { display: inline-flex; gap: .4rem; align-items: baseline; padding: .3rem .75rem; border: 1px solid var(--ek-line); border-radius: 999px; background: var(--bs-body-bg); color: var(--ek-ink); font-size: 1.1rem; }
 .cook-needed-chip .cook-ingredient-quantity { min-width: 0; }
 .cook-needed-partly { color: var(--bs-secondary-color); font-size: .75rem; font-style: italic; }
@@ -709,6 +825,7 @@ textarea:not(.form-control) {
   .cook-track { flex: none; }
   .cook-card-header { padding: 1.25rem 3rem; }
   .cook-card-body { padding: 2rem 3rem 3rem; }
+  .cook-needed { padding: 1rem 3rem 1.25rem; }
   .cook-nav [data-cook-next].disabled { display: none; }
 }
 .cook-nav-button[hidden] { display: none; }
@@ -726,8 +843,15 @@ textarea:not(.form-control) {
   .cook-nav-button .bi, .cook-nav-button .bi::before { display: block; line-height: 1; vertical-align: 0; }
 }
 /* Footer on every app page: the website and its legal notice. Pages with the fixed action bar keep it clear of the bar. */
-.app-footer { padding: 1.5rem 0 calc(1.5rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--ek-line); font-size: .875rem; }
+.app-footer { margin-top: auto; padding: 1.5rem 0 calc(1.5rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--ek-line); background: var(--ek-paper); font-size: .875rem; }
 .app-footer a { color: var(--bs-secondary-color); }
+/* Like the website footer (mampio-website/site/styles.css), stacked and centred on every width: the sentence, a
+   leaf divider, the links, and for signed-out pages the language choice. */
+.app-footer-inner { display: flex; flex-direction: column; align-items: center; gap: .75rem; text-align: center; }
+.app-footer nav { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem 1.5rem; width: 100%; padding-top: 34px; }
+/* a leaf between two fading hairlines, the same image as on the website */
+.app-footer nav::before { content: ""; position: absolute; top: 2px; left: 50%; transform: translateX(-50%); width: 200px; height: 26px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='26' viewBox='0 0 200 26'%3E%3Cdefs%3E%3ClinearGradient id='l' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%237d9474' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%237d9474' stop-opacity='.6'/%3E%3C/linearGradient%3E%3ClinearGradient id='r' x1='1' x2='0'%3E%3Cstop offset='0' stop-color='%237d9474' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%237d9474' stop-opacity='.6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='4' y='12.5' width='80' height='1.2' rx='.6' fill='url(%23l)'/%3E%3Crect x='116' y='12.5' width='80' height='1.2' rx='.6' fill='url(%23r)'/%3E%3Cg transform='rotate(35 100 13)'%3E%3Cpath d='M100 2 C 109 7, 109 18, 100 24 C 91 18, 91 7, 100 2 Z' fill='%237d9474' opacity='.85'/%3E%3Cpath d='M100 6 C 100.6 11, 100.6 16, 100 21' fill='none' stroke='%23fffdfb' stroke-width='1.1' stroke-linecap='round'/%3E%3C/g%3E%3C/svg%3E") no-repeat; }
+.app-footer .nowrap { white-space: nowrap; }
 .app-footer a:hover { color: var(--ek-ink); }
 .app-footer .language-switch { display: flex; gap: 1rem; }
 .app-footer .language-switch button { padding: 0; border: 0; background: none; color: var(--bs-secondary-color); text-decoration: underline; }
@@ -735,6 +859,48 @@ textarea:not(.form-control) {
 .app-footer .language-switch button[aria-current] { color: var(--ek-ink); font-weight: 600; text-decoration: none; }
 .app-footer .language-switch .bi-check2 { display: none; }
 body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
+/* Recipe page from md: the actions are a normal row under the header, not a floating pill. */
+@media (min-width: 768px) {
+  .action-bar.recipe-action-row { position: static; transform: none; background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; flex-wrap: wrap !important; margin: 0 0 1.5rem !important; }
+  .action-bar.recipe-action-row > .btn { border: var(--bs-btn-border-width) solid var(--bs-btn-border-color); }
+  body:has(.recipe-action-row) .app-footer { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+}
+/* Between md and lg only Cook keeps its label, so the row stays on one line; the others show icons with hidden labels and titles. */
+@media (min-width: 768px) and (max-width: 991.98px) {
+  .action-bar.recipe-action-row { flex-wrap: nowrap !important; }
+  #recipe-actions > .btn:not(.btn-primary) > span { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+}
+/* Shopping list (mirrors .recipe-action-row): icons only on phones; from md a normal row under the header. */
+@media (max-width: 767.98px) {
+  #list-actions > .btn > span { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  #list-actions > .btn { padding: .55rem .25rem; }
+}
+@media (min-width: 768px) {
+  .action-bar.list-action-row { position: static; transform: none; background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; flex-wrap: nowrap !important; margin: 0 0 1rem !important; }
+  .action-bar.list-action-row > .btn { border: var(--bs-btn-border-width) solid var(--bs-btn-border-color); }
+  body:has(.list-action-row) .app-footer { padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+}
+/* Between md and lg the list actions show icons with hidden labels and titles. */
+@media (min-width: 768px) and (max-width: 991.98px) {
+  #list-actions > .btn > span { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+}
+#list-actions > .list-side-add { display: none; }
+/* From lg the list and recipe actions are the editor side bar beside the content (shared rules above); undo the row layout. */
+@media (min-width: 992px) {
+  .editor-with-side > .editor-side-actions-slot > .action-bar {
+    flex-wrap: nowrap !important;
+    background: #fffdfb; border: 1px solid var(--ek-line); border-radius: 1rem; box-shadow: 0 .35rem 1.1rem rgba(90, 62, 40, .08);
+    flex-direction: column !important; gap: .5rem !important; margin: 3rem 0 0 !important; padding: .6rem; position: sticky; top: 1.5rem;
+  }
+  .editor-with-side > .editor-side-actions-slot > .action-bar > .btn-outline-danger { margin: .5rem 0 0 !important; }
+  .editor-with-side > .editor-side-actions-slot > .action-bar > .btn .bi { margin-right: .35rem; }
+  .js .editor-with-side > .editor-side-actions-slot > #list-actions > .list-side-add { display: block; margin-bottom: .5rem; }
+  #list-actions > .list-side-add.is-open { background: var(--ek-sage-dark); border-color: var(--ek-sage-dark); box-shadow: inset 0 .15rem .35rem rgba(0, 0, 0, .18); }
+  /* The side bar's "Add item" replaces the closed form's own button; the close button stays. */
+  .js .editor-with-side .item-form-panel:not([open]) > .item-form-toggle,
+  .js .editor-with-side .item-form-panel:not(.is-ready):not(:has(.errorlist)) > .item-form-toggle { display: none; }
+}
+
 
 /* Home: Today block, week strip, quieter sections below (forge). */
 .home-today-title { font-size: clamp(1.6rem, 4vw, 2.2rem); }
@@ -777,7 +943,11 @@ body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-in
 .home-week-day.is-today .home-week-plus { opacity: .9; }
 @media (max-width: 575.98px) { .home-week-thumbs img { width: 1.1rem; height: 1.1rem; border-width: 1px; } }
 .home-week-empty { padding: .9rem 1rem; border-radius: .6rem; background: var(--ek-blush); }
-.home-recipe-picture { height: 7rem; }
+.home-recipe-picture { aspect-ratio: 2 / 1; }
+.d-contents { display: contents; }
+.recipe-results { transition: opacity .15s ease; }
+/* Dim only slow searches: a quick one swaps before the delay, so the results do not blink. */
+.recipe-results.htmx-request { opacity: .55; transition-delay: .3s; }
 
 /* Ingredients in 2 columns from 768 px and 3 from 1200 px, read top to bottom per column. */
 @media (min-width: 768px) {
@@ -795,16 +965,64 @@ body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-in
 }
 
 /* Settings page: cards for meals, language, shopping, data and account. */
-.settings-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 1rem; align-items: start; }
+/* One column up to tablets, two on desktops: narrower columns cannot hold the three meal toggles on one line. Cards
+   in a row are equally tall, with their actions at the bottom. */
+.settings-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; align-items: stretch; }
+@media (min-width: 992px) { .settings-grid { grid-template-columns: 1fr 1fr; } }
+.settings-card-body { display: flex; flex-direction: column; }
+.settings-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: auto; }
 .settings-card { border: 1px solid var(--ek-line); border-radius: 1rem; background: #fffdfb; box-shadow: 0 .35rem 1.1rem rgba(90, 62, 40, .05); }
 .settings-card-title { font-size: 1.25rem; margin-bottom: .5rem; }
 .settings-card-title .bi { color: var(--ek-sage); margin-right: .25rem; }
-.settings-meals { display: flex; flex-wrap: wrap; gap: .5rem; }
+/* The meal toggles share one line from tablets up; on phones each gets a full-width row. */
+.settings-meals { display: flex; flex: 1 1 100%; flex-direction: column; gap: .5rem; }
+@media (min-width: 576px) { .settings-meals { flex: 0 1 auto; flex-direction: row; flex-wrap: nowrap; } }
 .settings-meal {
-  display: inline-flex; align-items: center; gap: .45rem; padding: .4rem .85rem; border-radius: 999px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: .4rem; padding: .35rem .75rem; border-radius: 999px; cursor: pointer; white-space: nowrap;
   border: 1px solid var(--ek-line); background: #fffdfb; font-weight: 600; color: var(--ek-ink);
 }
 .settings-meal:has(input:checked) { background: var(--meal-tint); border-color: var(--meal-accent); color: var(--meal-accent); }
 .settings-meal input { accent-color: var(--meal-accent); }
 .settings-card .language-switch { display: flex; flex-wrap: wrap; gap: .5rem; }
 .settings-card .language-switch .bi-check2.invisible { display: none; }
+.settings-card-wide { grid-column: 1 / -1; }
+.help-sections { display: grid; gap: 1rem; }
+.help-sections > section { scroll-margin-top: 5rem; }
+.settings-subtitle { font-size: 1.05rem; font-weight: 700; margin-bottom: .5rem; }
+.api-token-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+/* The token box is as wide as the 40-character key, hidden or shown, and scrolls instead of wrapping on narrow screens. */
+.api-token { box-sizing: border-box; width: calc(40ch + 1.2rem + 2px); max-width: 100%; padding: .3rem .6rem; overflow-x: auto; scrollbar-width: none; border: 1px solid var(--ek-line); border-radius: .5rem; background: #fff; font-family: var(--bs-font-monospace); white-space: nowrap; }
+/* Both labels of a button sit on top of each other, so swapping them never changes the button's width. */
+.api-swap { display: inline-grid; }
+.api-swap > span { grid-area: 1 / 1; }
+[data-copied] [data-label-copy],
+:not([data-copied]) > .api-swap [data-label-copied] { visibility: hidden; }
+.api-facts { display: grid; grid-template-columns: max-content 1fr; gap: .25rem .75rem; margin-bottom: .75rem; }
+.api-facts dt { font-weight: 600; }
+.api-facts dd { margin: 0; min-width: 0; overflow-x: auto; white-space: nowrap; }
+.api-snippet { position: relative; }
+.api-snippet pre { margin: 0; padding: .75rem 5.5rem .75rem .75rem; border: 1px solid var(--ek-line); border-radius: .5rem; background: #fff; font-size: .8rem; white-space: pre; overflow-x: auto; }
+.api-snippet-copy { position: absolute; top: .4rem; right: .4rem; }
+.api-client-tabs { gap: .35rem; flex-wrap: wrap; }
+.api-client-tabs .nav-link { padding: .3rem .75rem; border: 1px solid var(--ek-line); border-radius: 999px; font-size: .875rem; font-weight: 600; color: var(--ek-ink); }
+.api-client-tabs .nav-link.active { background: var(--ek-sage-dark); border-color: var(--ek-sage-dark); color: #fff; }
+.api-steps { padding-left: 1.2rem; margin-bottom: .75rem; }
+.api-steps li { margin-bottom: .25rem; }
+.shortcut-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem 2rem; }
+.shortcut-list { display: grid; grid-template-columns: max-content 1fr; align-items: baseline; gap: .4rem .75rem; margin: 0; }
+.shortcut-list dt { font-weight: 400; white-space: nowrap; }
+.shortcut-list dd { margin: 0; }
+.shortcut-list kbd { display: inline-block; min-width: 1.6rem; padding: .1rem .4rem; border: 1px solid var(--ek-line); border-bottom-width: 2px; border-radius: .35rem; background: #fff; color: var(--ek-ink); font-family: var(--bs-font-monospace); font-size: .8rem; text-align: center; box-shadow: none; }
+.public-recipe-cta { background-color: #fffdfb; border-top: .35rem solid var(--ek-blush) !important; }
+
+.footer-egg { position: relative; display: inline-block; cursor: default; outline-offset: 2px; }
+.footer-egg::after { content: attr(data-egg); position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, 4px); opacity: 0; pointer-events: none; padding: 1px 8px; border-radius: 999px; background: var(--ek-sage); color: #fff; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+.footer-egg:hover::after, .footer-egg:focus::after { animation: footer-egg-rise 1.3s ease-out forwards; }
+/* The heart can end its line at the edge of a phone: its sign grows to the left there, so the page never scrolls sideways. */
+@media (max-width: 767.98px) {
+  .footer-egg:last-child::after { left: auto; right: 0; translate: 50%; }
+}
+@keyframes footer-egg-rise { 0% { opacity: 0; transform: translate(-50%, 4px); } 20% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -22px); } }
+@media (prefers-reduced-motion: reduce) {
+  @keyframes footer-egg-rise { 0%, 100% { opacity: 0; transform: translate(-50%, -6px); } 20%, 70% { opacity: 1; transform: translate(-50%, -6px); } }
+}

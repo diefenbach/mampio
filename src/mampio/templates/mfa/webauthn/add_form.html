@@ -1,0 +1,35 @@
+{% extends "mfa/webauthn/base.html" %}
+{% load i18n %}
+{% block content %}
+<h1 class="h3 mb-2">{% translate "Add a passkey" %}</h1>
+<p class="text-secondary small mb-4">{% translate "Your browser or password manager asks you to confirm with your fingerprint, face or device PIN." %}</p>
+<form method="post" action="{% url 'mfa_add_webauthn' %}">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  <div class="mb-3">
+    <label class="form-label" for="{{ form.name.auto_id }}">{% translate "Name" %}</label>
+    <input class="form-control" type="text" name="{{ form.name.html_name }}" id="{{ form.name.auto_id }}" value="{{ form.name.value|default:'' }}">
+    <div class="form-text">{% translate "So you can tell your passkeys apart, e.g. “iPhone” or “Laptop”." %}</div>
+  </div>
+  {# Mampio only uses passkeys to sign in, so every key is passwordless; allauth's script reads this checkbox. #}
+  <input type="checkbox" name="{{ form.passwordless.html_name }}" id="{{ form.passwordless.auto_id }}" checked hidden>
+  {{ form.credential }}
+  <div class="alert alert-danger" role="alert" data-passkey-error hidden>{% translate "The passkey could not be created. Please try again, or use another browser or device." %}</div>
+  {% include "mampio/components/passkey_unsupported.html" %}
+  <div class="d-grid gap-2">
+    <button class="btn btn-primary" data-passkey-action id="mfa_webauthn_add" type="button"><i class="bi bi-person-lock" aria-hidden="true"></i> {% translate "Create passkey" %}</button>
+    <a class="btn btn-link" href="{% url 'mfa_list_webauthn' %}">{% translate "Cancel" %}</a>
+  </div>
+</form>
+{% include "mfa/webauthn/snippets/scripts.html" %}
+{{ js_data|json_script:"js_data" }}
+<script data-allauth-onload="allauth.webauthn.forms.addForm" type="application/json">{
+  "ids": {
+    "add": "mfa_webauthn_add",
+    "passwordless": "{{ form.passwordless.auto_id }}",
+    "credential": "{{ form.credential.auto_id }}",
+    "data": "js_data"
+  }
+}
+</script>
+{% endblock content %}

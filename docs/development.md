@@ -2,6 +2,8 @@
 
 Work on a feature or bug-fix branch. Open a pull request and merge to `main` only when CI is green. Documentation-only updates may go straight to `main` without a pull request; CI still runs there, and deploy is skipped when no runtime paths changed (see below).
 
+Architecture decisions are recorded in [Architecture decision records](adr/index.md) (`docs/adr/`); write a new one when a change makes or reverses a decision that shapes the app.
+
 Shared writes belong in `mampio/services.py`. Scope every query to the current user. Do not add a PWA, SPA, or dependency without a clear product need.
 
 ## Tests
@@ -10,7 +12,7 @@ Shared writes belong in `mampio/services.py`. Scope every query to the current u
 bin/test
 ```
 
-`bin/test` runs what CI runs: ruff, pyright, the Sphinx build, the JavaScript checks, the full pytest suite and the PostgreSQL regressions below. Extra arguments go to pytest, for example `bin/test -k planner`. The pytest suite alone is `uv run python -m pytest`; pytest-xdist runs it in parallel (`-n auto`). Model, service, API, permission, and view tests live under `src/mampio/tests/`. Browser journeys live in `e2e/` and use Playwright. Install Chromium once:
+`bin/test` runs what CI runs: ruff, pyright, the Sphinx build, the JavaScript checks, the full pytest suite and the PostgreSQL regressions below. It also runs the browser tests, which CI leaves out for now. Extra arguments go to pytest, for example `bin/test -k planner`. The pytest suite alone is `uv run python -m pytest`; pytest-xdist runs it in parallel (`-n auto`). Model, service, API, permission, and view tests live under `src/mampio/tests/`. Browser journeys live in `e2e/` and use Playwright. Install Chromium once:
 
 ```sh
 uv run playwright install chromium
@@ -118,7 +120,9 @@ Open `docs/_build/html/index.html`. `scripts/deploy-docs.sh mampio` in `iqpp_pro
 - **javascript** — ESLint, Prettier, vendor build tests, and vendor consistency checks using locked npm dependencies.
 - **lint** — Ruff (including docstrings, `ruff check src e2e`), pyright (`uv run pyright`, must report no errors), and the Sphinx docs build (`-W`, warnings fail).
 - **test** — the unit tests (every pull request and every push to `main`).
-- **e2e** — the browser suite, split into three parallel jobs (**e2e shard 1** to **3**, selected by `E2E_SHARD=<index>/<total>` in `e2e/conftest.py`); **e2e** is green only when all of them pass. **coverage** combines the unit and browser coverage.
+- **coverage** — the coverage of the unit tests, which the README badge shows.
+
+The browser suite (`e2e/`) does not run in CI for now, because it was flaky there ([ADR 0013](adr/0013-browser-tests-only-locally-for-now.md)); run it locally with `bin/test` before asking for a merge. Once it is stable, it comes back as three parallel jobs (**e2e shard 1** to **3**, selected by `E2E_SHARD=<index>/<total>` in `e2e/conftest.py`) behind the required check **e2e**.
 - **build** — on every pull request and push, in parallel with the tests. Builds the image, then probes it under the production settings against an empty Postgres service: `check`, `migrate`, `import project.wsgi`, and `collectstatic`. It pushes nothing.
 - **publish** — only a push to `main` with runtime changes (`src/`, `Dockerfile`, lockfiles), after **build**, **lint**, and all test jobs passed. Rebuilds the image from the build cache (every layer is a cache hit) and pushes `ghcr.io/diefenbach/mampio:<tag>`, where `<tag>` is the commit date and short SHA, for example `20261125-02f9793`. The last 10 versions stay on ghcr.io.
 - **deploy** — same gate as **publish**, after it. Calls `.github/workflows/deploy.yml`, which runs `deploy mampio <tag>` over SSH. The secrets live in the GitHub environment `production`, which accepts only runs from `main`. The server key may only start `iqpp_prod/scripts/deploy.sh --only mampio`. That script backs up the database, migrates, collects static files, restarts `mampio` and `mampio-mcp`, checks the site, and starts the previous image again if anything fails.

@@ -1,4 +1,4 @@
-"""Browser tests of the action bar in the recipe and shopping list editors: save, cancel, delete."""
+"""Browser tests of the recipe and shopping list editors' actions in German and without JavaScript."""
 
 import pytest
 from playwright.sync_api import expect
@@ -6,10 +6,12 @@ from playwright.sync_api import expect
 from mampio.models import ShoppingList
 from mampio.services import create_recipe
 
+pytestmark = [pytest.mark.e2e, pytest.mark.django_db(transaction=True)]
+
 EDITORS = {
-    # kind: (delete label, German delete label, detail URL, editor URL)
-    "recipe": ("Delete recipe", "Rezept löschen", "/recipes/{pk}/", "/recipes/{pk}/edit/"),
-    "list": ("Delete list", "Liste löschen", "/lists/{pk}/", "/lists/{pk}/edit/"),
+    # kind: (German delete label, editor URL)
+    "recipe": ("Rezept löschen", "/recipes/{pk}/edit/"),
+    "list": ("Liste löschen", "/lists/{pk}/edit/"),
 }
 
 
@@ -19,95 +21,59 @@ def make(kind, user, title):
     return ShoppingList.objects.create(user=user, title=title)
 
 
-def action(actions, name):
-    return actions.get_by_role("button", name=name, exact=True).or_(actions.get_by_role("link", name=name, exact=True))
-
-
-def assert_actions_fit(page, actions, width):
-    """The bar lies fully inside the screen and no label wraps onto a second line."""
+def assert_inside_without_wrapping(actions, width):
+    """The actions lie fully inside the screen and no label wraps onto a second line."""
     box = actions.bounding_box()
     assert box["x"] >= 0 and box["x"] + box["width"] <= width
-    for label in actions.locator(".btn span:visible").all():
-        assert label.evaluate("span => span.getClientRects().length") == 1
+    for button in actions.locator(".btn:visible").all():
+        assert button.evaluate("button => button.getClientRects().length") == 1
+        height = button.bounding_box()["height"]
+        assert height < 2.5 * 16, button.inner_text()
 
 
-@pytest.mark.e2e
-@pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("kind", ["recipe", "list"])
-@pytest.mark.parametrize("width", [1280, 768, 390])
-def test_editor_action_bar_holds_save_cancel_and_delete(authenticated_page, user, live_server, kind, width):
-    obj = make(kind, user, "Market")
-    delete_label, _, _, editor_url = EDITORS[kind]
-    page = authenticated_page
-    page.set_viewport_size({"width": width, "height": 844})
-    page.goto(live_server.url + editor_url.format(pk=obj.pk))
-    actions = page.locator("#editor-actions")
-    buttons = [action(actions, name) for name in ["Save", "Cancel", delete_label]]
-    for button in buttons:
-        expect(button).to_be_visible()
-        expect(button.locator("span:visible")).to_have_count(1)
-    boxes = [button.bounding_box() for button in buttons]
-    assert [box["x"] for box in boxes] == sorted(box["x"] for box in boxes)
-    assert len({round(box["y"]) for box in boxes}) == 1
-    assert_actions_fit(page, actions, width)
-    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-    bar = actions.bounding_box()
-    if width < 768:
-        assert abs(bar["y"] + bar["height"] - 844) <= 1 and bar["width"] >= width - 1
-    else:
-        assert abs(bar["x"] + bar["width"] / 2 - width / 2) <= 1
-    # Save and Cancel exist only once: the bar replaces the buttons above the form and the old footer.
-    expect(page.get_by_role("button", name="Save", exact=True)).to_have_count(1)
-    expect(page.get_by_role("link", name="Cancel", exact=True)).to_have_count(1)
-    expect(page.get_by_role("button", name=delete_label, exact=True)).to_have_count(1)
-
-
-@pytest.mark.e2e
-@pytest.mark.django_db(transaction=True)
-@pytest.mark.parametrize("kind", ["recipe", "list"])
-def test_editor_action_bar_saves_cancels_and_deletes(authenticated_page, user, live_server, kind):
-    obj = make(kind, user, "Market")
-    delete_label, _, detail_url, editor_url = EDITORS[kind]
-    detail = live_server.url + detail_url.format(pk=obj.pk)
-    editor = live_server.url + editor_url.format(pk=obj.pk)
-    model = type(obj)
-    page = authenticated_page
-    page.set_viewport_size({"width": 390, "height": 844})
-    actions = page.locator("#editor-actions")
-
-    page.goto(editor)
-    page.get_by_label("Title", exact=True).fill("Weekly market")
-    action(actions, "Save").click()
-    expect(page).to_have_url(detail)
-    expect(page.get_by_role("heading", name="Weekly market", exact=True)).to_be_visible()
-    assert model.objects.get(pk=obj.pk).title == "Weekly market"
-
-    page.goto(editor)
-    action(actions, "Cancel").click()
-    expect(page).to_have_url(detail)
-
-    page.goto(editor)
-    action(actions, delete_label).click()
-    modal = page.locator(".modal.show")
-    expect(modal).to_be_visible()
-    modal.get_by_role("button", name="Delete permanently", exact=True).click()
-    expect(page).not_to_have_url(editor)
-    assert not model.objects.filter(pk=obj.pk).exists()
-
-
-@pytest.mark.e2e
-@pytest.mark.django_db(transaction=True)
-@pytest.mark.parametrize("kind", ["recipe", "list"])
-@pytest.mark.parametrize("width", [1280, 768, 390])
-def test_editor_action_bar_fits_with_german_labels(authenticated_page, user, live_server, settings, kind, width):
-    """German labels are the longest; the bar must still fit on one line inside the screen."""
+@pytest.mark.parametrize("width", [1440, 390])
+def test_editor_actions_fit_with_german_labels(authenticated_page, user, live_server, settings, kind, width):
+    """German labels are the longest; the side bar and the change pill must still fit without wrapping."""
     settings.LANGUAGE_CODE = "de"
     obj = make(kind, user, "Markt")
-    _, delete_label, _, editor_url = EDITORS[kind]
+    delete_label, editor_url = EDITORS[kind]
     page = authenticated_page
     page.set_viewport_size({"width": width, "height": 844})
     page.goto(live_server.url + editor_url.format(pk=obj.pk))
-    actions = page.locator("#editor-actions")
-    expect(actions.get_by_role("button", name=delete_label, exact=True)).to_be_visible()
-    assert_actions_fit(page, actions, width)
+    expect(page.get_by_role("button", name=delete_label, exact=True)).to_be_visible()
+    page.get_by_label("Titel", exact=True).fill("Wochenmarkt")
+    actions = page.locator(".editor-side-actions-inner" if width == 1440 else ".editor-change-pill")
+    expect(actions.get_by_role("button", name="Speichern", exact=True)).to_be_enabled()
+    expect(actions.get_by_text("Verwerfen", exact=True)).to_be_visible()
+    assert_inside_without_wrapping(actions, width)
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
+
+@pytest.mark.parametrize("kind", ["recipe", "list"])
+@pytest.mark.parametrize("width", [1440, 390])
+def test_without_javascript_the_editor_saves_and_cancels(browser, live_server, user, kind, width):
+    obj = make(kind, user, "Market")
+    _, editor_url = EDITORS[kind]
+    context = browser.new_context(java_script_enabled=False, viewport={"width": width, "height": 844})
+    page = context.new_page()
+    page.goto(f"{live_server.url}/accounts/login/")
+    page.get_by_label("Email").fill(user.email)
+    page.get_by_label("Password").fill("test-password")
+    page.get_by_role("button", name="Sign in", exact=True).click()
+    editor = live_server.url + editor_url.format(pk=obj.pk)
+    page.goto(editor)
+    # From 992 px the side bar, below that the editor's own bar at the bottom.
+    actions = page.locator(".editor-side-actions" if width == 1440 else "#editor-actions")
+    expect(page.locator(".editor-change-pill")).to_be_hidden()
+    cancel = actions.get_by_role("link", name="Cancel", exact=True)
+    expect(cancel).to_be_visible()
+    cancel.click()
+    expect(page).not_to_have_url(editor)
+    page.goto(editor)
+    page.get_by_label("Title", exact=True).fill("Weekly market")
+    actions.get_by_role("button", name="Save", exact=True).click()
+    expect(page.get_by_role("heading", name="Weekly market", exact=True)).to_be_visible()
+    obj.refresh_from_db()
+    assert obj.title == "Weekly market"
+    context.close()

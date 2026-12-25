@@ -4,9 +4,7 @@ const boundEditors = new WeakMap();
 let activeEditor = null;
 
 function bindCollectionEditor() {
-  const editor = document.querySelector(
-    "#recipe-editor-form, #list-editor-form, #article-editor-form, #department-editor-form",
-  );
+  const editor = document.querySelector("[data-editor-form]");
   if (!editor) {
     activeEditor = null;
     return;
@@ -99,6 +97,7 @@ function bindCollectionEditor() {
           onEnd() {
             reorder();
             state.dirty = true;
+            editor.dispatchEvent(new CustomEvent("mampio:reordered"));
           },
         })
       : null;
@@ -107,6 +106,18 @@ function bindCollectionEditor() {
     });
     reorder();
   }
+}
+
+/** Forget the unsaved state of `editor`, so leaving or reloading it asks nothing. */
+export function markEditorClean(editor) {
+  const state = boundEditors.get(editor);
+  if (state) state.dirty = false;
+}
+
+/** Set whether `editor` holds unsaved changes (editor-changes.js compares with the loaded state). */
+export function setEditorDirty(editor, dirty) {
+  const state = boundEditors.get(editor);
+  if (state) state.dirty = dirty;
 }
 
 function hasUnsavedChanges() {
@@ -155,12 +166,7 @@ window.addEventListener(
 
 document.addEventListener("htmx:beforeRequest", (event) => {
   if (!hasUnsavedChanges() || !event.detail.target?.contains(activeEditor.editor)) return;
-  if (
-    event.detail.elt.matches(
-      "#recipe-editor-form, #list-editor-form, #article-editor-form, #department-editor-form, [data-editor-cancel]",
-    )
-  )
-    return;
+  if (event.detail.elt.matches("[data-editor-form], [data-editor-cancel]")) return;
   if (!window.confirm(activeEditor.editor.dataset.discardMessage)) event.preventDefault();
 });
 
@@ -208,11 +214,7 @@ bindCollectionEditor();
 // Saving or cancelling keeps the viewport where it was.
 const editorRequests = new WeakMap();
 document.addEventListener("htmx:beforeRequest", (event) => {
-  if (
-    event.detail.elt.matches(
-      "[data-editor-open], [data-editor-cancel], #recipe-editor-form, #list-editor-form, #article-editor-form, #department-editor-form",
-    )
-  ) {
+  if (event.detail.elt.matches("[data-editor-open], [data-editor-cancel], [data-editor-form]")) {
     editorRequests.set(event.detail.xhr, { top: event.detail.elt.matches("[data-editor-open]") });
   }
 });

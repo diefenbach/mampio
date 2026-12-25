@@ -13,6 +13,7 @@ from django.utils.translation import gettext_lazy as _
 from pytest_django.live_server_helper import LiveServer
 
 from mampio.image_download import ImageDownloadError
+from mampio.tests.gemini import gemini as gemini
 
 # Playwright's sync API owns an event loop while browser tests run. Django's ORM
 # stays synchronous in these tests, so permit it only in this pytest process.
@@ -46,7 +47,8 @@ class SerializedWSGIServer(ThreadedWSGIServer):
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     """Keep only one shard of the browser tests when `E2E_SHARD` is set, e.g. `1/2`.
 
-    CI runs the shards as parallel jobs. Tests are dealt round-robin in node ID order, so the shards
+    CI ran the shards as parallel jobs; the browser tests are out of CI for now (flaky) and will come
+    back sharded. Tests are dealt round-robin in node ID order, so the shards
     are disjoint, together cover every test, and get about the same number of tests.
     """
     shard = os.getenv("E2E_SHARD")
@@ -100,12 +102,27 @@ def other_user(db):
     return verified_user(email="e2e-other@example.com")
 
 
+@pytest.fixture(autouse=True)
+def without_quiet_passkey_upgrade(request):
+    """Switch off the quiet passkey upgrade after a password sign-in (passkeys.js) in the browser tests.
+
+    Chromium would fetch passkey options in the background right after every sign-in; on the tests' SQLite file
+    that write races the test's own and fails with "database table is locked". Tests of the upgrade opt back in
+    with @pytest.mark.quiet_passkey_upgrade.
+    """
+    if "page" not in request.fixturenames or request.node.get_closest_marker("quiet_passkey_upgrade"):
+        return
+    request.getfixturevalue("page").add_init_script(
+        "if (window.PublicKeyCredential) PublicKeyCredential.getClientCapabilities = async () => ({})"
+    )
+
+
 @pytest.fixture
 def authenticated_page(page, live_server, user):
     page.goto(f"{live_server.url}/accounts/login/")
     page.get_by_label("Email").fill(user.email)
     page.get_by_label("Password").fill("test-password")
-    page.get_by_role("button", name="Sign in").click()
+    page.get_by_role("button", name="Sign in", exact=True).click()
     page.get_by_role("heading", name="Shopping lists").wait_for()
     return page
 

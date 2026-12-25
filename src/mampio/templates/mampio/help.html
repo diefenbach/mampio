@@ -1,0 +1,195 @@
+{% extends "mampio/base.html" %}
+{% load i18n static %}
+{% block title %}{% translate "Help" %} · Mampio{% endblock %}
+{% block content %}
+<h1 class="home-today-title mb-4">{% translate "Help" %}</h1>
+<div class="help-sections">
+  <section class="card settings-card" id="assistants" aria-labelledby="help-assistants-title" data-api-card>
+    <div class="card-body">
+      <h2 id="help-assistants-title" class="settings-card-title"><i class="bi bi-plug" aria-hidden="true"></i> {% translate "Connect an AI assistant" %}</h2>
+      <p class="text-secondary small">{% translate "Connect an assistant such as Claude or ChatGPT to Mampio and ask it in plain words to fill a shopping list, save a recipe or plan your week. Assistants use MCP; your own scripts can use the REST API." %}</p>
+
+      {% if api_token %}
+        {% translate "Replace <your-token> with your token. Mampio showed it when you created it and cannot show it again." as token_hint %}
+        <p class="text-secondary small">{{ token_hint|force_escape }} <a href="{% url 'mampio:settings' %}#settings-api">{% translate "Create a new token in Settings" %}</a></p>
+      {% else %}
+        {% translate "Replace <your-token> with your token once you have created one." as token_hint %}
+        <p class="text-secondary small">{{ token_hint|force_escape }} <a href="{% url 'mampio:settings' %}#settings-api">{% translate "Create your token in Settings" %}</a></p>
+      {% endif %}
+
+      {% partialdef copy_button %}<button class="btn btn-sm btn-outline-secondary api-snippet-copy" type="button" data-api-copy-target="{{ snippet_id }}" aria-label="{% translate 'Copy' %}"><i class="bi bi-clipboard" aria-hidden="true"></i> <span class="api-swap"><span data-label-copy>{% translate "Copy" %}</span><span data-label-copied>{% translate "Copied" %}</span></span></button>{% endpartialdef %}
+      <ul class="nav nav-pills api-client-tabs mb-3" role="tablist">
+        <li class="nav-item" role="presentation"><button class="nav-link active" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-claude-web" data-api-client="claude-web" aria-controls="api-client-claude-web" aria-selected="true">{% translate "Claude (web, desktop &amp; phone)" %}</button></li>
+        <li class="nav-item" role="presentation"><button class="nav-link" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-claude-code" data-api-client="claude-code" aria-controls="api-client-claude-code" aria-selected="false">Claude Code</button></li>
+        <li class="nav-item" role="presentation"><button class="nav-link" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-codex" data-api-client="codex" aria-controls="api-client-codex" aria-selected="false">Codex</button></li>
+        <li class="nav-item" role="presentation"><button class="nav-link" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-chatgpt" data-api-client="chatgpt" aria-controls="api-client-chatgpt" aria-selected="false">ChatGPT</button></li>
+        <li class="nav-item" role="presentation"><button class="nav-link" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-mcp" data-api-client="mcp" aria-controls="api-client-mcp" aria-selected="false">{% translate "Other MCP client" %}</button></li>
+        <li class="nav-item" role="presentation"><button class="nav-link" type="button" role="tab" data-bs-toggle="pill" data-bs-target="#api-client-rest" data-api-client="rest" aria-controls="api-client-rest" aria-selected="false">REST API</button></li>
+      </ul>
+      <div class="tab-content small">
+        <div class="tab-pane fade show active" id="api-client-claude-web" role="tabpanel" tabindex="0">
+          <p class="mb-2">{% translate "Add Mampio as a custom connector, on claude.ai in the browser or in the Claude app on your computer or phone." %}</p>
+          <ol class="api-steps">
+            <li>{% translate "Open Settings → Plugins (or Connectors) → + and choose Add custom connector." %}</li>
+            <li>
+              {% translate "Enter this server URL and continue. If the name is not filled in, enter Mampio." %}
+              <div class="api-snippet mt-1">
+                <pre id="api-snippet-claude-web-url"><code>{{ mcp_url }}</code></pre>
+                {% with snippet_id="api-snippet-claude-web-url" %}{% partial copy_button %}{% endwith %}
+              </div>
+            </li>
+            <li>
+              {% translate "Under Authentication, choose API key if it is not selected yet, and paste your token:" %}
+              <div class="api-snippet my-1">
+                <pre id="api-snippet-claude-web-token"><code>&lt;your-token&gt;</code></pre>
+                {% with snippet_id="api-snippet-claude-web-token" %}{% partial copy_button %}{% endwith %}
+              </div>
+              {% translate "Leave Send as at Authorization: Bearer." %}
+            </li>
+            <li>{% translate "Choose Add." %}</li>
+          </ol>
+          <p class="mb-2">{% translate "You add it only once: the connector belongs to your Claude account and then works in the Claude web, desktop and phone apps." %}</p>
+          <p class="mb-0">{% translate "Claude's Free plan allows one custom connector." %}</p>
+          {% if generated_picture_limit %}<p class="mt-2 mb-0">{% blocktranslate with limit=generated_picture_limit trimmed %}Claude cannot generate pictures itself. When you ask it for a picture of a recipe, Mampio generates one with Google Gemini and saves it, marked as AI-generated, up to {{ limit }} a day per account.{% endblocktranslate %}</p>{% endif %}
+          <div class="d-flex flex-wrap gap-3 mt-2">
+            <a href="{{ claude_guide_url }}" target="_blank" rel="noopener">{% translate "Step-by-step guide" %} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+            <a href="https://docs.mampio.com/mcp.html" target="_blank" rel="noopener">{% translate "MCP documentation" %} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+          </div>
+        </div>
+
+        <div class="tab-pane fade" id="api-client-claude-code" role="tabpanel" tabindex="0">
+          <p class="mb-2">{% translate "Run this once in a terminal. Claude Code then offers the Mampio tools in every project." %}</p>
+          <div class="api-snippet">
+            <pre id="api-snippet-claude-code"><code>claude mcp add --transport http mampio {{ mcp_url }} --header "Authorization: Bearer &lt;your-token&gt;"</code></pre>
+            {% with snippet_id="api-snippet-claude-code" %}{% partial copy_button %}{% endwith %}
+          </div>
+          <p class="mt-2 mb-0"><a href="https://docs.mampio.com/mcp.html" target="_blank" rel="noopener">{% translate "MCP documentation" %} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></p>
+        </div>
+
+        <div class="tab-pane fade" id="api-client-codex" role="tabpanel" tabindex="0">
+          <p class="mb-2">{% translate "Codex (CLI and IDE extension) reads the token from an environment variable. Set it in your shell profile:" %}</p>
+          <div class="api-snippet">
+            <pre id="api-snippet-codex-env"><code>export MAMPIO_TOKEN=&lt;your-token&gt;</code></pre>
+            {% with snippet_id="api-snippet-codex-env" %}{% partial copy_button %}{% endwith %}
+          </div>
+          <p class="mt-3 mb-1">{% translate "Then add the server once:" %}</p>
+          <div class="api-snippet">
+            <pre id="api-snippet-codex"><code>codex mcp add mampio --url {{ mcp_url }} --bearer-token-env-var MAMPIO_TOKEN</code></pre>
+            {% with snippet_id="api-snippet-codex" %}{% partial copy_button %}{% endwith %}
+          </div>
+          <p class="mt-3 mb-1">{% translate "Or add it to ~/.codex/config.toml yourself:" %}</p>
+          <div class="api-snippet">
+            <pre id="api-snippet-codex-toml"><code>[mcp_servers.mampio]
+url = "{{ mcp_url }}"
+bearer_token_env_var = "MAMPIO_TOKEN"</code></pre>
+            {% with snippet_id="api-snippet-codex-toml" %}{% partial copy_button %}{% endwith %}
+          </div>
+          <p class="mt-2 mb-0"><a href="https://docs.mampio.com/mcp.html" target="_blank" rel="noopener">{% translate "MCP documentation" %} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></p>
+        </div>
+
+        <div class="tab-pane fade" id="api-client-chatgpt" role="tabpanel" tabindex="0">
+          <p class="mb-2">{% translate "ChatGPT connectors cannot send your token, so use a custom GPT with an action instead (needs a paid ChatGPT plan)." %}</p>
+          <ol class="api-steps">
+            <li>{% translate "In ChatGPT, open GPTs and choose Create." %}</li>
+            <li>{% translate "Open Configure and choose Create new action." %}</li>
+            <li>{% blocktranslate %}Choose Import from URL and enter <code>{{ chatgpt_schema_url }}</code>.{% endblocktranslate %}</li>
+            <li>{% translate "Under Authentication, choose API Key, auth type Bearer, and paste your token." %}</li>
+            <li>{% translate "Paste the instructions below, and keep the GPT private: anyone who can use it acts in your Mampio account." %}</li>
+          </ol>
+          <p class="mb-1">{% translate "Suggested instructions:" %}</p>
+          <div class="api-snippet">
+            <pre id="api-snippet-chatgpt"><code>Use Mampio only when the user explicitly asks to read or change shopping
+lists, recipes or the meal plan. Before creating a list or a recipe, confirm
+any missing title, date, or unclear item. Use ISO dates (YYYY-MM-DD). Do not
+claim that something was saved until the action returned successfully.
+Never reveal or request the API token.</code></pre>
+            {% with snippet_id="api-snippet-chatgpt" %}{% partial copy_button %}{% endwith %}
+          </div>
+          <p class="mt-2 mb-0"><a href="https://docs.mampio.com/api.html" target="_blank" rel="noopener">{% translate "API documentation" %} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></p>
+        </div>
+
+        <div class="tab-pane fade" id="api-client-mcp" role="tabpanel" tabindex="0">
+          <p class="mb-2">{% translate "Add Mampio as a remote MCP server (streamable HTTP) and send your token in the Authorization header." %}</p>
+          <dl class="api-facts">
+            <dt>{% translate "Server URL" %}</dt><dd><code>{{ mcp_url }}</code></dd>
+            <dt>{% translate "Header" %}</dt><dd><code>Authorization: Bearer &lt;your-token&gt;</code></dd>
+          </dl>
+          <p class="mb-1">{% translate "JSON configuration:" %}</p>
+          <div class="api-snippet">
+            <pre id="api-snippet-mcp"><code>{
+  "mcpServers": {
+    "mampio": {
+      "type": "http",
+      "url": "{{ mcp_url }}",
+      "headers": {
+        "Authorization": "Bearer &lt;your-token&gt;"
+      }
+    }
+  }
+}</code></pre>
+            {% with snippet_id="api-snippet-mcp" %}{% partial copy_button %}{% endwith %}
+          </div>
+          <p class="mt-2 mb-0"><a href="https://docs.mampio.com/mcp.html" target="_blank" rel="noopener">{% translate "MCP documentation" %} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a></p>
+        </div>
+
+        <div class="tab-pane fade" id="api-client-rest" role="tabpanel" tabindex="0">
+          <dl class="api-facts">
+            <dt>{% translate "Base URL" %}</dt><dd><code>{{ api_base_url }}</code></dd>
+            <dt>{% translate "Header" %}</dt><dd><code>Authorization: Bearer &lt;your-token&gt;</code></dd>
+          </dl>
+          <p class="mb-1">{% translate "Example:" %}</p>
+          <div class="api-snippet">
+            <pre id="api-snippet-rest"><code>curl -H "Authorization: Bearer &lt;your-token&gt;" {{ api_base_url }}shopping-lists/</code></pre>
+            {% with snippet_id="api-snippet-rest" %}{% partial copy_button %}{% endwith %}
+          </div>
+          <div class="d-flex flex-wrap gap-3 mt-2">
+            <a href="{{ api_base_url }}" target="_blank" rel="noopener">{% translate "Try it in Swagger" %} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+            <a href="https://docs.mampio.com/api.html" target="_blank" rel="noopener">{% translate "API documentation" %} <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  {% if generated_picture_limit %}
+  <section class="card settings-card" id="pictures" aria-labelledby="help-pictures-title">
+    <div class="card-body">
+      <h2 id="help-pictures-title" class="settings-card-title"><i class="bi bi-stars" aria-hidden="true"></i> {% translate "Generated recipe pictures" %}</h2>
+      <p class="mb-2">{% blocktranslate with limit=generated_picture_limit trimmed %}A recipe without a picture shows <strong>Generate picture</strong> on its page: Mampio then has an AI make a photo of the dish (at most {{ limit }} a day). A connected AI assistant can do the same for a new recipe.{% endblocktranslate %}</p>
+      <p class="text-secondary small mb-0">{% translate "Only the recipe's title and the names of its ingredients are sent to Google for this. Generated pictures are marked as AI-generated, and your own pictures are never replaced." %}</p>
+    </div>
+  </section>
+  {% endif %}
+  <section class="card settings-card" id="shortcuts" aria-labelledby="help-shortcuts-title">
+    <div class="card-body">
+      <h2 id="help-shortcuts-title" class="settings-card-title"><i class="bi bi-keyboard" aria-hidden="true"></i> {% translate "Keyboard shortcuts" %}</h2>
+      {% translate "C" context "keyboard shortcut for Cook" as cook_key %}{% translate "D" context "keyboard shortcut for Done" as done_key %}
+      <div class="shortcut-groups small">
+        <div>
+          <h3 class="settings-subtitle">{% translate "Recipe" %}</h3>
+          <dl class="shortcut-list">
+            <dt><kbd>{{ cook_key }}</kbd></dt><dd>{% translate "Open the cooking mode" %}</dd>
+          </dl>
+        </div>
+        <div>
+          <h3 class="settings-subtitle">{% translate "Cooking mode" %}</h3>
+          <dl class="shortcut-list">
+            <dt><kbd>&larr;</kbd> <kbd>&rarr;</kbd></dt><dd>{% translate "Previous or next step" %}</dd>
+            <dt><kbd>{{ done_key }}</kbd></dt><dd>{% translate "Done, on the last step: back to the recipe" %}</dd>
+            <dt><kbd>Esc</kbd></dt><dd>{% translate "Leave the cooking mode" %}</dd>
+          </dl>
+        </div>
+        <div>
+          <h3 class="settings-subtitle">{% translate "Shopping list and meal planner" %}</h3>
+          <p class="text-secondary mb-2">{% translate "While you type an article or a recipe name:" %}</p>
+          <dl class="shortcut-list">
+            <dt><kbd>&uarr;</kbd> <kbd>&darr;</kbd></dt><dd>{% translate "Move through the suggestions" %}</dd>
+            <dt><kbd>Enter</kbd></dt><dd>{% translate "Pick the highlighted suggestion" %}</dd>
+            <dt><kbd>Esc</kbd></dt><dd>{% translate "Close the suggestions" %}</dd>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script type="module" src="{% static 'mampio/api-token.js' %}"></script>{% endblock %}

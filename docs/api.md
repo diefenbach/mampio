@@ -2,15 +2,35 @@
 
 Base path: `/api/v1/`. Authentication is `Authorization: Bearer <token>` (RFC 6750). The older `Token <token>` scheme is no longer accepted. Every list, recipe, and meal-plan query is limited to the token owner.
 
-Create a token through Django admin or:
+Each user creates, replaces and deletes their own token under **Settings → API & assistants** in the web app (see {doc}`usage`); a user has at most one token, and replacing it stops the old one at once. Mampio stores only a hash of the token and shows the token itself once, right after creating it. The same token works for the MCP server.
 
-```sh
-uv run --env-file .env python src/manage.py drf_create_token <email>
-```
+The native app does not use this token. Each device that signs in through the app gets its own access token (starting with `mpa_`), sent the same way; it works only for the REST API, not for MCP. Writes accept an `Idempotency-Key` header so a retry is not carried out twice, and `GET /api/v1/sync/changes/` returns what changed since the last sync. {doc}`sync` describes the sign-in, the tokens, the change feed and the idempotency keys.
 
 Swagger UI is public at `/api/v1/`. The OpenAPI document is at `/api/v1/schema/`. List and recipe operations stay authenticated.
 
+## ChatGPT actions
+
+`/api/v1/schema/chatgpt/` is a public, reduced OpenAPI document for a ChatGPT custom GPT action, which accepts at most 30 operations and needs the server URL. It is generated from the same views as the full schema and differs in three ways:
+
+- `servers` names the absolute API URL of the request (`https://app.mampio.com/api/v1` in production), and the paths are relative to it.
+- It leaves out `PUT` wherever `PATCH` does the same (the meal planner's `PUT` stays), the reorder endpoints, the JSON imports, the recipe picture endpoints and the native app's endpoints ({doc}`sync`): 29 operations remain.
+- Every operation has a unique `operationId` and a short summary, which ChatGPT uses to choose an action.
+
+**Help → Connect an AI assistant → ChatGPT** in the web app walks through the setup; `docs/chatgpt/README.md` in the repository has the same steps.
+
 All business actions listed here have MCP equivalents, including detail reads, root deletion, ordering, collection replacement and batch imports. See {doc}`mcp` for tool names and input examples. Automated tests check that every registered REST business action maps to an available MCP tool.
+
+## Rate limits
+
+Each user has one budget for all API requests: at most **120 requests per minute** and **5,000 requests per day**. Anonymous requests, which only the Swagger UI and the OpenAPI document accept, are limited to **30 per minute** per client IP. A request over a limit gets HTTP 429 with a `Retry-After` header giving the seconds to wait, and is not carried out:
+
+```json
+{"detail": "Request was throttled. Expected available in 45 seconds."}
+```
+
+Expensive work has limits of its own, counted together for the web app and the API: **30 imports** (adding a planned week to a list counts as one) and **100 pictures** (uploads, downloads from an image URL and generated ones) per user and hour. Over the import limit, or for an upload over the picture limit, the answer is HTTP 429 with `Retry-After` and the code `too_many_requests`; the same answer comes when the server is already busy with other pictures. A recipe saved with an `image_url` at that moment is still saved, and `image_download_error` says why it has no picture. A 429 is not stored for an `Idempotency-Key`, so the request can be repeated with the same key. The public page of a shared recipe answers 60 requests per minute and client IP.
+
+The MCP server applies the same limits per user (see {doc}`mcp`). The counts are kept in memory by each process: the API and the MCP server count separately, and a restart resets them.
 
 ## Collection search and paging
 
@@ -33,6 +53,8 @@ All collections accept `q`, `limit` and `offset`. Search is case-insensitive and
 REST and MCP use the same business validation and record projections. Requests accept only writable fields: unknown fields and attempts to submit read-only metadata are rejected. Names and titles cannot consist only of whitespace; supplied ingredients and steps cannot contain blank names/text. Invalid input leaves existing records and their children unchanged.
 
 Recipe descriptions are limited to 5,000 characters, names/titles to 255, ingredient quantities to 100, step text to 2,000, and image URLs to 500. Nutrition (`calories`, `protein`, `carbohydrates`, `fiber`, `fat`, each for the whole dish) and preparation time accept whole numbers from 0 to 2,147,483,647 or explicit null; booleans and fractional values are rejected. Checked and favorite states require JSON booleans.
+
+A recipe has at most 100 ingredients and 100 steps, a shopping list at most 500 items; {doc}`json` lists the limits of one import. One account holds at most 2,000 recipes with 50,000 ingredients and steps together, 1,000 shopping lists with about 50,000 items together, 5,000 saved articles and 50 departments. Input over a limit gets HTTP 400 with the code `limit_reached`, and nothing is stored. At 5,000 saved articles, new items are still added to lists but no longer remembered as articles.
 
 Recipe PATCH operations lock the current owned record and write only supplied fields. An intervening update to another field is retained even when the PATCH serializer was initialized with an older object. Supplied child arrays still replace their collection atomically; an empty array intentionally clears it.
 

@@ -1,0 +1,28 @@
+name: Idea or feature request
+description: Suggest something Mampio could do better or new.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Issues are public.** Do not include personal data, API tokens, passwords, or recipes and lists you
+        want to keep private.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: Describe the situation and what is missing or cumbersome today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How could Mampio help? Sketches and examples are welcome.
+  - type: checkboxes
+    id: public
+    attributes:
+      label: Public issue
+      options:
+        - label: This issue contains no personal data, tokens, passwords or private recipes.
+          required: true

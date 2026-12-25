@@ -23,17 +23,21 @@ def test_recipe_detail_can_plan_a_recipe_using_a_date_modal(authenticated_page, 
     if width < 768:
         # Phones leave the PDF action out of the bar.
         expect(pdf).to_be_hidden()
+    elif width >= 992:
+        # From 992 px the actions are the side bar: one column beside the recipe.
+        assert pdf.bounding_box()["y"] > shopping.bounding_box()["y"]
+        header = page.locator("main header").first.bounding_box()
+        assert actions_box["x"] >= header["x"] + header["width"]
     else:
         assert pdf.bounding_box()["x"] > shopping.bounding_box()["x"]
+    if width >= 768:
         expect(pdf.locator("span:visible")).to_have_count(1)
     for action in (trigger, shopping):
         expect(action.locator("span:visible")).to_have_count(1)
-    # The actions stay fixed to the bottom of the screen: a full-width bar on phones, a centred pill on wide screens.
-    assert abs(actions_box["y"] + actions_box["height"] - 844) <= 1 if width < 768 else 844 - actions_box["y"] - actions_box["height"] > 8
     if width < 768:
+        # A full-width bar fixed to the bottom of the screen.
+        assert abs(actions_box["y"] + actions_box["height"] - 844) <= 1
         assert actions_box["width"] >= width - 1
-    else:
-        assert abs(actions_box["x"] + actions_box["width"] / 2 - width / 2) <= 1
     page.mouse.wheel(0, 2000)
     expect(actions).to_be_in_viewport()
     trigger.click()
@@ -153,5 +157,6 @@ def test_the_last_step_is_not_hidden_behind_the_actions(authenticated_page, user
     expect(last).to_be_in_viewport()
     actions = page.locator("#recipe-actions").bounding_box()
     step = last.bounding_box()
-    assert step["y"] + step["height"] <= actions["y"]
+    # Below md the actions are fixed at the bottom; from md they are a row that scrolled away above.
+    assert step["y"] + step["height"] <= actions["y"] or actions["y"] + actions["height"] <= step["y"]
 

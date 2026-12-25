@@ -1,12 +1,12 @@
 [project]
 name = "mampio"
-version = "0.7.0"
+version = "0.8.0"
 description = "A simple, private shopping list application."
 readme = "README.md"
 requires-python = ">=3.15"
 dependencies = [
   "Django>=6.1,<6.2",
-  "django-allauth[socialaccount]>=65.23,<66",
+  "django-allauth[socialaccount,mfa]>=65.23,<66",
   "djangorestframework>=3.18.3,<3.19",
   "drf-spectacular[sidecar]>=0.30,<0.31",
   "gunicorn>=27.0.1,<28",
@@ -14,6 +14,7 @@ dependencies = [
   "pillow>=13,<14",
   "psycopg[binary]>=3.2,<4",
   "reportlab>=5.1.2,<6",
+  "sentry-sdk[django]>=2.78,<3",
 ]
 
 [dependency-groups]
@@ -43,6 +44,7 @@ testpaths = ["src", "e2e"]
 addopts = ["-n", "auto"]
 markers = [
   "e2e: browser-based end-to-end tests",
+  "quiet_passkey_upgrade: let the browser test keep the quiet passkey upgrade after a password sign-in",
 ]
 
 [tool.coverage.run]

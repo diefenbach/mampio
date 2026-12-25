@@ -6,12 +6,42 @@ const recipeDataById = new Map(
     ([id, recipe]) => [
       id,
       {
-        text: recipe.text.toLocaleLowerCase(),
+        title: recipe.text.toLocaleLowerCase(),
+        description: recipe.description.toLocaleLowerCase(),
+        ingredients: recipe.ingredients,
         pictureUrl: recipe.picture_url,
       },
     ],
   ),
 );
+
+// Mirrors services.search_recipes, the source of truth for recipe search: every word must appear in the title,
+// the description or an ingredient name. Returns null for no match, else the ingredient names that
+// matched words missing from the title (empty when the title alone explains the match).
+function matchRecipe(recipe, terms) {
+  const hits = [];
+  for (const term of terms) {
+    if (recipe.title.includes(term)) continue;
+    const ingredients = recipe.ingredients.filter((name) =>
+      name.toLocaleLowerCase().includes(term),
+    );
+    if (!ingredients.length && !recipe.description.includes(term)) return null;
+    hits.push(...ingredients.filter((name) => !hits.includes(name)));
+  }
+  return hits;
+}
+
+// A meal row swapped in later can offer a recipe created after the page loaded; it is found by its title only.
+function recipeDataFor(option) {
+  return (
+    recipeDataById.get(option.value) ?? {
+      title: option.textContent.toLocaleLowerCase(),
+      description: "",
+      ingredients: [],
+      pictureUrl: "",
+    }
+  );
+}
 
 function enhanceRecipeField(field) {
   const select = field.querySelector("select");
@@ -41,9 +71,11 @@ function enhanceRecipeField(field) {
 
   function show() {
     const terms = input.value.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    const ingredientHits = new Map();
     const matches = findSuggestions(recipes, (option) => {
-      const text = recipeDataById.get(option.value).text;
-      return terms.every((term) => text.includes(term));
+      const hits = matchRecipe(recipeDataFor(option), terms);
+      if (hits) ingredientHits.set(option.value, hits);
+      return hits !== null;
     });
     active = -1;
     input.removeAttribute("aria-activedescendant");
@@ -71,10 +103,17 @@ function enhanceRecipeField(field) {
           },
           { once: true },
         );
-        picture.src = recipeDataById.get(option.value).pictureUrl || placeholderPicture;
+        picture.src = recipeDataFor(option).pictureUrl || placeholderPicture;
         const title = document.createElement("span");
         title.className = "recipe-suggestion-title";
         title.textContent = option.textContent;
+        const hits = ingredientHits.get(option.value);
+        if (hits.length) {
+          const ingredients = document.createElement("small");
+          ingredients.className = "recipe-suggestion-ingredients";
+          ingredients.textContent = hits.join(", ");
+          title.append(ingredients);
+        }
         button.append(picture, title);
         button.addEventListener("mousedown", (event) => event.preventDefault());
         button.addEventListener("click", () => choose(option.value));

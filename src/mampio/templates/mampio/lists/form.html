@@ -1,18 +1,22 @@
 {% extends "mampio/base.html" %}
-{% load i18n list_icons %}
+{% load i18n list_icons static %}
 {% block content %}
 <div class="row justify-content-center">
-  <div class="col-md-7">
+  <div class="col-12 col-md-7 col-lg-12 col-xl-9 editor-with-side">
+    <a class="btn btn-outline-secondary btn-sm list-back-button mb-3" data-editor-cancel href="{{ cancel_url }}" aria-label="{% translate 'Back' %}">
+      <i class="bi bi-arrow-left" aria-hidden="true"></i>
+      <span class="d-none d-md-inline">{% translate "Back" %}</span>
+    </a>
     <h1 class="h2 mb-4">{% if object %}{% translate "Edit list" %}{% else %}{% translate "New list" %}{% endif %}</h1>
-    <form method="post" class="card shadow-sm">
+    <form id="list-create-form" data-editor-form data-bound="{{ form.is_bound|yesno:'true,false' }}" data-discard-message="{% translate 'Discard what you entered?' %}" method="post" class="card shadow-sm">
       <div class="card-body">
         {% csrf_token %}
         {% include "mampio/components/list_form_fields.html" %}
       </div>
-      <div class="card-footer bg-white d-flex gap-2">
-        <button class="btn btn-primary" aria-label="{% translate 'Save' %}">
+      <div class="card-footer bg-white d-flex gap-2 editor-static-actions">
+        <button class="btn btn-primary" aria-label="{% translate 'Create' %}">
           <i class="bi bi-check-lg" aria-hidden="true"></i>
-          <span class="d-none d-md-inline">{% translate "Save" %}</span>
+          <span class="d-none d-md-inline">{% translate "Create" %}</span>
         </button>
         <a class="btn btn-outline-secondary" href="{{ cancel_url }}" aria-label="{% translate 'Cancel' %}">
           <i class="bi bi-x-lg" aria-hidden="true"></i>
@@ -20,6 +24,9 @@
         </a>
       </div>
     </form>
+    {% translate "Create" as save_label %}
+    {% include "mampio/components/editor_side_actions.html" with form_id="list-create-form" %}
   </div>
 </div>
 {% endblock %}
+{% block scripts %}<script type="module" src="{% static 'mampio/editor-changes.js' %}"></script>{% endblock %}

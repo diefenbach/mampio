@@ -49,10 +49,10 @@ def test_a_dropped_image_is_previewed_and_uploaded_with_the_new_recipe(authentic
     expect(zone.locator("[data-image-preview-name]")).to_have_text("dropped.png")
     expect(zone.get_by_text("Drag an image here or choose one")).to_be_hidden()
     page.get_by_label("Title", exact=True).fill("Dropped soup")
-    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("button", name="Create", exact=True).click()
     expect(page.get_by_role("heading", name="Dropped soup", exact=True)).to_be_visible()
     recipe = Recipe.objects.get(user=user, title="Dropped soup")
-    assert recipe.image.name.startswith("recipes/dropped")
+    assert recipe.image.name.endswith(".webp")
 
 
 def test_dropping_something_other_than_an_image_changes_nothing(authenticated_page, live_server):
@@ -82,7 +82,7 @@ def test_a_chosen_image_can_be_removed_before_saving(authenticated_page, user, l
     expect(field).to_be_focused()
     assert field.evaluate("input => input.files.length") == 0
     page.get_by_label("Title", exact=True).fill("Plain soup")
-    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("button", name="Create", exact=True).click()
     expect(page.get_by_role("heading", name="Plain soup", exact=True)).to_be_visible()
     assert not Recipe.objects.get(user=user, title="Plain soup").image
 
@@ -101,9 +101,9 @@ def test_the_editor_replaces_the_current_image(authenticated_page, user, live_se
     expect(zone.get_by_text("Current image")).to_be_hidden()
     expect(zone.locator("[data-image-preview-name]")).to_have_text("new.png")
     page.get_by_role("button", name="Save", exact=True).first.click()
-    expect(page.locator(".recipe-picture")).to_have_attribute("src", re.compile(r"^/media/recipes/new"))
+    expect(page.locator(".recipe-picture")).to_have_attribute("src", re.compile(r"^/media/recipes/[0-9a-f]{32}\.webp$"))
     recipe.refresh_from_db()
-    assert recipe.image.name.startswith("recipes/new")
+    assert recipe.image and recipe.image.name != old
     assert not recipe.image.storage.exists(old)
 
 
@@ -155,7 +155,7 @@ def test_without_javascript_the_plain_file_input_and_url_are_shown(browser, live
     page.goto(f"{live_server.url}/accounts/login/")
     page.get_by_label("Email").fill(user.email)
     page.get_by_label("Password").fill("test-password")
-    page.get_by_role("button", name="Sign in").click()
+    page.get_by_role("button", name="Sign in", exact=True).click()
     page.goto(f"{live_server.url}/recipes/new/")
 
     field = page.get_by_label("Image", exact=True)

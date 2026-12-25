@@ -2,15 +2,88 @@
 
 A second process of the same image serves streamable HTTP at `/mcp` on port `8001`. It uses the shared database and `mampio/services.py`. It does not call the HTTP API.
 
-Tools have no user argument. Records belong to the owner of the DRF token in `Authorization: Bearer <token>`.
+Tools have no user argument. Records belong to the owner of the DRF token in `Authorization: Bearer <token>`. Users create the token themselves under **Settings → API & assistants**; **Help → Connect an AI assistant** shows how to connect each client (see {doc}`usage`).
 
-Every REST business action has an MCP equivalent, currently 37 tools in total. The route-to-tool mapping is checked automatically by tests, so adding a REST action without its MCP counterpart fails the parity check. Swagger/OpenAPI documentation and HTTP-specific methods are transport facilities rather than additional business tools.
+Every request to `/mcp` needs a valid token, also `initialize` and `tools/list`. Without one, or with an unknown or replaced token, the server answers `401 Unauthorized` with `WWW-Authenticate: Bearer` and a JSON body whose `error_description` says what is missing. This is how clients notice that Mampio needs a key. Mampio has no OAuth sign-in and announces none: the header has no `resource_metadata`, and the `/.well-known/oauth-*` addresses answer 404. See {doc}`adr/0018-mcp-answers-401-without-a-token`.
+
+## Connecting a client
+
+The help page of the web app shows each of these with the real server URL and, once revealed, the token filled in. In production the URL is `https://app.mampio.com/mcp`.
+
+**Claude (web, desktop & phone)**: add Mampio as a [custom connector](https://claude.com/docs/connectors/custom/add-unlisted), on claude.ai in the browser or in the Claude app on the computer or phone (step-by-step guide: <https://mampio.com/help/claude.html>):
+
+1. Open **Settings → Plugins** (or **Connectors**) **→ +** and choose **Add custom connector**.
+2. Enter the server URL `https://app.mampio.com/mcp` and continue. If the name is not filled in, enter **Mampio**.
+3. Under **Authentication**, choose **API key** if it is not selected yet; **No sign-in** and **OAuth** do not work with Mampio. Paste only the token, without `Bearer`, and leave **Send as** at **Authorization: Bearer**.
+4. Choose **Add**.
+
+The connector belongs to the Claude account, so it is added once and then works in the Claude web, desktop and phone apps. Claude's Free plan allows one custom connector. Claude connects from Anthropic's servers, so this works only with a server on the public internet, not with a local one.
+
+**Claude Code**, once in a terminal:
+
+```sh
+claude mcp add --transport http mampio https://app.mampio.com/mcp --header "Authorization: Bearer <token>"
+```
+
+**Codex** (CLI and IDE extension) reads the token from an environment variable:
+
+```sh
+export MAMPIO_TOKEN=<token>
+codex mcp add mampio --url https://app.mampio.com/mcp --bearer-token-env-var MAMPIO_TOKEN
+```
+
+The command writes this block to `~/.codex/config.toml`, which can also be added by hand:
+
+```toml
+[mcp_servers.mampio]
+url = "https://app.mampio.com/mcp"
+bearer_token_env_var = "MAMPIO_TOKEN"
+```
+
+**ChatGPT** connectors cannot send a Bearer header; use a private custom GPT with an action on the REST API instead (see {doc}`api`, section ChatGPT actions).
+
+**Other clients** that speak streamable HTTP and accept a JSON configuration:
+
+```json
+{
+  "mcpServers": {
+    "mampio": {
+      "type": "http",
+      "url": "https://app.mampio.com/mcp",
+      "headers": {"Authorization": "Bearer <token>"}
+    }
+  }
+}
+```
+
+Every REST business action has an MCP equivalent, currently 40 tools in total; `generate_recipe_image` is the one business tool without a REST route. The route-to-tool mapping is checked automatically by tests, so adding a REST action without its MCP counterpart fails the parity check. Swagger/OpenAPI documentation and HTTP-specific methods are transport facilities rather than additional business tools.
 
 ## Shared contract
 
 The REST and MCP adapters share business validation, partial recipe updates and public record projections. Tool argument schemas reject unknown fields. Names/titles and ingredient/step content must contain non-whitespace text. Descriptions are limited to 5,000 characters; nutrition/preparation values are null or whole numbers from 0 to 2,147,483,647. Boolean flags require actual JSON booleans. See {doc}`api` for the full shared input, metadata and error contract.
 
 Record responses include positions and timestamps; recipe children include IDs and positions, and recipe responses expose only the selected `picture_url`. External `image_url` remains accepted as input for creation, editing and imports, but is not returned: Mampio downloads it once and stores it, and `picture_url` points to the stored file. When the download fails, the tool still succeeds and the recipe response carries `image_download_error`. Item responses use the same shape across listing, addition, update and checked-state tools. Business errors carry stable JSON `code` and `message` fields. Existing human-readable messages remain in those errors. Each registered MCP call closes its worker's database connections after returning or failing.
+
+## Pictures
+
+`get_recipe` and `generate_recipe_image` return two content blocks when the recipe has a picture: the recipe as JSON text, as always the first block, and the stored picture as MCP image content (`image/webp`, at most 600 px per side). The assistant thus sees the user's own photo; whether it also shows it to the user is up to the client. The picture is this small on purpose: Claude takes results above about 150,000 characters out of the chat. The stored picture stays larger. Without a picture, or when its file cannot be read (logged on the server), only the text block is returned. `list_recipes` returns no images. The server instructions ask assistants to show a recipe with this picture and the card below, not with pictures from the web, and to offer `generate_recipe_image` when there is none.
+
+`generate_recipe_image` has Google's Gemini model make a photo from the recipe's title and ingredient names, usually within ten seconds. The server instructions ask assistants to call it right after `create_recipe` when the user provided no picture. It replaces an earlier generated picture, but never the user's own: remove that first with `clear_recipe_image`. Each user can generate up to 3 pictures a day by default (the operator can change this for each user) and all users together 50 (days in Europe/Berlin); a failed attempt does not count. Over a limit, without `GEMINI_API_KEY` on the server, and when Gemini fails, the tool returns an error with a readable `message` (a different one for a user whose limit is 0, for the user's own limit and for the total) and the recipe stays unchanged.
+
+## Recipe card in the chat
+
+`get_recipe` and `generate_recipe_image` show their result as a card in the chat: the picture, title, servings, preparation time and ingredients, and a button that opens the recipe in Mampio. This is an [MCP App](https://modelcontextprotocol.io/extensions/apps/overview): both tools name the resource `ui://mampio/recipe-card.html` in `_meta.ui.resourceUri`, and the client draws that page (`src/mampio/mcp_recipe_card.html`) in a sandboxed frame and hands it the tool result.
+
+- **Where it appears:** in clients that support MCP Apps, among them Claude on the web, on the desktop and in the phone apps. Claude Code, Codex and other clients without that support ignore the metadata; the tool result itself is the same for every client.
+- **Data:** the page is the same for everyone and contains no user data. It shows what the tool returned, picture included, and sends nothing anywhere. The one outside address it may load from is `https://app.mampio.com`, for the picture when a client leaves it out of the result.
+- **Language:** German when the client reports a German locale (or, without one, the browser does), otherwise English. The texts are in the page itself, not in `django.po`, because the client loads the page without knowing the Mampio user.
+- **Errors:** when the tool fails, the card shows the error's `message`.
+
+See {doc}`adr/0015-recipe-card-in-the-chat-with-mcp-apps` for the reasons.
+
+## Rate limits
+
+Every tool call counts against the token owner's limits, the same as for the REST API: at most **120 calls per minute** and **5,000 per day**. Imports (30 per hour) and pictures (100 per hour) have limits of their own. A call over a limit fails with the tool error `Too many requests, try again in N seconds.` and changes nothing; wait that long, then retry. The MCP server counts on its own, separately from the REST API, and a restart resets the counts. See {doc}`api` for the HTTP behaviour.
 
 ## Collection queries
 
@@ -31,7 +104,7 @@ The checked-state convenience tool and general item update use the same service 
 | `list_shopping_lists` | Read the token owner's lists and items. |
 | `list_recipes` | Read the token owner's recipes, ingredients, and steps. |
 | `list_shopping_items` | Read entries across all owned shopping lists, including their list IDs. |
-| `get_recipe` | Read one owned `recipe_id`, including ingredients, steps, nutrition (`calories`, `protein`, `carbohydrates`, `fiber`, `fat`) and metadata. |
+| `get_recipe` | Read one owned `recipe_id`, including ingredients, steps, nutrition (`calories`, `protein`, `carbohydrates`, `fiber`, `fat`) and metadata, plus its picture as an image (see [Pictures](#pictures)). |
 | `get_shopping_list` | Read one existing owned `list_id`, including items. Never creates a list. |
 | `get_shopping_item` | Read one owned list entry by `item_id`. |
 | `get_article` | Read one owned saved article by `article_id`. |
@@ -56,6 +129,7 @@ The checked-state convenience tool and general item update use the same service 
 | `update_article` | Edit an owned `article_id` using `changes` (`name`, `department`). Existing shopping-list entries are preserved. |
 | `update_department` | Rename an owned `department_id` using `changes: {"name": "..."}`. Its stable code and references are preserved. |
 | `set_recipe_image` | Set the picture of an owned `recipe_id` from `image_base64`: the plain base64 of a JPEG, PNG, WebP or GIF file (no `data:` prefix, no line breaks), at most 5 MB decoded. Use it for files and generated images without a public URL. Re-encoded as WebP of at most 1600 px; replaces the current picture and keeps `image_url`. Invalid base64, too large data and non-images return an error. |
+| `generate_recipe_image` | Generate an AI photo of the dish for an owned `recipe_id` and store it as its picture (see [Pictures](#pictures)). Returns the recipe and the picture. |
 | `clear_recipe_image` | Remove the picture of an owned `recipe_id` (uploaded or downloaded). `image_url` is kept. |
 | `set_recipe_favorite` | Set `is_favorite` to `true` or `false` for an owned `recipe_id` or unique `recipe_title`. |
 | `set_item_checked` | Set checked state by owned `item_id` (preferred), or an unambiguous `name` and optional `list_id`. Duplicate names are rejected. `checked` defaults to `true`. |

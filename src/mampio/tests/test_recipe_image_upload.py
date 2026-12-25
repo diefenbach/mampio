@@ -17,14 +17,15 @@ from django.test.client import BOUNDARY, MULTIPART_CONTENT, encode_multipart
 from django.urls import reverse
 from mcp.server.mcpserver.exceptions import ToolError
 from PIL import Image
-from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
 from mampio import mcp_server as server
 from mampio.models import Recipe
 from mampio.services import create_recipe
 from mampio.tests.language import browser_language
+from mampio.tests.mcp_client import mcp_http_client, post_rpc
 from mampio.tests.test_mcp import authorization_context
+from mampio.tests.tokens import token_for
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -51,7 +52,7 @@ def stored_image(recipe: Recipe) -> Image.Image:
 def api(user):
     """An API client authenticated as `user` with a Bearer token."""
     client = APIClient()
-    client.credentials(HTTP_AUTHORIZATION=f"Bearer {Token.objects.create(user=user).key}")
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {token_for(user).key}")
     return client
 
 
@@ -63,7 +64,7 @@ def put_image(client: APIClient, recipe_id: int, data: bytes, name: str = "photo
 
 def call_tool(user, tool: str, arguments: dict):
     """Call an MCP tool as `user`."""
-    ctx = authorization_context(Token.objects.get_or_create(user=user)[0])
+    ctx = authorization_context(token_for(user))
     return async_to_sync(server.mcp._tool_manager.call_tool)(tool, arguments, ctx)
 
 
@@ -125,7 +126,7 @@ def test_the_api_deletes_the_image_and_its_file(api, user):
 @pytest.mark.parametrize("method", ["put", "delete"])
 def test_the_api_treats_another_users_recipe_as_missing(api, user, other_user, method):
     foreign = create_recipe(other_user, title="Private")
-    put_image(APIClient(headers={"Authorization": f"Bearer {Token.objects.create(user=other_user).key}"}),
+    put_image(APIClient(headers={"Authorization": f"Bearer {token_for(other_user).key}"}),
               foreign.pk, picture())
     foreign.refresh_from_db()
     stored = foreign.image.name
@@ -163,7 +164,7 @@ def test_the_api_refuses_non_images_and_too_large_files_and_keeps_the_old_image(
 
 def test_the_api_answers_a_non_image_in_german(client, user):
     recipe = create_recipe(user, title="Suppe")
-    token = Token.objects.create(user=user)
+    token = token_for(user)
 
     with browser_language(client, "de"):
         response = client.put(
@@ -288,3 +289,19 @@ def test_mcp_treats_another_users_recipe_as_missing(user, other_user, tool):
     foreign.refresh_from_db()
     assert foreign.image.name == stored
     assert default_storage.exists(stored)
+
+
+@pytest.mark.parametrize("size, status", [(TOO_LARGE - 1, 200), (2 * TOO_LARGE, 413)], ids=["5 MB", "10 MB"])
+def test_the_mcp_server_accepts_a_request_with_a_picture_of_5_mb_but_not_any_size(user, size, status):
+    """Base64 makes the picture a third larger, and the MCP library's own limit is 4 MiB per request."""
+    recipe = create_recipe(user, title="Soup")
+    data = picture().ljust(size, b"\0")
+    arguments = {"recipe_id": recipe.pk, "image_base64": base64.b64encode(data).decode()}
+
+    with mcp_http_client() as client:
+        response = post_rpc(client, "tools/call", {"name": "set_recipe_image", "arguments": arguments},
+                            authorization=f"Bearer {token_for(user).key}")
+
+    recipe.refresh_from_db()
+    assert response.status_code == status
+    assert bool(recipe.image) is (status == 200)

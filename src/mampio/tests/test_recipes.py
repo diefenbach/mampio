@@ -8,10 +8,10 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
-from rest_framework.authtoken.models import Token
 from mampio.models import Recipe, ShoppingList
 from mampio.services import add_recipe_ingredients_to_list, create_recipe, reorder_recipes
 from mampio.tests.language import browser_language
+from mampio.tests.tokens import token_for
 
 
 EMPTY_EDITOR_LINES = {"ingredients-TOTAL_FORMS": "0", "ingredients-INITIAL_FORMS": "0", "steps-TOTAL_FORMS": "0", "steps-INITIAL_FORMS": "0"}
@@ -353,7 +353,7 @@ def test_recipe_json_import_accepts_an_image_url(client, user):
 
 @pytest.mark.django_db(transaction=True)
 def test_api_recipes_stay_with_the_token_owner(client, user, other_user, image_server):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     headers = {"HTTP_AUTHORIZATION": f"Bearer {token.key}"}
     created = client.post(
         reverse("recipe-list"),
@@ -384,7 +384,7 @@ def test_api_recipes_stay_with_the_token_owner(client, user, other_user, image_s
     assert [(line["name"], line["quantity"]) for line in body["ingredients"]] == [("Flour", "200 g"), ("Eggs", "2")]
     assert Recipe.objects.get(pk=body["id"]).user == user
 
-    hidden = client.get(reverse("recipe-list"), HTTP_AUTHORIZATION=f"Bearer {Token.objects.create(user=other_user).key}")
+    hidden = client.get(reverse("recipe-list"), HTTP_AUTHORIZATION=f"Bearer {token_for(other_user).key}")
     assert hidden.json() == []
 
     imported = client.post(
@@ -462,8 +462,8 @@ def test_recipe_add_to_list_form_uses_bootstrap_fields(client, user):
 @pytest.mark.django_db
 def test_api_hides_a_foreign_recipe_and_can_reorder_steps(client, user, other_user):
     recipe = create_recipe(user, title="Pancakes", steps=[{"text": "Mix"}, {"text": "Fry"}])
-    owner = Token.objects.create(user=user)
-    other = Token.objects.create(user=other_user)
+    owner = token_for(user)
+    other = token_for(other_user)
     detail = reverse("recipe-detail", args=[recipe.pk])
 
     assert client.get(detail, HTTP_AUTHORIZATION=f"Bearer {other.key}").status_code == 404
@@ -504,7 +504,8 @@ def test_recipe_detail_offers_pdf_download(client, user):
 
     assert 'aria-label="Recipe actions"' in content
     assert 'id="recipe-actions"' in content
-    assert content.index('id="recipe-actions"') < content.index('<header')
+    # Under the header with the picture, above the ingredients (phones pin it to the bottom of the screen).
+    assert content.index('<header') < content.index('id="recipe-actions"') < content.index('id="ingredients-section"')
     assert 'aria-label="Download PDF"' in content
     assert reverse("mampio:recipe-pdf", args=[recipe.pk]) in content
     assert 'class="bi bi-file-earmark-pdf"' in content

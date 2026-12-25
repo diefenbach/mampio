@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Mampio</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --paper: light-dark(#fffdfb, #2f302b);
+    --cream: light-dark(#fbf6ef, #3a3c35);
+    --ink: light-dark(#3e4a38, #f3f1ea);
+    --muted: light-dark(#66705f, #b9beb0);
+    --heading: light-dark(#5c7354, #b9cfae);
+    --line: light-dark(rgba(125, 148, 116, .28), rgba(185, 207, 174, .2));
+    --button: light-dark(#5c7354, #b9cfae);
+    --button-ink: light-dark(#fff, #23281f);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: transparent; }
+  body { padding: 1px; color: var(--ink); font: 16px/1.4 var(--font-sans, system-ui, sans-serif); }
+  .card { max-width: 640px; margin: 0 auto; overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: var(--paper); }
+  .picture { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: var(--cream); }
+  .body { padding: 18px 20px 20px; }
+  h1 { margin: 0; color: var(--heading); font: 600 24px/1.2 Fraunces, Georgia, serif; overflow-wrap: anywhere; }
+  .facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+  .facts li { padding: 4px 12px; border-radius: 99px; background: var(--cream); color: var(--muted); font-size: 14px; }
+  .ingredients { margin: 14px 0 0; padding: 0; list-style: none; }
+  .ingredients li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .ingredients li:last-child { border-bottom: 0; }
+  .ingredients span { min-width: 0; overflow-wrap: anywhere; }
+  .quantity { flex: 0 1 auto; max-width: 50%; color: var(--muted); text-align: right; }
+  .actions { display: grid; gap: 8px; margin-top: 14px; }
+  .actions > * { display: flex; align-items: center; justify-content: center; min-height: 46px; padding: 8px 18px; border: 0; border-radius: 99px; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+  .open { background: var(--button); color: var(--button-ink); }
+  .more { background: var(--cream); color: var(--ink); }
+  :focus-visible { outline: 3px solid var(--heading); outline-offset: 2px; }
+  .message { margin: 0; color: var(--muted); }
+  .link { margin: 10px 0 0; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; user-select: all; }
+  .bone { border-radius: 10px; background: var(--cream); animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .45; } }
+  @media (prefers-reduced-motion: reduce) { .bone { animation: none; } }
+</style>
+</head>
+<body>
+<article class="card" id="card" aria-busy="true">
+  <div id="loading">
+    <div class="picture bone"></div>
+    <div class="body">
+      <div class="bone" style="width:65%;height:28px"></div>
+      <div class="bone" style="width:40%;height:26px;margin-top:12px"></div>
+      <div class="bone" style="height:90px;margin-top:14px"></div>
+    </div>
+  </div>
+  <div id="recipe" hidden>
+    <img class="picture" id="picture" alt="" hidden>
+    <div class="body">
+      <h1 id="title" hidden></h1>
+      <p class="message" id="message" hidden></p>
+      <ul class="facts" id="facts" hidden></ul>
+      <ul class="ingredients" id="ingredients" hidden></ul>
+      <div class="actions">
+        <button class="more" id="more" type="button" hidden></button>
+        <a class="open" id="open" target="_blank" rel="noopener"></a>
+      </div>
+      <p class="link" id="link" hidden></p>
+    </div>
+  </div>
+</article>
+<script>
+(() => {
+  "use strict";
+  // Speaks the MCP Apps protocol (JSON-RPC over postMessage) directly: the SDK bundle would be many times this file.
+  const APP_URL = "https://app.mampio.com";
+  const SHOWN_INGREDIENTS = 8;
+  const TEXTS = {
+    en: { open: "Open in Mampio", servings: (n) => n === 1 ? "1 serving" : `${n} servings`, minutes: (n) => `${n} min`,
+          more: (n) => `Show all ${n} ingredients`, failed: "The recipe could not be shown here.", cancelled: "Cancelled." },
+    de: { open: "In Mampio öffnen", servings: (n) => n === 1 ? "1 Portion" : `${n} Portionen`, minutes: (n) => `${n} Min.`,
+          more: (n) => `Alle ${n} Zutaten zeigen`, failed: "Das Rezept kann hier nicht angezeigt werden.", cancelled: "Abgebrochen." },
+  };
+  const $ = (id) => document.getElementById(id);
+  const root = document.documentElement;
+  const pending = new Map();
+  let texts = TEXTS.en;
+  let nextId = 1;
+  let recipeId = null;
+  let render = () => {};
+
+  const post = (message) => window.parent.postMessage({ jsonrpc: "2.0", ...message }, "*");
+  const request = (method, params) => new Promise((resolve, reject) => {
+    const id = nextId++;
+    pending.set(id, { resolve, reject });
+    post({ id, method, params });
+  });
+
+  function applyContext(context = {}) {
+    if (context.theme) root.style.colorScheme = context.theme;
+    const font = context.styles?.variables?.["--font-sans"];
+    if (font) root.style.setProperty("--font-sans", font);
+    const inset = context.safeAreaInsets;
+    if (inset) document.body.style.padding = ["top", "right", "bottom", "left"].map((side) => `${Math.max(1, inset[side] || 0)}px`).join(" ");
+    if (context.locale) setLanguage(context.locale);
+  }
+
+  function setLanguage(locale) {
+    const language = locale.toLowerCase().startsWith("de") ? "de" : "en";
+    root.lang = language;
+    texts = TEXTS[language];
+    render();
+  }
+
+  const reveal = (element, visible) => { element.hidden = !visible; };
+  const element = (tag, text, className = "") => Object.assign(document.createElement(tag), { textContent: text, className });
+
+  function showCard() {
+    const url = recipeId ? `${APP_URL}/recipes/${recipeId}/` : `${APP_URL}/recipes/`;
+    $("open").href = url;
+    $("open").textContent = texts.open;
+    $("link").textContent = url;
+    $("card").setAttribute("aria-busy", "false");
+    reveal($("loading"), false);
+    reveal($("recipe"), true);
+  }
+
+  function showRecipe(recipe, source) {
+    const picture = $("picture");
+    if (source && picture.getAttribute("src") !== source) {
+      picture.onerror = () => reveal(picture, false);
+      picture.src = source;
+      picture.alt = recipe.title;
+      reveal(picture, true);
+    }
+    $("title").textContent = recipe.title;
+    reveal($("title"), true);
+    const facts = [recipe.servings && texts.servings(recipe.servings),
+                   recipe.preparation_minutes && texts.minutes(recipe.preparation_minutes)].filter(Boolean);
+    $("facts").replaceChildren(...facts.map((fact) => element("li", fact)));
+    reveal($("facts"), facts.length);
+    const lines = recipe.ingredients || [];
+    // One hidden line is not worth a button.
+    const shorten = !$("more").dataset.used && lines.length > SHOWN_INGREDIENTS + 1;
+    $("ingredients").replaceChildren(...lines.slice(0, shorten ? SHOWN_INGREDIENTS : lines.length).map((line) => {
+      const row = document.createElement("li");
+      row.append(element("span", line.name), element("span", line.quantity, "quantity"));
+      return row;
+    }));
+    reveal($("ingredients"), lines.length);
+    $("more").textContent = texts.more(lines.length);
+    reveal($("more"), shorten);
+    showCard();
+  }
+
+  function showMessage(text) {
+    $("message").textContent = text;
+    reveal($("message"), true);
+    showCard();
+  }
+
+  function readResult(result) {
+    const content = result.content || [];
+    let recipe = null;
+    try {
+      const text = content.find((block) => block.type === "text").text;
+      recipe = JSON.parse(text.slice(text.indexOf("{")));  // the server puts a sentence before the JSON of an error
+    } catch { /* not JSON, or a result the host moved out of the chat: shown as a message below */ }
+    if (result.isError || !recipe?.title) {
+      const detail = result.isError && recipe?.message;
+      render = () => showMessage(detail || texts.failed);
+    } else {
+      recipeId = recipe.id;
+      const image = content.find((block) => block.type === "image");
+      const source = image ? `data:${image.mimeType};base64,${image.data}`
+        : recipe.picture_url && new URL(recipe.picture_url, APP_URL).href;
+      render = () => showRecipe(recipe, source);
+    }
+    render();
+  }
+
+  const notifications = {
+    "ui/notifications/tool-input": (params) => { recipeId = params.arguments?.recipe_id ?? null; },
+    "ui/notifications/tool-result": readResult,
+    "ui/notifications/tool-cancelled": () => { render = () => showMessage(texts.cancelled); render(); },
+    "ui/notifications/host-context-changed": applyContext,
+  };
+
+  window.addEventListener("message", (event) => {
+    if (event.source !== window.parent || event.data?.jsonrpc !== "2.0") return;
+    const { id, method, params, result, error } = event.data;
+    if (method && id !== undefined) {
+      if (method === "ping" || method === "ui/resource-teardown") post({ id, result: {} });
+      else post({ id, error: { code: -32601, message: "Method not found" } });
+    } else if (method) {
+      notifications[method]?.(params || {});
+    } else if (pending.has(id)) {
+      const { resolve, reject } = pending.get(id);
+      pending.delete(id);
+      if (error) reject(new Error(error.message)); else resolve(result);
+    }
+  });
+
+  $("more").addEventListener("click", () => { $("more").dataset.used = "1"; render(); });
+  $("open").addEventListener("click", async (event) => {
+    event.preventDefault();
+    try {
+      const result = await request("ui/open-link", { url: $("open").href });
+      if (result?.isError) throw new Error("denied");
+    } catch {
+      reveal($("link"), true);  // the host refused: leave the address to copy
+    }
+  });
+
+  setLanguage(navigator.language || "en");
+  request("ui/initialize", {
+    protocolVersion: "2026-01-26",
+    appInfo: { name: "Mampio recipe card", version: "1.0.0" },
+    appCapabilities: { availableDisplayModes: ["inline"] },
+  }).then((result) => {
+    applyContext(result.hostContext);
+    post({ method: "ui/notifications/initialized", params: {} });
+    const sendSize = () => post({
+      method: "ui/notifications/size-changed",
+      params: { width: Math.ceil(window.innerWidth), height: Math.ceil(document.body.getBoundingClientRect().height) },
+    });
+    new ResizeObserver(sendSize).observe(document.body);
+    sendSize();
+  });
+})();
+</script>
+</body>
+</html>

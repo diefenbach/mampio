@@ -99,3 +99,41 @@ def test_production_logs_request_errors_with_traceback_to_stderr(monkeypatch, ca
     assert "Internal Server Error: /recipes/" in stderr
     assert "Traceback" in stderr and "RuntimeError: recipe exploded" in stderr
     assert "not shown" not in stderr
+
+
+def test_production_without_sentry_dsn_does_not_start_sentry(monkeypatch, mocker):
+    _production_environment(monkeypatch)
+    monkeypatch.delenv("SENTRY_DSN", raising=False)
+    init = mocker.patch("sentry_sdk.init")
+
+    importlib.reload(importlib.import_module("project.settings.production"))
+
+    init.assert_not_called()
+
+
+def test_production_with_sentry_dsn_reports_errors_without_personal_data(monkeypatch, mocker):
+    _production_environment(monkeypatch)
+    monkeypatch.setenv("SENTRY_DSN", "https://key@sentry.example.test/1")
+    monkeypatch.delenv("SENTRY_ENVIRONMENT", raising=False)
+    init = mocker.patch("sentry_sdk.init")
+
+    importlib.reload(importlib.import_module("project.settings.production"))
+
+    # import_module runs the module too when no earlier test imported it, so init may run twice.
+    init.assert_called()
+    options = init.call_args.kwargs
+    assert options["dsn"] == "https://key@sentry.example.test/1"
+    assert options["send_default_pii"] is False
+    assert options["environment"] == "production"
+    assert 0 < options["traces_sample_rate"] <= 0.1
+
+
+def test_production_sentry_environment_comes_from_the_environment(monkeypatch, mocker):
+    _production_environment(monkeypatch)
+    monkeypatch.setenv("SENTRY_DSN", "https://key@sentry.example.test/1")
+    monkeypatch.setenv("SENTRY_ENVIRONMENT", "staging")
+    init = mocker.patch("sentry_sdk.init")
+
+    importlib.reload(importlib.import_module("project.settings.production"))
+
+    assert init.call_args.kwargs["environment"] == "staging"

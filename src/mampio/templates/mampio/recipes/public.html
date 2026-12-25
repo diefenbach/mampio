@@ -1,0 +1,86 @@
+{% extends "mampio/base.html" %}
+{% load i18n static %}
+{% comment %}The public read-only page of a shared recipe (/r/<token>/). Shows only the recipe: nothing about its owner, no app navigation.{% endcomment %}
+{% block title %}{{ recipe.title }} · Mampio{% endblock %}
+{% block head %}
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="{{ recipe.description|default:recipe.title|truncatechars:160 }}">
+  <link rel="canonical" href="{{ page_url }}">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Mampio">
+  <meta property="og:title" content="{{ recipe.title }}">
+  <meta property="og:description" content="{{ recipe.description|default:_('A recipe on Mampio')|truncatechars:160 }}">
+  <meta property="og:url" content="{{ page_url }}">
+  <meta property="og:image" content="{{ share_image }}">
+  {% if not picture_url %}<meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">{% endif %}
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ recipe.title }}">
+  <meta name="twitter:description" content="{{ recipe.description|default:_('A recipe on Mampio')|truncatechars:160 }}">
+  <meta name="twitter:image" content="{{ share_image }}">
+{% endblock %}
+{% block navbar %}
+<nav class="navbar navbar-expand mb-4">
+  <div class="container">
+    <a class="navbar-brand" href="https://mampio.com/" aria-label="Mampio">
+      <img class="brand-mark" src="{% static 'mampio/logo.png' %}" alt="" width="512" height="512">
+      <span class="brand-word">Mampio</span>
+    </a>
+    <a class="btn btn-sm btn-primary ms-auto" href="{% url 'account_signup' %}">{% translate "Try Mampio free" %}</a>
+  </div>
+</nav>
+{% endblock %}
+{% block content %}
+<header class="list-detail-header card border-0 mb-4">
+  <div class="card-body p-4">
+    <h1 class="h2 mb-2">{{ recipe.title }}</h1>
+    {% if recipe.description %}<p class="mb-0">{{ recipe.description|linebreaksbr }}</p>{% endif %}
+  </div>
+  <div class="position-relative">
+    <img class="recipe-picture" src="{% if picture_url %}{{ picture_url }}{% else %}{% static 'mampio/recipe-placeholder.svg' %}{% endif %}" alt="">
+    {% if recipe.image_ai_generated %}<span class="ai-badge badge">{% translate "AI-generated" %}</span>{% endif %}
+  </div>
+  {% include "mampio/components/recipe_facts.html" with facts_class="card-body pt-3" %}
+</header>
+
+<section id="ingredients-section" class="card shadow-sm mb-4">
+  <div class="card-body">
+    <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mb-2">
+      <h2 class="h4 mb-0">{% translate "Ingredients" %}</h2>
+      {% if servings %}<span class="text-secondary">{% blocktranslate count servings=servings %}{{ servings }} serving{% plural %}{{ servings }} servings{% endblocktranslate %}</span>{% endif %}
+    </div>
+    {% if not ingredients %}<p class="text-secondary">{% translate "No ingredients yet." %}</p>{% endif %}
+    <div id="ingredients">
+      {% for line in ingredients %}
+        {% include "mampio/recipes/detail.html#read_line" with kind="ingredient" %}
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{% if step_lines %}
+<section class="card shadow-sm mb-4">
+  <div class="card-body">
+    <h2 class="h4">{% translate "Steps" %}</h2>
+    <div id="steps" style="--step-rows: {{ step_rows }}">
+      {% for line, needed in step_lines %}
+        {% include "mampio/recipes/detail.html#read_line" with kind="step" %}
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="public-recipe-cta card border-0 mb-4">
+  <div class="card-body p-4 text-center">
+    <img src="{% static 'mampio/logo.png' %}" alt="" width="56" height="56" class="mb-2">
+    <h2 class="h4">{% translate "Cook with Mampio" %}</h2>
+    <p class="text-secondary mb-3">{% translate "Save recipes, plan your week and turn them into shopping lists in one tap." %}</p>
+    <div class="d-flex flex-wrap gap-2 justify-content-center">
+      <a class="btn btn-primary" href="{% url 'account_signup' %}">{% translate "Sign up free" %}</a>
+      <a class="btn btn-outline-secondary" href="{% url 'account_login' %}">{% translate "Log in" %}</a>
+      <a class="btn btn-link" href="{% if LANGUAGE_CODE == 'de' %}https://mampio.com/de/{% else %}https://mampio.com/{% endif %}">{% translate "More about Mampio" %}</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

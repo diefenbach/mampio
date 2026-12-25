@@ -4,45 +4,57 @@ to the planner or a list.
 Every view requires a login and only finds the signed-in user's recipes.
 """
 
-import json
 from collections import Counter
-from typing import TypedDict
+from typing import Any, TypedDict
 from urllib.parse import urlencode
 
 from django import forms
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
-from django.db.models import Q
-from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
+from django.templatetags.static import static
 from django.urls import reverse
 from django.utils.text import slugify
 from django.utils.translation import gettext as _, ngettext
 from django.views import View
 from django.views.generic import CreateView, DeleteView
 
+from .authentication import signed_in_user
 from .forms import (
     AddRecipeToListForm, AddRecipeToPlannerForm, RecipeForm,
     RecipeIngredientEditorFormSet, RecipeStepEditorFormSet,
 )
 from .models import Recipe, RecipeIngredient, RecipeStep
+from .errors import RecordLimitError, TooManyRequestsError
 from .recipe_pdf import build_recipe_pdf
 from .views import save_form_fields
+from .workload import count_shared_page
 from .services import (
+    check_new_recipe,
+    check_recipe_lines_total,
     copy_recipe_to_list,
     delete_file_on_commit,
+    generate_recipe_image,
+    generated_pictures_left,
     match_step_ingredients,
+    public_picture_url,
     recipe_servings,
     scaled_ingredients,
+    search_recipes,
     ServiceError,
     reorder_recipes,
     set_meal_plan_recipe,
     set_owned_recipe_favorite,
+    share_recipe,
+    unshare_recipe,
     sync_recipe_image,
     week_start_for,
 )
+from .validation import NAME_LIMIT, parse_json
 
 
 class UserRecipeMixin(LoginRequiredMixin):
@@ -59,24 +71,28 @@ class RecipeListView(LoginRequiredMixin, View):
     """Show every recipe of the signed-in user."""
 
     def get(self, request):
-        """Show the user's recipes, filtered by every word of ?q= in title or description and by
-        ?favorites=1.
+        """Show the user's recipes, filtered by every word of ?q= in title, description, or an ingredient and by
+        ?favorites=1. A search is cut after NAME_LIMIT characters, because every word makes the query slower.
         """
-        search_query = request.GET.get("q", "").strip()
+        search_query = request.GET.get("q", "").strip()[:NAME_LIMIT]
         favorites_only = request.GET.get("favorites") == "1"
         recipes = Recipe.objects.filter(user=request.user).prefetch_related("ingredients")
-        for term in search_query.split():
-            recipes = recipes.filter(Q(title__icontains=term) | Q(description__icontains=term))
+        recipes = search_recipes(recipes, search_query)
         if favorites_only:
             recipes = recipes.filter(is_favorite=True)
+        # Only the live search swaps the results alone; other HTMX requests (such as the editor's redirect
+        # after saving) and history restores need the whole page.
+        live_search = (request.headers.get("HX-Target") == "recipe-results"
+                       and request.headers.get("HX-History-Restore-Request") != "true")
         return render(
             request,
-            "mampio/recipes/overview.html",
+            "mampio/recipes/overview.html#results" if live_search else "mampio/recipes/overview.html",
             {
                 "recipes": recipes,
                 "search_query": search_query,
                 "favorites_only": favorites_only,
                 "filters_active": bool(search_query or favorites_only),
+                "live_search": live_search,
                 "add_to_list_form": AddRecipeToListForm(user=request.user),
                 "add_to_planner_form": AddRecipeToPlannerForm(auto_id="planner_%s"),
             },
@@ -128,9 +144,9 @@ class RecipeReorderView(LoginRequiredMixin, View):
         input.
         """
         try:
-            payload = json.loads(request.body)
+            payload = parse_json(request.body)
             reorder_recipes(request.user, [int(value) for value in payload["recipe_ids"]])
-        except (ValueError, KeyError, TypeError, json.JSONDecodeError):
+        except (ValueError, KeyError, TypeError, OverflowError):  # int() of Infinity overflows
             return HttpResponseBadRequest(_("Invalid order."))
         return HttpResponse(status=204)
 
@@ -142,9 +158,19 @@ class RecipeCreateView(LoginRequiredMixin, CreateView):
     form_class = RecipeForm
     template_name = "mampio/recipes/form.html"
 
+    def get_form_kwargs(self) -> dict[str, Any]:
+        """Give the form a recipe that already has its owner, against whose limits an uploaded picture counts."""
+        return {**super().get_form_kwargs(), "instance": Recipe(user=signed_in_user(self.request))}
+
     def form_valid(self, form):
-        """Assign the new recipe to the user and confirm with a message."""
-        form.instance.user = self.request.user
+        """Save the new recipe and confirm with a message; a user at the recipe limit gets the form again with an
+        error.
+        """
+        try:
+            check_new_recipe(signed_in_user(self.request))
+        except RecordLimitError as error:
+            form.add_error("title", str(error))
+            return self.form_invalid(form)
         response = super().form_valid(form)
         messages.success(self.request, _("Recipe created."))
         assert self.object is not None, "saved by the create view"
@@ -186,12 +212,20 @@ class RecipeUpdateView(UserRecipeMixin, View):
         steps = RecipeStepEditorFormSet(request.POST, instance=recipe, prefix="steps")
         valid = [form.is_valid(), ingredients.is_valid(), steps.is_valid()]
         if all(valid):
+            try:
+                check_recipe_lines_total(signed_in_user(request), adding=ingredients.added_count() + steps.added_count())
+            except RecordLimitError as error:
+                form.add_error(None, str(error))
+                valid.append(False)
+        if all(valid):
             with transaction.atomic():
                 save_form_fields(form)
                 ingredients.save_ordered()
                 steps.save_ordered()
                 if previous_image.name != recipe.image.name:
                     delete_file_on_commit(previous_image)
+                    recipe.image_ai_generated = False
+                    recipe.save(update_fields=["image_ai_generated"])
                 sync_recipe_image(recipe, previous_url=previous_url, uploaded=bool(request.FILES.get("image")))
             messages.success(request, _("Recipe updated."))
             if recipe.image_download_error:
@@ -225,6 +259,7 @@ class RecipeUpdateView(UserRecipeMixin, View):
             "ingredient_formset": ingredients if ingredients is not None else RecipeIngredientEditorFormSet(instance=recipe, prefix="ingredients"),
             "step_formset": steps if steps is not None else RecipeStepEditorFormSet(instance=recipe, prefix="steps"),
             "cancel_url": self.return_url(request, recipe),
+            "articles": signed_in_user(request).articles.select_related("department"),
         }, status=status)
         response["X-Recipe-Editor"] = "true"
         return response
@@ -336,7 +371,8 @@ class RecipeDetailView(UserRecipeMixin, View):
         ingredients = list(recipe.ingredients.all())
         steps = list(recipe.steps.all())
         return {
-            "recipe": recipe,
+            **_share_context(request, recipe),
+            **_generate_picture_context(request, recipe),
             "servings": servings,
             "step_lines": list(zip(steps, _step_ingredients(ingredients, steps))),
             "step_rows": (len(steps) + 1) // 2,
@@ -350,6 +386,143 @@ class RecipeDetailView(UserRecipeMixin, View):
                 else AddRecipeToListForm(user=request.user, initial={"servings": servings})
             ),
         }
+
+
+# The share picture of recipes without their own: 1200x630, the size Open Graph previews show uncropped.
+SHARE_IMAGE = "mampio/share-image.png"
+
+
+def _share_image_url(request: HttpRequest, recipe: Recipe) -> str:
+    """Return the absolute URL of the recipe's public picture, or of the Mampio share picture when it has none."""
+    return request.build_absolute_uri(public_picture_url(recipe) or static(SHARE_IMAGE))
+
+
+class ShareLink(TypedDict):
+    """One button in the share dialog that opens a social network's share page."""
+
+    network: str
+    label: str
+    icon: str
+    url: str
+
+
+def _share_links(request: HttpRequest, recipe: Recipe, share_url: str) -> list[ShareLink]:
+    """Return the share pages of the social networks, prefilled with the public link, the title and the picture."""
+    title = recipe.title
+    return [
+        {"network": "facebook", "label": _("Share on Facebook"), "icon": "facebook",
+         "url": "https://www.facebook.com/sharer/sharer.php?" + urlencode({"u": share_url})},
+        {"network": "linkedin", "label": _("Share on LinkedIn"), "icon": "linkedin",
+         "url": "https://www.linkedin.com/sharing/share-offsite/?" + urlencode({"url": share_url})},
+        {"network": "x", "label": _("Share on X"), "icon": "twitter-x",
+         "url": "https://x.com/intent/post?" + urlencode({"url": share_url, "text": title})},
+        {"network": "whatsapp", "label": _("Share on WhatsApp"), "icon": "whatsapp",
+         "url": "https://wa.me/?" + urlencode({"text": f"{title} {share_url}"})},
+        {"network": "telegram", "label": _("Share on Telegram"), "icon": "telegram",
+         "url": "https://t.me/share/url?" + urlencode({"url": share_url, "text": title})},
+        {"network": "pinterest", "label": _("Share on Pinterest"), "icon": "pinterest",
+         "url": "https://pinterest.com/pin/create/button/?" + urlencode({
+             "url": share_url, "media": _share_image_url(request, recipe), "description": title,
+         })},
+    ]
+
+
+def _share_context(request: HttpRequest, recipe: Recipe) -> dict[str, object]:
+    """Return the context of the share panel: the recipe and, while shared, its absolute public link and the
+    share pages of the social networks.
+    """
+    if not recipe.share_token:
+        return {"recipe": recipe, "share_url": "", "share_links": []}
+    share_url = request.build_absolute_uri(reverse("recipe-public", args=[recipe.share_token]))
+    return {"recipe": recipe, "share_url": share_url, "share_links": _share_links(request, recipe, share_url)}
+
+
+def _generate_picture_context(request: HttpRequest, recipe: Recipe) -> dict[str, object]:
+    """Return whether to offer generating a picture (a key is set up and the recipe has no picture of the user's
+    own) and how many the user has left today.
+    """
+    if not settings.GEMINI_API_KEY or (recipe.image and not recipe.image_ai_generated):
+        return {"can_generate_picture": False}
+    return {"can_generate_picture": True, "pictures_left": generated_pictures_left(signed_in_user(request))}
+
+
+class RecipeGeneratePictureView(UserRecipeMixin, View):
+    """Generate an AI picture for an owned recipe.
+
+    An HTMX request gets the re-rendered picture, with the reason when it failed; a plain form post goes
+    back to the recipe page.
+    """
+
+    def post(self, request: HttpRequest, pk: int) -> HttpResponse:
+        """Generate and store the picture; other recipes than the user's answer 404."""
+        recipe = get_object_or_404(self.get_queryset(), pk=pk)
+        error_message = ""
+        try:
+            recipe = generate_recipe_image(signed_in_user(request), recipe.pk)
+        except ServiceError as error:
+            error_message = str(error)
+        if request.headers.get("HX-Request") == "true":
+            return render(request, "mampio/recipes/detail.html#picture", {
+                "recipe": recipe, **_generate_picture_context(request, recipe), "picture_error": error_message,
+            })
+        if error_message:
+            messages.error(request, error_message)
+        return redirect("mampio:recipe-detail", pk=recipe.pk)
+
+
+class RecipeShareView(UserRecipeMixin, View):
+    """Start (`action=share`) or stop (`action=unshare`) sharing an owned recipe through a public link.
+
+    An HTMX request gets the re-rendered share panel; a plain form post goes back to the recipe page.
+    """
+
+    def post(self, request: HttpRequest, pk: int) -> HttpResponse:
+        """Share or unshare the recipe; other recipes than the user's answer 404, other actions 400."""
+        recipe = get_object_or_404(self.get_queryset(), pk=pk)
+        action = request.POST.get("action")
+        if action == "share":
+            recipe = share_recipe(signed_in_user(request), recipe_id=recipe.pk)
+        elif action == "unshare":
+            recipe = unshare_recipe(signed_in_user(request), recipe_id=recipe.pk)
+        else:
+            return HttpResponseBadRequest(_("Invalid request."))
+        if request.headers.get("HX-Request") == "true":
+            return render(request, "mampio/recipes/detail.html#share_panel", _share_context(request, recipe))
+        return redirect("mampio:recipe-detail", pk=recipe.pk)
+
+
+class RecipePublicView(View):
+    """The public read-only page of a shared recipe, found only by its share token; no login needed.
+
+    Shows nothing about the owner. Unknown or revoked tokens answer 404.
+    """
+
+    def get(self, request: HttpRequest, token: str) -> HttpResponse:
+        """Show the shared recipe with its Open Graph tags; a client over the rate limit gets a short 429 page."""
+        try:
+            count_shared_page(request)
+        except TooManyRequestsError as error:
+            return HttpResponse(
+                str(error), status=429, content_type="text/plain; charset=utf-8",
+                headers={"Retry-After": str(error.retry_after)},
+            )
+        try:
+            recipe = Recipe.objects.prefetch_related("ingredients", "steps").get(share_token=token)
+        except Recipe.DoesNotExist:
+            raise Http404
+        ingredients = list(recipe.ingredients.all())
+        steps = list(recipe.steps.all())
+        image = _share_image_url(request, recipe)
+        return render(request, "mampio/recipes/public.html", {
+            "recipe": recipe,
+            "picture_url": public_picture_url(recipe),
+            "servings": recipe.servings,
+            "ingredients": scaled_ingredients(recipe, recipe.servings),
+            "step_lines": list(zip(steps, _step_ingredients(ingredients, steps))),
+            "step_rows": (len(steps) + 1) // 2,
+            "share_image": image,
+            "page_url": request.build_absolute_uri(),
+        })
 
 
 class RecipeCookView(UserRecipeMixin, View):
