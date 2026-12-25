@@ -4,6 +4,8 @@ A second process of the same image serves streamable HTTP at `/mcp` on port `800
 
 Tools have no user argument. Records belong to the owner of the DRF token in `Authorization: Bearer <token>`. Users create the token themselves under **Settings → API & assistants**; **Help → Connect an AI assistant** shows how to connect each client (see {doc}`usage`).
 
+Every request to `/mcp` needs a valid token, also `initialize` and `tools/list`. Without one, or with an unknown or replaced token, the server answers `401 Unauthorized` with `WWW-Authenticate: Bearer` and a JSON body whose `error_description` says what is missing. This is how clients notice that Mampio needs a key. Mampio has no OAuth sign-in and announces none: the header has no `resource_metadata`, and the `/.well-known/oauth-*` addresses answer 404. See {doc}`adr/0018-mcp-answers-401-without-a-token`.
+
 ## Connecting a client
 
 The help page of the web app shows each of these with the real server URL and, once revealed, the token filled in. In production the URL is `https://app.mampio.com/mcp`.
@@ -11,8 +13,8 @@ The help page of the web app shows each of these with the real server URL and, o
 **Claude (web, desktop & phone)**: add Mampio as a [custom connector](https://claude.com/docs/connectors/custom/add-unlisted), on claude.ai in the browser or in the Claude app on the computer or phone (step-by-step guide: <https://mampio.com/help/claude.html>):
 
 1. Open **Settings → Plugins** (or **Connectors**) **→ +** and choose **Add custom connector**.
-2. Enter the server URL `https://app.mampio.com/mcp` and continue. The name **Mampio** is filled in from the server.
-3. Under **Authentication**, choose **API key**; the detected **No sign-in** does not work with Mampio. Paste only the token, without `Bearer`, and leave **Send as** at **Authorization: Bearer**.
+2. Enter the server URL `https://app.mampio.com/mcp` and continue. If the name is not filled in, enter **Mampio**.
+3. Under **Authentication**, choose **API key** if it is not selected yet; **No sign-in** and **OAuth** do not work with Mampio. Paste only the token, without `Bearer`, and leave **Send as** at **Authorization: Bearer**.
 4. Choose **Add**.
 
 The connector belongs to the Claude account, so it is added once and then works in the Claude web, desktop and phone apps. Claude's Free plan allows one custom connector. Claude connects from Anthropic's servers, so this works only with a server on the public internet, not with a local one.

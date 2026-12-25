@@ -1,4 +1,4 @@
-"""An MCP client over HTTP, as assistants use the server: the fixture `rpc`."""
+"""An MCP client over HTTP, as assistants use the server: `mcp_http_client` and the fixture `rpc`."""
 
 import pytest
 from mcp.server.transport_security import TransportSecuritySettings
@@ -8,14 +8,18 @@ from mampio.mcp_server import mcp
 from mampio.tests.tokens import token_for
 
 
+def mcp_http_client() -> TestClient:
+    """An HTTP client for the MCP server's app; use it in a `with` block, which starts and stops the server."""
+    return TestClient(mcp.streamable_http_app(
+        json_response=True, stateless_http=True,
+        transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+    ))
+
+
 @pytest.fixture
 def rpc(user):
     """Send one JSON-RPC request to /mcp with the user's token and return its result."""
     token = token_for(user)
-    app = mcp.streamable_http_app(
-        json_response=True, stateless_http=True,
-        transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
-    )
 
     def send(method: str, params: dict | None = None) -> dict:
         response = client.post(
@@ -25,5 +29,5 @@ def rpc(user):
         )
         return response.json()["result"]
 
-    with TestClient(app) as client:
+    with mcp_http_client() as client:
         yield send
