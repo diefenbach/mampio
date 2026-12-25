@@ -1,11 +1,17 @@
 """Django admin for the email-only user model."""
 
+from allauth.account.decorators import secure_admin_login
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import BaseUserCreationForm, UserChangeForm
 from django.utils.translation import gettext_lazy as _
 
 from .models import User
+
+# The admin has no sign-in of its own: its form would allow unlimited guessing. The site's sign-in page limits wrong
+# passwords and offers passkeys. Signed-in users who are not staff get a 403.
+# The stubs type the attribute as the method itself; replacing it is allauth's documented way.
+admin.site.login = secure_admin_login(admin.site.login)  # pyright: ignore[reportAttributeAccessIssue]
 
 
 class UserCreationForm(BaseUserCreationForm):
@@ -38,6 +44,7 @@ class UserAdmin(BaseUserAdmin):
     fieldsets = (
         (None, {"fields": ("email", "password")}),
         (_("Personal info"), {"fields": ("first_name", "last_name")}),
+        (_("Generated recipe pictures"), {"fields": ("generated_pictures_per_day",)}),
         (_("Permissions"), {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")}),
         (_("Important dates"), {"fields": ("last_login", "date_joined")}),
     )

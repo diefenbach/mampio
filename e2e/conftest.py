@@ -13,6 +13,7 @@ from django.utils.translation import gettext_lazy as _
 from pytest_django.live_server_helper import LiveServer
 
 from mampio.image_download import ImageDownloadError
+from mampio.tests.gemini import gemini as gemini
 
 # Playwright's sync API owns an event loop while browser tests run. Django's ORM
 # stays synchronous in these tests, so permit it only in this pytest process.

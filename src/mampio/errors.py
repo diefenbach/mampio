@@ -41,3 +41,25 @@ class QuantityOverflowError(ServiceError):
 
     def __init__(self, message):
         super().__init__(message, field="quantity")
+
+
+class RecordLimitError(ServiceError):
+    """A recipe, a list, an import or the whole account would hold more records than allowed."""
+
+    code = "limit_reached"
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+
+
+class TooManyRequestsError(ServiceError):
+    """The work is refused for now, because of a rate limit or a busy server; the API answers 429.
+
+    `retry_after` is the number of seconds after which trying again makes sense.
+    """
+
+    code = "too_many_requests"
+
+    def __init__(self, message: str, *, retry_after: int) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after

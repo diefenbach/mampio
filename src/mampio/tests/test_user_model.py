@@ -60,3 +60,29 @@ def test_a_superuser_without_a_confirmed_address_gets_a_confirmation_mail_on_fir
     assert response.status_code == 302
     assert response["Location"] == reverse("account_email_verification_sent")
     assert [message.to for message in mailoutbox] == [["admin@example.com"]]
+
+
+def admin_user_form(client, user) -> tuple[str, dict]:
+    """The address of the user's admin page and the data its form submits unchanged."""
+    url = reverse("admin:accounts_user_change", args=[user.pk])
+    form = client.get(url).context["adminform"].form
+    data = {name: form.get_initial_for_field(field, name) for name, field in form.fields.items()}
+    data = {name: value for name, value in data.items() if value not in (None, False)}
+    for name in ("last_login", "date_joined"):
+        if moment := data.pop(name, None):
+            data |= {f"{name}_0": f"{moment:%Y-%m-%d}", f"{name}_1": f"{moment:%H:%M:%S}"}
+    return url, data
+
+
+def test_the_operator_sets_a_users_daily_picture_limit_in_the_admin(admin_client):
+    user = get_user_model().objects.create_user("cook@example.com", "secret-password")
+    url, data = admin_user_form(admin_client, user)
+    assert data["generated_pictures_per_day"] == 3
+
+    saved = admin_client.post(url, data | {"generated_pictures_per_day": "0"})
+    rejected = admin_client.post(url, data | {"generated_pictures_per_day": "-1"})
+
+    assert saved.status_code == 302
+    assert "generated_pictures_per_day" in rejected.context["adminform"].form.errors
+    user.refresh_from_db()
+    assert user.generated_pictures_per_day == 0

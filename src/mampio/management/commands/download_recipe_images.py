@@ -29,7 +29,7 @@ class Command(BaseCommand):
             return
         downloaded, failed = 0, []
         for recipe in recipes.iterator():
-            if download_recipe_image(recipe):
+            if download_recipe_image(recipe, for_user=False):
                 failed.append(recipe.pk)
             else:
                 downloaded += 1

@@ -15,6 +15,7 @@ from django.views import View
 from accounts.adapter import PASSKEY_UPGRADE_SESSION_KEY, has_passkey
 
 from .authentication import signed_in_user
+from .validation import parse_json
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +45,7 @@ class PasskeyCreateView(LoginRequiredMixin, View):
     def post(self, request: HttpRequest) -> JsonResponse:
         """Verify the credential against the started registration and store it under a generated name."""
         try:
-            credential = json.loads(request.body)["credential"]
+            credential = parse_json(request.body)["credential"]
         except (ValueError, KeyError, TypeError):
             return JsonResponse({"error": "Expected {\"credential\": ...}."}, status=400)
         form = AddWebAuthnForm(

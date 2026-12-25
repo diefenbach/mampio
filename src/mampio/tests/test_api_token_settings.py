@@ -1,14 +1,18 @@
 """The personal API and MCP token on the settings page: create, replace and delete it. The connection
 instructions are on the help page (test_help_page.py)."""
 
+from datetime import UTC, datetime
+
 import pytest
 from django.test import Client
 from django.urls import reverse, reverse_lazy
 from mcp.server.mcpserver.exceptions import ToolError
-from rest_framework.authtoken.models import Token
 
+from accounts.models import ApiToken
 from mampio.mcp_server import user_from_authorization
+from mampio.tests.conftest import sign_in_with_password
 from mampio.tests.language import browser_language
+from mampio.tests.tokens import shown_token, token_for
 
 pytestmark = pytest.mark.django_db
 
@@ -35,7 +39,7 @@ def test_anonymous_users_are_sent_to_sign_in_and_get_no_token(client, user):
 
     assert response.status_code == 302
     assert response["Location"].startswith(reverse("account_login"))
-    assert not Token.objects.exists()
+    assert not ApiToken.objects.exists()
 
 
 def _card(content: str) -> str:
@@ -54,41 +58,36 @@ def test_a_user_without_token_is_offered_to_create_one(client, user):
     assert "stops working at once" not in card
 
 
-def test_a_token_is_shown_with_its_actions_and_the_warning_only(client, user):
-    """The card stays short: the masked token, Show and Copy, the two actions and the warning, nothing else."""
-    token = Token.objects.create(user=user)
-    client.force_login(user)
+def test_an_existing_token_is_named_by_its_date_with_its_actions_and_the_warning(client, user):
+    token_for(user)
+    ApiToken.objects.update(created_at=datetime(2026, 12, 14, 12, tzinfo=UTC))
+    sign_in_with_password(client, user)
 
     card = _card(client.get(SETTINGS).content.decode())
 
-    assert f'data-api-token="{token.key}"' in card
+    assert "You have a token, created on 14 Dec 2026. It was shown only then" in card
     assert 'name="action" value="create"' in card and "Create new token" in card
     assert 'name="action" value="revoke"' in card and "Delete token" in card
     assert "A new token replaces this one, and this one stops working at once." in card
-    assert "Created on" not in card
-    assert "Personal token" not in card
-    assert "They sign in with your personal token." not in card
+    assert "data-api-copy" not in card
 
 
-def test_creating_a_token_without_javascript_reloads_the_settings_page(client, user, other_user):
-    client.force_login(user)
+def test_creating_a_token_without_javascript_answers_with_the_settings_page(client, user, other_user):
+    sign_in_with_password(client, user)
 
-    response = client.post(TOKEN_URL, {"action": "create"})
+    content = client.post(TOKEN_URL, {"action": "create"}).content.decode()
 
-    assert response.status_code == 302
-    assert response["Location"] == f"{SETTINGS}#settings-api"
-    token = Token.objects.get(user=user)
-    assert not Token.objects.filter(user=other_user).exists()
-    assert _api_accepts(Client(), token.key)
-    assert _mcp_accepts(token.key)
-    content = client.get(SETTINGS).content.decode()
-    assert "Create new token" in content
+    key = shown_token(content)
+    assert "<html" in content and 'id="settings-meals"' in content
+    assert "Copy it now: Mampio shows it only this once." in content
     assert "Delete token" in content
-    assert "stops working at once" in content
+    assert _api_accepts(Client(), key)
+    assert _mcp_accepts(key)
+    assert not ApiToken.objects.filter(user=other_user).exists()
 
 
-def test_creating_a_token_with_htmx_returns_only_the_card_with_the_token_revealed(client, user):
-    client.force_login(user)
+def test_creating_a_token_with_htmx_returns_only_the_card_with_the_token(client, user):
+    sign_in_with_password(client, user)
 
     response = client.post(TOKEN_URL, {"action": "create"}, **HTMX)
 
@@ -96,17 +95,15 @@ def test_creating_a_token_with_htmx_returns_only_the_card_with_the_token_reveale
     assert response.status_code == 200
     assert "<html" not in content
     assert content.lstrip().startswith('<section class="card settings-card settings-card-wide" id="settings-api"')
-    assert "data-revealed" in content
-    assert f'data-api-token="{Token.objects.get(user=user).key}"' in content
+    assert f'data-api-copy="{shown_token(content)}"' in content
 
 
 def test_a_new_token_replaces_the_old_one_for_the_api_and_mcp(client, user):
-    old = Token.objects.create(user=user).key
-    client.force_login(user)
+    old = token_for(user).key
+    sign_in_with_password(client, user)
 
-    client.post(TOKEN_URL, {"action": "create"}, **HTMX)
+    new = shown_token(client.post(TOKEN_URL, {"action": "create"}, **HTMX).content.decode())
 
-    new = Token.objects.get(user=user).key
     assert new != old
     assert not _api_accepts(Client(), old)
     assert not _mcp_accepts(old)
@@ -116,14 +113,14 @@ def test_a_new_token_replaces_the_old_one_for_the_api_and_mcp(client, user):
 
 @pytest.mark.parametrize("headers", [{}, HTMX])
 def test_deleting_the_token_stops_it_for_the_api_and_mcp(client, user, other_user, headers):
-    old = Token.objects.create(user=user).key
-    other = Token.objects.create(user=other_user).key
+    old = token_for(user).key
+    other = token_for(other_user).key
     client.force_login(user)
 
     response = client.post(TOKEN_URL, {"action": "revoke"}, **headers)
 
     assert response.status_code in (200, 302)
-    assert not Token.objects.filter(user=user).exists()
+    assert not ApiToken.objects.filter(user=user).exists()
     assert not _api_accepts(Client(), old)
     assert not _mcp_accepts(old)
     assert _api_accepts(Client(), other)
@@ -132,12 +129,12 @@ def test_deleting_the_token_stops_it_for_the_api_and_mcp(client, user, other_use
 
 
 def test_an_unknown_action_leaves_the_token_alone(client, user):
-    key = Token.objects.create(user=user).key
+    key = token_for(user).key
     client.force_login(user)
 
     client.post(TOKEN_URL, {"action": "steal"})
 
-    assert Token.objects.get(user=user).key == key
+    assert _api_accepts(Client(), key)
 
 
 def test_token_actions_need_the_csrf_token(user):
@@ -147,11 +144,11 @@ def test_token_actions_need_the_csrf_token(user):
     response = client.post(TOKEN_URL, {"action": "create"})
 
     assert response.status_code == 403
-    assert not Token.objects.exists()
+    assert not ApiToken.objects.exists()
 
 
 def test_settings_point_to_the_help_page_instead_of_showing_the_instructions(client, user):
-    Token.objects.create(user=user)
+    token_for(user)
     client.force_login(user)
 
     content = client.get(SETTINGS).content.decode()

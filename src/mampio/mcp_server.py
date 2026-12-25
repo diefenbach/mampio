@@ -8,14 +8,17 @@ from __future__ import annotations
 
 import base64
 import binascii
+import logging
 import os
 import json
 from math import ceil
 from datetime import date as Date
 from functools import wraps
+from pathlib import Path
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Annotated, Any
 
+import anyio.to_thread
 import django
 from django.conf import settings
 from django.db import close_old_connections, connections
@@ -27,7 +30,8 @@ if not settings.configured:
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "project.settings.production")
     django.setup()
 
-from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.apps import Apps, ResourceCsp
+from mcp.server.mcpserver import Context, Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
@@ -35,16 +39,21 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StrictBool, 
 from django.http import HttpRequest
 from django.utils import timezone
 from django.utils.translation import gettext as _
-from rest_framework.authentication import TokenAuthentication
-from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.request import Request
 from rest_framework.views import APIView
-from mampio.models import MealPlanEntry, ShoppingList
+from starlette.applications import Starlette
+from starlette.datastructures import Headers
+from starlette.responses import JSONResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
+from accounts.models import ApiToken
+from mampio.models import MealPlanEntry, Recipe, ShoppingList
 from mampio.errors import ServiceError
+from mampio.image_download import MAX_BYTES as MAX_IMAGE_BYTES, ImageDownloadError, reencode_image
 from mampio.validation import (
     NAME_LIMIT, QUANTITY_LIMIT, DESCRIPTION_LIMIT, STEP_LIMIT, IMAGE_URL_LIMIT,
-    COUNT_LIMIT, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT, SERVINGS_LIMIT, clean_count,
+    COUNT_LIMIT, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT, SERVINGS_LIMIT, check_import_size, clean_count,
 )
+from mampio.workload import count_user_work
 from mampio.presenters import (
     recipe_data as _recipe_payload, shopping_list_data as _shopping_list_payload,
     item_data as _item_payload, article_data as _article_payload,
@@ -91,10 +100,76 @@ from mampio.services import (
 )
 from mampio.services import create_recipe as save_recipe
 from mampio.services import create_shopping_list as save_shopping_list
+from mampio.services import generate_recipe_image as save_generated_image
 from mampio.services import set_item_checked as mark_item_checked
 
+logger = logging.getLogger(__name__)
+
+# Claude takes tool results above about 150,000 characters out of the chat.
+CHAT_PICTURE_SIDE = 600
+CHAT_PICTURE_QUALITY = 80
+
+# Room for the largest picture in base64 (4 characters for 3 bytes) and the rest of the request. The library's own
+# limit of 4 MiB refuses pictures above 3 MB.
+MAX_REQUEST_BYTES = MAX_IMAGE_BYTES * 4 // 3 + 1024 * 1024
+
+RECIPE_CARD_URI = "ui://mampio/recipe-card.html"
+# On a tool: the host draws its result with this card.
+RECIPE_CARD_META = {"ui": {"resourceUri": RECIPE_CARD_URI}}
+
+
+def _chat_cards() -> Apps:
+    """Return the MCP Apps extension with the recipe card, which hosts that support it draw in the chat.
+
+    The card is a static page without user data; it receives the tool result from the host.
+    """
+    apps = Apps()
+    apps.add_html_resource(
+        RECIPE_CARD_URI,
+        (Path(__file__).parent / "mcp_recipe_card.html").read_text(encoding="utf-8"),
+        name="recipe-card",
+        title="Mampio recipe card",
+        # The picture comes embedded in the tool result; the domain is for hosts that drop image blocks.
+        csp=ResourceCsp(resource_domains=["https://app.mampio.com"]),
+        prefers_border=False,
+    )
+    return apps
+
+
+class RequireToken:
+    """ASGI middleware that answers MCP requests without a valid Mampio token with 401.
+
+    The 401 tells clients such as Claude that the server needs a key. It names only the Bearer scheme: a
+    `resource_metadata` pointer would announce an OAuth sign-in, which Mampio does not have
+    (docs/adr/0018-mcp-answers-401-without-a-token.md).
+    """
+
+    def __init__(self, app: ASGIApp, path: str) -> None:
+        self.app = app
+        self.path = path
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Pass on requests with a valid token, and everything outside the MCP path."""
+        if scope["type"] == "http" and scope["path"] == self.path:
+            refusal = await anyio.to_thread.run_sync(_token_refusal, Headers(scope=scope).get("authorization"))
+            if refusal is not None:
+                response = JSONResponse(
+                    {"error": "unauthorized", "error_description": refusal},
+                    status_code=401, headers={"WWW-Authenticate": "Bearer"},
+                )
+                await response(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
 class StrictMCPServer(MCPServer):
-    """Keep the SDK's generated tool-argument schemas strict at one boundary."""
+    """Require a token over HTTP, and keep the SDK's generated tool-argument schemas strict at one boundary."""
+
+    def streamable_http_app(self, *, streamable_http_path: str = "/mcp", **kwargs: Any) -> Starlette:  # pyright: ignore[reportIncompatibleMethodOverride]  # passes the SDK's keyword options through unchanged
+        """Return the SDK's HTTP app, which `run` serves too, behind the token check."""
+        app = super().streamable_http_app(streamable_http_path=streamable_http_path, **kwargs)
+        app.add_middleware(RequireToken, path=streamable_http_path)
+        return app
 
     def add_tool(self, fn: Callable[..., Any], name: str | None = None, **kwargs: Any) -> None:  # pyright: ignore[reportIncompatibleMethodOverride]  # passes the SDK's keyword options through unchanged
         """Register a tool that closes stale database connections around each call and rejects unknown arguments."""
@@ -120,6 +195,7 @@ class StrictMCPServer(MCPServer):
 mcp = StrictMCPServer(
     "Mampio",
     version="0.8.0",
+    extensions=[_chat_cards()],
     instructions=(
         "Read and change shopping lists and recipes for the user authenticated by the request token. "
         "Do not invent a user id. Confirm the title, date, and items before creating a list. "
@@ -137,6 +213,8 @@ mcp = StrictMCPServer(
         "Never choose an approximate match or create a department automatically. "
         "Omitting a department keeps the article default; an empty string explicitly clears it. "
         "To give a recipe a picture from a file or a generated image without a public URL, call set_recipe_image with the image as base64 (JPEG, PNG, WebP or GIF, at most 5 MB); clear_recipe_image removes the picture. "
+        "Right after create_recipe, when the user did not provide a picture, call generate_recipe_image: Mampio then generates a photo of the dish itself. If it reports a limit or an error, tell the user and carry on without a picture. "
+        "Show a Mampio recipe with the card and picture from get_recipe or generate_recipe_image; never search the web for pictures of it or show pictures from other sources. If it has no picture, offer generate_recipe_image instead. "
         "Use ISO dates. When copying a planned week, provide exactly one existing list_id or "
         "a title for a new list. Copying the week again adds the ingredients again."
     ),
@@ -308,6 +386,26 @@ def _run_operation(ctx, operation, **selection):
         raise _tool_error(error) from None
 
 
+def _chat_picture(recipe: Recipe) -> Image | None:
+    """Return the stored picture scaled down for a chat, or None without a (readable) picture."""
+    if not recipe.image:
+        return None
+    try:
+        with recipe.image.open("rb") as stored:
+            data = reencode_image(stored.read(), max_side=CHAT_PICTURE_SIDE, quality=CHAT_PICTURE_QUALITY)
+    except (OSError, ImageDownloadError):
+        logger.exception("Could not read the picture of recipe %s", recipe.pk)
+        return None
+    return Image(data=data, format="webp")
+
+
+def _payload_with_picture(recipe: Recipe) -> dict | list[dict | Image]:
+    """Return the recipe's data, followed by its picture when it has one."""
+    payload = _recipe_payload(recipe)
+    picture = _chat_picture(recipe)
+    return [payload, picture] if picture else payload
+
+
 def _reorder_roots(ctx, ids, *, recipes):
     def operation(user):
         if recipes:
@@ -341,12 +439,8 @@ def _seconds_until_allowed(user: User) -> int | None:
     return ceil(max(waits)) if waits else None
 
 
-def user_from_authorization(authorization: str | None) -> User:
-    """Resolve the Mampio user from an `Authorization: Bearer <token>` header and count the call against the
-    user's API rate limits.
-
-    Raises ToolError when the header or token is wrong, or when the user is over a rate limit.
-    """
+def _token_owner(authorization: str | None) -> User:
+    """Resolve the Mampio user from an `Authorization: Bearer <token>` header; raises ToolError when it is wrong."""
     message = "Send the user's Mampio token in the Authorization header: Bearer <token>."
     scheme, _, key = (authorization or "").partition(" ")
     if scheme.lower() != "bearer":
@@ -354,10 +448,32 @@ def user_from_authorization(authorization: str | None) -> User:
     key = key.strip()
     if not key:
         raise ToolError(message)
+    user = ApiToken.user_for_key(key)
+    if user is None:
+        raise ToolError("The Mampio token is invalid.")
+    return user
+
+
+def _token_refusal(authorization: str | None) -> str | None:
+    """Say why a request with this Authorization header is refused, or return None when its token is valid."""
+    # Like the tools, this runs outside Django's request/connection lifecycle.
+    close_old_connections()
     try:
-        user, _token = TokenAuthentication().authenticate_credentials(key)
-    except AuthenticationFailed:
-        raise ToolError("The Mampio token is invalid.") from None
+        _token_owner(authorization)
+    except ToolError as error:
+        return str(error)
+    finally:
+        connections.close_all()
+    return None
+
+
+def user_from_authorization(authorization: str | None) -> User:
+    """Resolve the Mampio user from an `Authorization: Bearer <token>` header and count the call against the
+    user's API rate limits.
+
+    Raises ToolError when the header or token is wrong, or when the user is over a rate limit.
+    """
+    user = _token_owner(authorization)
     wait = _seconds_until_allowed(user)
     if wait is not None:
         raise ToolError(f"Too many requests, try again in {wait} seconds.")
@@ -523,9 +639,19 @@ def _decoded_image(image_base64: str) -> bytes:
 def set_recipe_image(recipe_id: RecordID, image_base64: Annotated[str, Field(min_length=1)], ctx: Context) -> dict:
     """Set an owned recipe's picture from image data, e.g. a generated image without a public URL. image_base64 is the plain base64 of a JPEG, PNG, WebP or GIF file (no data: prefix, no line breaks), at most 5 MB decoded. The image is re-encoded as WebP of at most 1600 px and replaces the current picture; image_url is kept. Returns the updated recipe."""
     def operation(user):
+        count_user_work("picture", user.pk)
         return _recipe_payload(set_owned_recipe_image(user, recipe_id=recipe_id, data=_decoded_image(image_base64)))
 
     return _run_operation(ctx, operation)
+
+
+@mcp.tool(meta=RECIPE_CARD_META, annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=True))
+def generate_recipe_image(recipe_id: RecordID, ctx: Context) -> dict | list[dict | Image]:
+    """Generate an AI photo of the dish from an owned recipe's title and ingredient names and store it as its picture, marked as AI-generated. Call it right after create_recipe when the user did not provide a picture. Takes up to half a minute. Replaces an earlier generated picture, never the user's own; at most 3 per user and day. Returns the updated recipe and the picture."""
+    def operation(user):
+        return save_generated_image(user, recipe_id)
+
+    return _payload_with_picture(_run_operation(ctx, operation))
 
 
 @mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=True, open_world_hint=False))
@@ -617,10 +743,10 @@ def list_recipes(
     return [_recipe_payload(recipe, summary=summary) for recipe in records]
 
 
-@mcp.tool(annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False))
-def get_recipe(recipe_id: RecordID, ctx: Context) -> dict:
-    """Read one owned recipe by ID, including ingredients, steps, nutrition and image metadata."""
-    return _recipe_payload(_run_operation(ctx, get_owned_recipe, recipe_id=recipe_id))
+@mcp.tool(meta=RECIPE_CARD_META, annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False))
+def get_recipe(recipe_id: RecordID, ctx: Context) -> dict | list[dict | Image]:
+    """Read one owned recipe by ID, including ingredients, steps, nutrition and image metadata. If the recipe has a picture, the result also carries it as an image, so there is no need to search the web for one."""
+    return _payload_with_picture(_run_operation(ctx, get_owned_recipe, recipe_id=recipe_id))
 
 
 @mcp.tool(annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False))
@@ -713,6 +839,8 @@ def import_recipes(recipes: list[RecipeImportInput], ctx: Context) -> list[dict]
     """Create a batch of owned recipes at the front in input order. Confirm records first. All-or-nothing; repeating creates additional recipes."""
     def operation(user):
         records = [RecipeImportInput.model_validate(record).model_dump(exclude_none=True) for record in recipes]
+        check_import_size(recipes=records)
+        count_user_work("import", user.pk)
         return [_recipe_payload(recipe) for recipe in import_recipe_records(user, records)]
 
     return _run_operation(ctx, operation)
@@ -723,6 +851,8 @@ def import_shopping_lists(lists: list[ShoppingListImportInput], ctx: Context) ->
     """Create a batch of owned shopping lists at the front in input order. Confirm records first. All-or-nothing; repeating creates additional lists."""
     def operation(user):
         records = [ShoppingListImportInput.model_validate(record).model_dump(exclude_none=True) for record in lists]
+        check_import_size(lists=records)
+        count_user_work("import", user.pk)
         return [_shopping_list_payload(shopping_list) for shopping_list in import_list_records(user, records)]
 
     return _run_operation(ctx, operation)
@@ -906,6 +1036,7 @@ def main() -> None:
         streamable_http_path="/mcp",
         json_response=True,
         stateless_http=True,
+        max_request_body_size=MAX_REQUEST_BYTES,
         transport_security=TransportSecuritySettings(
             enable_dns_rebinding_protection=True,
             allowed_hosts=_allowed_hosts(),

@@ -1,0 +1,1 @@
+{% load i18n %}{% translate "Passkeys and connected Google or Apple accounts have been removed, in case somebody else added them. Sign in with your new password and add yours again in the settings." %}

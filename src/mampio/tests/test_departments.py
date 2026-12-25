@@ -7,6 +7,7 @@ from mampio.api.serializers import ShoppingListSerializer
 from mampio.models import Article, ShoppingList
 from mampio.services import create_item, shopping_list_export_data, update_owned_shopping_item
 from mampio.tests.language import browser_language
+from mampio.tests.tokens import token_for
 
 pytestmark = pytest.mark.django_db
 
@@ -122,11 +123,10 @@ def test_department_labels_are_translated(client, user, shopping_list):
 
 def test_mcp_item_department_is_saved_and_returned(user, shopping_list):
     from mcp.server.mcpserver.exceptions import ToolError
-    from rest_framework.authtoken.models import Token
     from mampio.mcp_server import add_item_to_list, list_shopping_lists
     from mampio.tests.test_mcp import authorization_context
 
-    ctx = authorization_context(Token.objects.create(user=user))
+    ctx = authorization_context(token_for(user))
     payload = add_item_to_list(name="Milk", department="dairy", list_id=shopping_list.pk, ctx=ctx)
     assert payload["department"] == "dairy"
     assert list_shopping_lists(ctx)[0]["items"][0]["department"] == "dairy"

@@ -1,19 +1,13 @@
+import { copyText } from "./clipboard.js";
+
 // Recipe page, share dialog: copy the public link, or open the phone's share sheet where the browser has one.
-function linkOf(element) {
-  return element.closest("#share-panel")?.querySelector("[data-share-url]")?.value ?? "";
+function linkField(element) {
+  return element.closest("#share-panel").querySelector("[data-share-url]");
 }
 
 async function copyLink(button) {
-  const url = linkOf(button);
-  const label = button.querySelector("[data-share-copy-label]");
-  try {
-    await navigator.clipboard.writeText(url);
-  } catch {
-    const input = button.closest("#share-panel").querySelector("[data-share-url]");
-    input.select();
-    document.execCommand("copy");
-  }
-  label.textContent = button.dataset.copiedLabel ?? "✓";
+  const field = linkField(button);
+  await copyText(button, field.value, field);
 }
 
 document.addEventListener("click", async (event) => {
@@ -28,7 +22,7 @@ document.addEventListener("click", async (event) => {
     await navigator.share({
       title: native.dataset.shareTitle,
       text: native.dataset.shareText,
-      url: linkOf(native),
+      url: linkField(native).value,
     });
   } catch (error) {
     if (error.name !== "AbortError")

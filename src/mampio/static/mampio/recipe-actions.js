@@ -41,6 +41,10 @@ document.addEventListener("htmx:beforeSwap", (event) => {
   }
   lastResults = results;
 });
+// Back and Forward put other cards on the page, so the next response must not be compared with the old ones.
+document.addEventListener("htmx:historyRestore", () => {
+  lastResults = null;
+});
 
 document.addEventListener("htmx:load", bindRecipeActions);
 document.addEventListener("htmx:historyRestore", bindRecipeActions);
