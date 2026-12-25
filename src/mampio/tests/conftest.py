@@ -7,9 +7,12 @@ from collections.abc import Generator
 from pathlib import Path
 
 import pytest
+from allauth.account import app_settings as account_settings
 from allauth.account.models import EmailAddress
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.test import Client
+from django.urls import reverse
 from PIL import Image
 
 from django.utils import translation
@@ -81,6 +84,20 @@ def verified_user(email, password="test-password"):
     user = get_user_model().objects.create_user(email, password)
     EmailAddress.objects.create(user=user, email=email, verified=True, primary=True)
     return user
+
+
+def sign_in_with_password(client: Client, user, password: str = "test-password") -> None:
+    """Sign in on the sign-in page. Unlike `force_login`, it counts as having just confirmed access."""
+    response = client.post(reverse("account_login"), {"login": user.email, "password": password})
+    assert response.status_code == 302
+
+
+def age_sign_in(client: Client) -> None:
+    """Make the session's sign-in older than the time in which allauth asks for no confirmation of access."""
+    session = client.session
+    for record in session["account_authentication_methods"]:
+        record["at"] -= account_settings.REAUTHENTICATION_TIMEOUT + 1
+    session.save()
 
 
 @pytest.fixture(autouse=True)

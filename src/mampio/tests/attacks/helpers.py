@@ -16,12 +16,12 @@ from django.core.files.base import ContentFile
 from django.http import HttpResponse
 from django.test import Client
 from django.urls import URLPattern, URLResolver, get_resolver
-from rest_framework.authtoken.models import Token
 
 from accounts.models import DeviceToken, User
 from mampio.models import Article, Department, MealPlanEntry, Recipe, ShoppingItem, ShoppingList
 from mampio.services import create_recipe
 from mampio.tests.gemini import png
+from mampio.tests.tokens import PlainToken, token_for
 
 PLANNED_DAY = date(2027, 1, 6)
 HTMX = {"HX-Request": "true"}
@@ -33,7 +33,7 @@ class Records:
 
     word: str
     user: User
-    token: Token
+    token: PlainToken
     shopping_list: ShoppingList
     item: ShoppingItem
     completed_item: ShoppingItem
@@ -61,7 +61,7 @@ def create_records(user: User, word: str) -> Records:
     return Records(
         word=word,
         user=user,
-        token=Token.objects.create(user=user),
+        token=token_for(user),
         shopping_list=shopping_list,
         item=item,
         completed_item=completed,

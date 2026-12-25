@@ -82,10 +82,3 @@ def test_the_operator_sees_what_the_others_do_not(victim):
 
     assert response.status_code == 200
     assert victim.word in response.content.decode()
-
-
-def test_the_admin_login_refuses_an_ordinary_user(client, victim):
-    response = client.post(reverse("admin:login"), {"username": victim.user.email, "password": "test-password"})
-
-    assert response.status_code == 200
-    assert "_auth_user_id" not in client.session

@@ -173,8 +173,8 @@ def confirm_age(client, email):
     return client.post(reverse("socialaccount_signup"), {"email": email, "at_least_18": "on"})
 
 
-def complete_google_login(client, mocker, claims):
-    response = client.post(reverse("google_login"))
+def complete_google_login(client, mocker, claims, process="login"):
+    response = client.post(reverse("google_login"), {"process": process})
     assert response.status_code == 302
     state = parse_qs(urlparse(response.url).query)["state"][0]
     mocker.patch(

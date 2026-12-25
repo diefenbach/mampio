@@ -18,7 +18,6 @@ from django.urls import reverse
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ImageContent, TextContent
 from PIL import Image
-from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
 from mampio import mcp_server as server
@@ -32,6 +31,7 @@ from mampio.tests.gemini import error_answer, png
 from mampio.tests.language import browser_language
 from mampio.tests.test_mcp import authorization_context
 from mampio.tests.test_recipe_editor import editor_data
+from mampio.tests.tokens import token_for
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -50,7 +50,7 @@ def recipe(user) -> Recipe:
 
 def call_tool(user, recipe: Recipe):
     """Call generate_recipe_image through MCP as `user` and return the result a client receives."""
-    ctx = authorization_context(Token.objects.get_or_create(user=user)[0])
+    ctx = authorization_context(token_for(user))
     call = async_to_sync(server.mcp._tool_manager.call_tool)
     return call("generate_recipe_image", {"recipe_id": recipe.pk}, ctx, convert_result=True)
 
@@ -247,7 +247,7 @@ def replace_by_mcp_upload(user, recipe, client):
 
 def replace_by_api_upload(user, recipe, client):
     api = APIClient()
-    api.credentials(HTTP_AUTHORIZATION=f"Bearer {Token.objects.create(user=user).key}")
+    api.credentials(HTTP_AUTHORIZATION=f"Bearer {token_for(user).key}")
     answer = api.put(reverse("recipe-image", args=[recipe.pk]),
                      {"image": SimpleUploadedFile("own.png", png((20, 20)))}, format="multipart")
     assert answer.status_code == 200

@@ -995,8 +995,6 @@ body:has(.action-bar) .app-footer { padding-bottom: calc(6rem + env(safe-area-in
 /* Both labels of a button sit on top of each other, so swapping them never changes the button's width. */
 .api-swap { display: inline-grid; }
 .api-swap > span { grid-area: 1 / 1; }
-[data-api-card][data-revealed] [data-label-show],
-[data-api-card]:not([data-revealed]) [data-label-hide],
 [data-copied] [data-label-copy],
 :not([data-copied]) > .api-swap [data-label-copied] { visibility: hidden; }
 .api-facts { display: grid; grid-template-columns: max-content 1fr; gap: .25rem .75rem; margin-bottom: .75rem; }

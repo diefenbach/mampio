@@ -40,11 +40,11 @@ A successful sign-in answers HTTP 200 with the signed-in user and, in `meta`, bo
 ```
 
 - **`session_token`** identifies the allauth session. The app needs it only for allauth endpoints (signing out,
-  managing passkeys and email addresses). It expires like a web session (two weeks without use); an expired session
+  managing passkeys and changing the email address). It expires like a web session (two weeks without use); an expired session
   does not sign the device out of the REST API.
 - **`access_token`** is the device's token for `/api/v1/`. It starts with `mpa_`, does not expire, and stays valid
   until the app revokes it (`DELETE /api/v1/auth/token/`), the user signs the device out on the web (Settings →
-  Sign-in → Signed-in apps), or the account is deleted. A revoked token answers 401. Store it
+  Sign-in → Signed-in apps), the account gets a new password, or it is deleted. A revoked token answers 401. Store it
   in the Keychain. A new sign-in on the same device creates a new access token; revoke the old one first.
 - Send the optional header `X-Device-Name` (at most 100 characters, for example "Anna's iPhone") with the request
   that completes the sign-in; it names the access token so the user can recognise the device.
@@ -68,7 +68,10 @@ it the server answers 400 with an error for `at_least_18` and creates no account
 and works by link, as on the web: the email links to the web page that confirms the address. Until then the sign-up
 answers 401 with the pending flow `verify_email`; after confirming in the browser the user signs in in
 the app with email and password. Password reset: `POST /_allauth/app/v1/auth/password/request` with `{"email": ...}`;
-the link opens the web page that sets the new password.
+the link opens the web page that sets the new password. A new password, set on the web or in
+the app, ends the access tokens of all devices and their allauth sessions; a change made in the app answers with a new
+`session_token` for this device, which then signs in again for a new access token. A reset also
+removes the account's passkeys and connected Google and Apple accounts.
 
 ### Sign in with Apple and Google (native)
 
@@ -121,7 +124,9 @@ X-Device-Name: Anna's iPhone
 ```
 
 Adding a passkey from the app (`/_allauth/app/v1/account/authenticators/webauthn`) needs a recent sign-in, as on the
-web. Passkey sign-up is not offered: create the account first.
+web. Passkey sign-up is not offered: create the account first. Changing email addresses and connecting Google or
+Apple need the same: later than five minutes after signing in, allauth answers 401 with the flow `reauthenticate`
+(`POST /_allauth/app/v1/auth/reauthenticate` with `{"password": ...}`) or `reauthenticate_by_code`.
 
 ### Signing out
 
@@ -260,6 +265,7 @@ Idempotency-Key: 6f1c7a52-3f4e-4a51-9a0e-6d0c1b9e2a11
   key. One detail can be missing in such a replay: a recipe picture from `image_url`, which is downloaded after the
   recipe is stored; the changes bring it if it was stored later.
 - A response with status 500 or above normally means that nothing was written; retry with the same key.
+- A response with status 429 is not stored either; after `Retry-After` seconds, retry with the same key.
 - A key is 1 to 255 visible ASCII characters; anything else answers 400 with `code` `invalid_idempotency_key`.
 - Keys belong to the user: two users never share a key's response. `GET` ignores the header.
 

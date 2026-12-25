@@ -16,7 +16,7 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from mampio.authentication import signed_in_user
-from mampio.errors import ObjectNotFoundError, ServiceError
+from mampio.errors import ObjectNotFoundError, ServiceError, TooManyRequestsError
 from mampio.models import Article, Department, Recipe, ShoppingItem, ShoppingList
 from mampio.services import (
     DepartmentResolutionError,
@@ -48,6 +48,8 @@ from mampio.services import (
     query_owned_shopping_items,
     query_owned_articles,
 )
+from mampio.validation import check_import_size
+from mampio.workload import count_user_work
 from .idempotency import IdempotencyMixin
 from .serializers import (
     DepartmentSerializer,
@@ -114,6 +116,8 @@ class ServiceErrorsMixin(APIView):
                 data["department"] = detail
             elif exc.field:
                 data[exc.field] = str(exc)
+            if isinstance(exc, TooManyRequestsError):
+                return Response(data, status=429, headers={"Retry-After": str(exc.retry_after)})
             return Response(data, status=404 if isinstance(exc, ObjectNotFoundError) else 400)
         response = super().handle_exception(exc)
         if isinstance(response.data, dict):
@@ -317,6 +321,8 @@ class ShoppingListViewSet(IdempotencyMixin, ServiceErrorsMixin, viewsets.ModelVi
                 {"detail": _("Expected a list or {'lists': [...]}.")},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        check_import_size(lists=records)
+        count_user_work("import", signed_in_user(request).pk)
         serializer = self.get_serializer(data=records, many=True)
         serializer.is_valid(raise_exception=True)
         lists = import_shopping_lists(request.user, serializer.validated_data)
@@ -405,6 +411,7 @@ class RecipeViewSet(IdempotencyMixin, ServiceErrorsMixin, viewsets.ModelViewSet)
         serializer.is_valid(raise_exception=True)
         upload = serializer.validated_data["image"]
         check_image_size(upload.size)  # before reading the file into memory
+        count_user_work("picture", signed_in_user(request).pk)
         recipe = set_owned_recipe_image(signed_in_user(request), recipe_id=recipe.pk, data=upload.read())
         return Response(self.get_serializer(recipe).data)
 
@@ -477,6 +484,8 @@ class RecipeViewSet(IdempotencyMixin, ServiceErrorsMixin, viewsets.ModelViewSet)
                 {"detail": _("Expected a list or {'recipes': [...]}.")},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        check_import_size(recipes=records)
+        count_user_work("import", signed_in_user(request).pk)
         serializer = self.get_serializer(data=records, many=True)
         serializer.is_valid(raise_exception=True)
         recipes = import_recipes(request.user, serializer.validated_data)

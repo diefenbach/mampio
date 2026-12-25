@@ -17,11 +17,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 from django.urls import reverse
 from PIL import Image
-from rest_framework.authtoken.models import Token
 
 from mampio import image_download
 from mampio.image_download import ImageDownloadError, download_image
 from mampio.models import Recipe
+from mampio.tests.tokens import token_for
 
 PUBLIC_IP = "93.184.215.14"
 PUBLIC_IP6 = "2606:2800:21f:cb07:6820:80da:af6b:8b2c"
@@ -293,6 +293,35 @@ def test_an_image_with_too_many_pixels_is_refused_before_decoding(host):
         download_image("http://images.test/bomb.png")
 
 
+def trickle(host: ImageHost, data: bytes) -> None:
+    """Answer every connection on the raw socket with `data`, one byte every 0.1 seconds."""
+    def handle(connection: socket.socket, _address: object) -> None:
+        try:
+            for byte in data:
+                connection.sendall(bytes([byte]))
+                time.sleep(0.1)
+        except OSError:
+            pass  # the client gave up
+        finally:
+            connection.close()
+
+    host.server.process_request = handle  # type: ignore[method-assign]
+
+
+@pytest.mark.parametrize(("url", "data"), [
+    ("http://images.test/a.png", b"HTTP/1.1 200 OK\r\nX-Slow: " + b"x" * 40),
+    ("https://images.test/a.png", b"\x16\x03\x03\x40\x00" + b"\x02" * 60),  # a TLS record that never ends
+], ids=["headers", "tls-handshake"])
+def test_a_server_that_trickles_before_the_body_is_cut_off_at_the_total_timeout(host, mocker, url, data):
+    mocker.patch.object(image_download, "TOTAL_TIMEOUT", 1.0)
+    trickle(host, data)
+
+    started = time.monotonic()
+    with pytest.raises(ImageDownloadError, match="took too long"):
+        download_image(url)
+    assert time.monotonic() - started < 2.5
+
+
 # Addresses http.client cannot send as they are
 
 
@@ -300,7 +329,7 @@ def test_an_image_with_too_many_pixels_is_refused_before_decoding(host):
 def test_an_image_url_with_umlauts_and_spaces_creates_the_recipe_with_its_picture(host, client, user):
     encoded = "/bilder/k%C3%A4se%20kuchen.jpg?gr%C3%B6%C3%9Fe=1&x=%2F"
     host.body(encoded, picture(image_format="JPEG"))
-    token = Token.objects.create(user=user)
+    token = token_for(user)
 
     response = client.post(
         reverse("recipe-list"),

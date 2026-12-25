@@ -4,20 +4,20 @@ import pytest
 from asgiref.sync import async_to_sync
 from django.urls import reverse
 from mcp.server.mcpserver.exceptions import ToolError
-from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
 from mampio import mcp_server as server
 from mampio.models import Article, ShoppingItem, ShoppingList
 from mampio.services import create_item, create_recipe
 from mampio.tests.test_mcp import authorization_context
+from mampio.tests.tokens import PlainToken, token_for
 
 pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture(params=["mcp", "api"])
 def action(request, user):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     ctx = authorization_context(token)
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {token.key}")
@@ -177,7 +177,7 @@ def test_mcp_deletion_annotations_and_authentication():
         assert set(tools[name].parameters["properties"]) == {selector}
         assert tools[name].annotations.destructive_hint and tools[name].annotations.idempotent_hint
         with pytest.raises(ToolError):
-            getattr(server, name)(ctx=authorization_context(Token(key="missing")), **{selector: 1})
+            getattr(server, name)(ctx=authorization_context(PlainToken(key="missing")), **{selector: 1})
 
 
 @pytest.mark.parametrize("route,method", [("shopping-item-detail", "delete"),
@@ -191,7 +191,7 @@ def test_api_actions_require_authentication(route, method):
 def test_registered_mcp_delete_completed_returns_count(user):
     shopping_list = ShoppingList.objects.create(user=user, title="Shop")
     create_item(shopping_list, name="Tofu", checked=True)
-    ctx = authorization_context(Token.objects.create(user=user))
+    ctx = authorization_context(token_for(user))
     result = async_to_sync(server.mcp._tool_manager.call_tool)(
         "delete_completed_items", {"list_id": shopping_list.pk}, ctx,
     )

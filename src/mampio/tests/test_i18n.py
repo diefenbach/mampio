@@ -4,11 +4,11 @@ import datetime
 
 import pytest
 from django.urls import reverse
-from rest_framework.authtoken.models import Token
 from accounts.models import DeviceToken
 from mampio.models import ShoppingItem, ShoppingList
 from project.settings import base as base_settings
 from mampio.tests.language import browser_language
+from mampio.tests.tokens import token_for
 
 
 @pytest.mark.django_db
@@ -180,7 +180,7 @@ def test_list_and_recipe_status_messages_use_the_active_language(client, user):
 
 @pytest.mark.django_db
 def test_api_errors_are_english_and_can_be_german(client, user):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     shopping_list = ShoppingList.objects.create(user=user, title="Week")
     headers = {"HTTP_AUTHORIZATION": f"Bearer {token.key}"}
     import_url = reverse("shopping-list-import-json")
@@ -325,7 +325,7 @@ def test_home_today_follows_the_browser_language(
     ("delete", "Das Passwort ist nicht korrekt."),
 ])
 def test_app_api_errors_can_be_german(client, user, request_kind, german):
-    personal = Token.objects.create(user=user)
+    personal = token_for(user)
     token = DeviceToken.issue(user)
     headers = {"Authorization": f"Bearer {token}"}
     shopping_list = ShoppingList.objects.create(user=user, title="Week")

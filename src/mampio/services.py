@@ -8,12 +8,14 @@ stable code.
 import logging
 import re
 import secrets
+import time
 import unicodedata
 from difflib import SequenceMatcher
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from fractions import Fraction
+from functools import cache
 from typing import Any, Literal, TypedDict
 from uuid import uuid4
 
@@ -26,19 +28,23 @@ from django.db.models import CharField, Exists, F, Manager, Max, Model, OuterRef
 from django.utils import timezone
 from django.utils.text import slugify
 from django.utils.translation import gettext as _, override
-from rest_framework.authtoken.models import Token
 
-from accounts.models import DeviceToken, User
+from accounts.models import ApiToken, DeviceToken, User
 
 from .departments import DEFAULT_DEPARTMENTS
 from .quantities import scale_quantity
 from .image_download import MAX_BYTES as MAX_IMAGE_BYTES, ImageDownloadError, NotAnImageError, download_image, reencode_image
 from .image_generation import ImageGenerationError, generate_image, recipe_image_prompt
-from .errors import ObjectNotFoundError, QuantityOverflowError, SelectionMismatchError, ServiceError
+from .errors import (
+    ObjectNotFoundError, QuantityOverflowError, RecordLimitError, SelectionMismatchError, ServiceError,
+    TooManyRequestsError,
+)
 from .validation import (
     NAME_LIMIT, QUANTITY_LIMIT, RECIPE_FIELDS, COUNT_LIMIT, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT,
-    clean_recipe_changes, clean_servings, clean_text,
+    USER_ARTICLES_LIMIT, USER_DEPARTMENTS_LIMIT, USER_ITEMS_LIMIT, USER_LISTS_LIMIT,
+    USER_RECIPES_LIMIT, USER_RECIPE_LINES_LIMIT, check_import_size, check_list_size, clean_recipe_changes, clean_servings, clean_text,
 )
+from .workload import count_user_work, picture_slot
 from .models import (
     Article,
     Department,
@@ -46,6 +52,7 @@ from .models import (
     MealPlanEntry,
     Recipe,
     RecipeIngredient,
+    RecipeStep,
     ShoppingItem,
     ShoppingList,
     Tombstone,
@@ -66,6 +73,12 @@ UPLOADED_IMAGE_DIR = "recipes/"
 # Generated pictures cost money: the limit of all users together per calendar day. Each user's own limit is
 # User.generated_pictures_per_day.
 GENERATED_PICTURES_TOTAL = 50
+# One import downloads at most this many pictures, in at most this many seconds: together with the rest of the
+# request it must stay below gunicorn's 30 s worker timeout.
+IMPORT_DOWNLOADS = 20
+IMPORT_DOWNLOAD_SECONDS = 15.0
+# How long an upload waits for a picture slot (mampio.workload) before it is refused.
+UPLOAD_SLOT_WAIT = 5.0
 
 _QUANTITY_AMOUNT = re.compile(r"^(\d+(?:[.,]\d+)?)\s*([^\d/–-]*)$")
 _INGREDIENT_AMOUNT = r"\d+(?:[.,]\d+)?(?:/\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?"
@@ -344,8 +357,11 @@ def _department_match_key(value: str) -> str:
     return " ".join("and" if word == "und" else word for word in words)
 
 
-def resolve_department(user: User, value: Department | str | None) -> Department | None:
-    """Resolve owned codes or unambiguous names; return suggestions instead of guessing."""
+def resolve_department(user: User, value: Department | str | None, *, suggest: bool = True) -> Department | None:
+    """Resolve owned codes or unambiguous names; return suggestions instead of guessing.
+
+    Finding similar names is slow; suggest=False leaves the suggestions out of the error.
+    """
     if value is None or value == "":
         return None
     if isinstance(value, Department):
@@ -378,6 +394,8 @@ def resolve_department(user: User, value: Department | str | None) -> Department
         return matches[0]
     if matches:
         raise DepartmentResolutionError(query, ambiguous=True, candidates=[candidate(department) for department in matches])
+    if not suggest:
+        raise DepartmentResolutionError(query)
     ranked = []
     query_words = [word for word in query_key.split() if word != "and"]
     for department in departments:
@@ -393,7 +411,10 @@ def resolve_department(user: User, value: Department | str | None) -> Department
 
 
 def remember_article(user: User, name: str, department: Department | str | None = None) -> Article | None:
-    """Store the item name for later suggestions, reusing a case-insensitive match."""
+    """Store the item name for later suggestions, reusing a case-insensitive match.
+
+    Returns None, and stores nothing, for a blank name or a new one beyond USER_ARTICLES_LIMIT.
+    """
     resolved_department = resolve_department(user, department)
     name = _normalized_name(name)
     if not name:
@@ -404,6 +425,8 @@ def remember_article(user: User, name: str, department: Department | str | None 
             existing.department = resolved_department
             existing.save(update_fields=["department", "updated_at"])
         return existing
+    if user.articles.count() >= USER_ARTICLES_LIMIT:
+        return None  # a suggestion less is better than a shopping-list item that cannot be added
     try:
         with transaction.atomic():
             return user.articles.create(name=name, department=resolved_department)
@@ -461,6 +484,11 @@ def save_articles(user: User, records: Sequence[Mapping[str, Any]], deleted_ids:
         article = existing.get(record["id"])
         if article is None or (article.name, article.department_id) != (name, target.pk if target else None):
             changed.append(record)
+    added = sum(1 for record in records if record["id"] is None)
+    if added and len(existing) - len(deleted_ids) + added > USER_ARTICLES_LIMIT:
+        raise RecordLimitError(
+            _("You can have at most %(limit)d saved articles. Delete some first.") % {"limit": USER_ARTICLES_LIMIT}
+        )
     user.articles.filter(pk__in=deleted_ids).delete()
     # Free names before applying renames so two existing articles can exchange names.
     for record in changed:
@@ -486,6 +514,11 @@ def save_departments(user: User, records: Sequence[Mapping[str, Any]], deleted_i
         if name.casefold() in names:
             raise ServiceError(_("A department with this name already exists."))
         names.add(name.casefold())
+    added = sum(1 for record in records if record["id"] is None)
+    if added and len(existing) - len(deleted_ids) + added > USER_DEPARTMENTS_LIMIT:
+        raise RecordLimitError(
+            _("You can have at most %(limit)d departments. Delete some first.") % {"limit": USER_DEPARTMENTS_LIMIT}
+        )
     user.departments.filter(pk__in=deleted_ids).delete()
     codes = {department.code for pk, department in existing.items() if pk not in deleted_ids}
     position = max((department.position for department in existing.values()), default=0)
@@ -628,21 +661,19 @@ def unshare_recipe(user: User, *, recipe_id: int) -> Recipe:
     return recipe
 
 
-def api_token(user: User) -> Token | None:
-    """Return the user's personal token for the API and the MCP server, or None when there is none."""
-    return Token.objects.filter(user=user).first()
+def api_token(user: User) -> ApiToken | None:
+    """Return the record of the user's personal token for the API and the MCP server, or None; it has only the hash."""
+    return ApiToken.objects.filter(user=user).first()
 
 
-@transaction.atomic
-def create_api_token(user: User) -> Token:
-    """Give the user a new personal token; an existing one is deleted and stops working at once."""
-    Token.objects.filter(user=user).delete()
-    return Token.objects.create(user=user)
+def create_api_token(user: User) -> str:
+    """Give the user a new personal token and return it, the only time it can be read; an existing one stops working."""
+    return ApiToken.issue(user)
 
 
 def revoke_api_token(user: User) -> None:
     """Delete the user's personal token, so the API and the MCP server no longer accept it."""
-    Token.objects.filter(user=user).delete()
+    ApiToken.objects.filter(user=user).delete()
 
 
 def sign_out_device(user: User, device_id: int) -> None:
@@ -665,6 +696,49 @@ def revoke_device_token(user: User, key: str) -> None:
         raise ServiceError(_("This request was not made with an app access token."))
 
 
+def check_new_list(user: User, *, adding: int = 1) -> None:
+    """Raise RecordLimitError when `adding` more shopping lists would exceed the user's limit."""
+    if user.shopping_lists.count() + adding > USER_LISTS_LIMIT:
+        raise RecordLimitError(
+            _("You can have at most %(limit)d shopping lists. Delete some first.") % {"limit": USER_LISTS_LIMIT}
+        )
+
+
+def check_new_recipe(user: User, *, adding: int = 1) -> None:
+    """Raise RecordLimitError when `adding` more recipes would exceed the user's limit."""
+    if user.recipes.count() + adding > USER_RECIPES_LIMIT:
+        raise RecordLimitError(
+            _("You can have at most %(limit)d recipes. Delete some first.") % {"limit": USER_RECIPES_LIMIT}
+        )
+
+
+def check_recipe_lines_total(user: User, *, adding: int = 0) -> None:
+    """Raise RecordLimitError when the user's recipes together have, or with `adding` more would have, too many
+    ingredients and steps.
+
+    Without `adding`, call it after writing lines, inside the transaction, so that the error undoes them.
+    """
+    count = (adding + RecipeIngredient.objects.filter(recipe__user=user).count()
+             + RecipeStep.objects.filter(recipe__user=user).count())
+    if count > USER_RECIPE_LINES_LIMIT:
+        raise RecordLimitError(
+            _("Your recipes can have at most %(limit)d ingredients and steps together. Delete some first.")
+            % {"limit": USER_RECIPE_LINES_LIMIT}
+        )
+
+
+def check_list_items(shopping_list: ShoppingList, count: int, *, adding: int) -> None:
+    """Raise ServiceError when the list cannot have `count` items, or its owner `adding` more on all lists."""
+    check_list_size(count)
+    if adding > 0:
+        total = ShoppingItem.objects.filter(shopping_list__user=shopping_list.user_id).count()
+        if total + adding > USER_ITEMS_LIMIT:
+            raise RecordLimitError(
+                _("Your shopping lists can have at most %(limit)d items together. Delete some first.")
+                % {"limit": USER_ITEMS_LIMIT}
+            )
+
+
 @transaction.atomic
 def create_item(
     shopping_list: ShoppingList,
@@ -682,15 +756,11 @@ def create_item(
     # to this list then observe the preceding committed quantity and article.
     ShoppingList.objects.select_for_update().get(pk=shopping_list.pk)
     article = remember_article(shopping_list.user, name, department)
-    existing = next(
-        (
-            item
-            for item in shopping_list.items.order_by("position", "id")
-            if _normalized_name(item.name).casefold() == name.casefold()
-        ),
-        None,
-    )
-    if existing is not None:
+    # Only the names: loading every item for every added one made long imports slower than the worker timeout.
+    items = list(shopping_list.items.order_by("position", "id").values_list("pk", "name"))
+    existing_pk = next((pk for pk, stored in items if _normalized_name(stored).casefold() == name.casefold()), None)
+    if existing_pk is not None:
+        existing = shopping_list.items.get(pk=existing_pk)
         quantity_entries = _quantity_parts(existing.quantity)
         if quantity:
             quantity_entries.append(quantity)
@@ -702,6 +772,8 @@ def create_item(
             existing.department = resolve_department(shopping_list.user, department)
         existing.save(update_fields=["quantity", "checked", "department", "updated_at"])
         return existing
+    # Counting all items of the user for every item of an import would be slow; every 50th is exact enough.
+    check_list_items(shopping_list, len(items) + 1, adding=1 if len(items) % 50 == 0 else 0)
     if position is None:
         position = (shopping_list.items.aggregate(last=Max("position"))["last"] or 0) + 1
     _validate_item_quantity(quantity)
@@ -748,6 +820,7 @@ def create_shopping_list(
     """Create a list and its items. An omitted icon stays the basket default."""
     title = clean_text(title, field="title", limit=NAME_LIMIT, required=True, normalize=True)
     icon = _clean_list_icon(icon)
+    check_new_list(user)
     shopping_list = user.shopping_lists.create(
         title=title,
         date=date or timezone.localdate(),
@@ -766,7 +839,9 @@ def import_shopping_lists(
 ) -> list[ShoppingList]:
     """Insert imported lists at the front and shift the user's existing lists down."""
     records = [dict(record) for record in lists_data]
+    check_import_size(lists=records)
     lock_owner_positions(user.pk)
+    check_new_list(user, adding=len(records))
     user.shopping_lists.update(position=F("position") + len(records), updated_at=timezone.now())
     created = []
     for index, record in enumerate(records, start=1):
@@ -808,20 +883,33 @@ def _lines_in_order[Line: str | Mapping[str, Any]](lines: Sequence[Line] | None)
     return [line for _index, line in sorted(enumerate(lines or [], start=1), key=place)]
 
 
-def _write_lines(manager: Manager, lines: Sequence[str | Mapping[str, Any]] | None) -> None:
+def _write_lines(recipe: Recipe, lines: Sequence[str | Mapping[str, Any]]) -> None:
     """Replace every step with the given lines, numbered from 1 in their order; blank text is skipped."""
-    manager.all().delete()
+    recipe.steps.all().delete()
     texts = [text for line in _lines_in_order(lines) if (text := _line_text(line))]
-    for position, text in enumerate(texts, start=1):
-        manager.create(text=text, position=position)
+    RecipeStep.objects.bulk_create(
+        RecipeStep(recipe=recipe, text=text, position=position) for position, text in enumerate(texts, start=1)
+    )
 
 
-def _write_ingredients(manager: Manager, ingredients: Sequence[Mapping[str, Any]] | None) -> None:
+def _write_ingredients(recipe: Recipe, ingredients: Sequence[Mapping[str, Any]]) -> None:
     """Replace every ingredient, numbered from 1 in their order; lines that have no name are skipped."""
-    manager.all().delete()
+    recipe.ingredients.all().delete()
     named = [(name, line) for line in _lines_in_order(ingredients) if (name := _normalized_name(line.get("name") or ""))]
-    for position, (name, line) in enumerate(named, start=1):
-        manager.create(name=name, quantity=(line.get("quantity") or "").strip(), position=position)
+    RecipeIngredient.objects.bulk_create(
+        RecipeIngredient(recipe=recipe, name=name, quantity=(line.get("quantity") or "").strip(), position=position)
+        for position, (name, line) in enumerate(named, start=1)
+    )
+
+
+def _insert_recipe(user: User, changes: Mapping[str, Any], position: int) -> Recipe:
+    """Store a new recipe with its lines from cleaned input; its picture is left to the caller."""
+    recipe = user.recipes.create(
+        position=position, **{field: changes[field] for field in RECIPE_FIELDS if field in changes}
+    )
+    _write_ingredients(recipe, changes.get("ingredients", []))
+    _write_lines(recipe, changes.get("steps", []))
+    return recipe
 
 
 @transaction.atomic
@@ -852,15 +940,14 @@ def create_recipe(
         **({"steps": list(steps)} if steps is not None else {}),
     })
     if recipe is None:
-        values = {field: changes[field] for field in RECIPE_FIELDS}
-        recipe = user.recipes.create(position=position, **values)
+        check_new_recipe(user)
+        recipe = _insert_recipe(user, changes, position)
+        check_recipe_lines_total(user)
         sync_recipe_image(recipe, previous_url="")
-        # Scalars are already saved; only write supplied children below.
-        changes = {key: value for key, value in changes.items() if key not in RECIPE_FIELDS}
-    else:
-        recipe = user.recipes.select_for_update().filter(pk=recipe.pk).first()
-        if recipe is None:
-            raise ObjectNotFoundError(_("Recipe not found."))
+        return recipe
+    recipe = user.recipes.select_for_update().filter(pk=recipe.pk).first()
+    if recipe is None:
+        raise ObjectNotFoundError(_("Recipe not found."))
     return _save_recipe_changes(recipe, changes)
 
 
@@ -875,9 +962,11 @@ def _save_recipe_changes(recipe: Recipe, changes: Mapping[str, Any]) -> Recipe:
     if "image_url" in changes:
         sync_recipe_image(recipe, previous_url=previous_url)
     if "ingredients" in changes:
-        _write_ingredients(recipe.ingredients, changes["ingredients"])
+        _write_ingredients(recipe, changes["ingredients"])
     if "steps" in changes:
-        _write_lines(recipe.steps, changes["steps"])
+        _write_lines(recipe, changes["steps"])
+    if changes.get("ingredients") or changes.get("steps"):
+        check_recipe_lines_total(recipe.user)
     return recipe
 
 
@@ -934,7 +1023,7 @@ def _store_downloaded_image(recipe: Recipe, url: str, image_name: str, data: byt
     recipe.updated_at = current.updated_at
 
 
-def download_recipe_image(recipe: Recipe) -> str:
+def download_recipe_image(recipe: Recipe, *, deadline: float | None = None, for_user: bool = True) -> str:
     """Download the recipe's image URL once and store it as the recipe image.
 
     Call it outside a transaction: the download holds no lock; the result is stored in a short
@@ -943,13 +1032,21 @@ def download_recipe_image(recipe: Recipe) -> str:
     image, the reason is logged, and the user-facing message is returned and set on
     `recipe.image_download_error`; on success an empty string is returned. An unexpected error counts
     as a failure too: the recipe is already saved, and an error answer would make clients create it again.
+
+    `deadline` (as in time.monotonic) can end the download earlier than its own time limit. The download counts
+    against the user's hourly pictures and fails at once when all picture slots are taken; the operator's command
+    passes for_user=False to skip the count and wait for a slot.
     """
     url, image_name = recipe.image_url, recipe.image.name or ""
     try:
-        _store_downloaded_image(recipe, url, image_name, download_image(url))
+        if for_user:
+            count_user_work("picture", recipe.user_id)
+        with picture_slot(wait=0 if for_user else 60):
+            data = download_image(url, deadline)
+        _store_downloaded_image(recipe, url, image_name, data)
         recipe.image_download_error = ""
         return ""
-    except ImageDownloadError as error:
+    except (ImageDownloadError, TooManyRequestsError) as error:
         with override("en"):
             logger.warning("Recipe %s: image download failed: %s", recipe.pk, str(error))
         reason = str(error)
@@ -1002,11 +1099,13 @@ def check_image_size(size: int, *, limit: int = MAX_IMAGE_BYTES) -> None:
 def reencoded_upload(data: bytes, *, limit: int = MAX_IMAGE_BYTES) -> bytes:
     """Return uploaded image data as WebP of at most 1600 px per side, without metadata.
 
-    Raises ServiceError (field "image") when the data is over `limit` bytes, has too many pixels or is not an image.
+    Raises ServiceError (field "image") when the data is over `limit` bytes, has too many pixels or is not an image,
+    and TooManyRequestsError when no picture slot gets free in time.
     """
     check_image_size(len(data), limit=limit)
     try:
-        return reencode_image(data)
+        with picture_slot(wait=UPLOAD_SLOT_WAIT):
+            return reencode_image(data)
     except NotAnImageError:
         raise ServiceError(
             _("The file is not a supported image (JPEG, PNG, WebP or GIF)."), field="image"
@@ -1105,15 +1204,20 @@ def generate_recipe_image(user: User, recipe_id: int) -> Recipe:
     recipe = _recipe_for_generated_image(user, recipe_id)
     if not settings.GEMINI_API_KEY:
         raise ServiceError(_("Generating pictures is not set up on this server."), field="image")
+    count_user_work("picture", user.pk)  # failed attempts do not count against the daily limits, but here
     reserved = _reserve_generated_picture(user)
     try:
-        data = generate_image(recipe_image_prompt(recipe))
+        with picture_slot():
+            data = generate_image(recipe_image_prompt(recipe))
         _recipe_for_generated_image(user, recipe_id)  # the user may have added a picture meanwhile
-        return set_owned_recipe_image(user, recipe_id=recipe_id, data=data, ai_generated=True)
+    except TooManyRequestsError:
+        reserved.delete()
+        raise
     except ImageGenerationError:
         reserved.delete()
         logger.exception("Recipe %s: generating a picture failed", recipe_id)
         raise ServiceError(_("The picture could not be generated. Please try again later."), field="image") from None
+    return set_owned_recipe_image(user, recipe_id=recipe_id, data=data, ai_generated=True)
 
 
 @transaction.atomic
@@ -1121,14 +1225,35 @@ def import_recipes(
     user: User, recipes_data: Sequence[Mapping[str, Any]]
 ) -> list[Recipe]:
     """Insert imported recipes at the front and shift the user's existing recipes down."""
-    records = [dict(record) for record in recipes_data]
+    records = [clean_recipe_changes({"title": "", **record}) for record in _without_positions(recipes_data)]
+    check_import_size(recipes=records)
     lock_owner_positions(user.pk)
+    check_new_recipe(user, adding=len(records))
     user.recipes.update(position=F("position") + len(records), updated_at=timezone.now())
-    created = []
-    for index, record in enumerate(records, start=1):
-        record.pop("position", None)
-        created.append(create_recipe(user, position=index, **record))
+    created = [_insert_recipe(user, record, position) for position, record in enumerate(records, start=1)]
+    check_recipe_lines_total(user)
+    transaction.on_commit(lambda: _download_imported_images(created))
     return created
+
+
+def _without_positions(records: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Copy import records without their position: an import places its records itself."""
+    return [{key: value for key, value in record.items() if key != "position"} for record in records]
+
+
+def _download_imported_images(recipes: Sequence[Recipe]) -> None:
+    """Download the pictures of imported recipes, up to IMPORT_DOWNLOADS and for IMPORT_DOWNLOAD_SECONDS.
+
+    The other recipes keep their image URL and say on `image_download_error` why they have no picture.
+    """
+    deadline = time.monotonic() + IMPORT_DOWNLOAD_SECONDS
+    for number, recipe in enumerate(recipe for recipe in recipes if recipe.image_url):
+        if number < IMPORT_DOWNLOADS and time.monotonic() < deadline:
+            download_recipe_image(recipe, deadline=deadline)
+        else:
+            recipe.image_download_error = _(
+                "The image was not downloaded because the import has too many pictures or their servers are too slow."
+            )
 
 
 @transaction.atomic
@@ -1593,6 +1718,7 @@ def add_meal_plan_week_to_list(
     title: str = "",
 ) -> ShoppingList:
     """Copy the week's planned recipes of the user's chosen meals onto one shopping list, merging quantities."""
+    count_user_work("import", user.pk)  # up to 21 recipes at once: as expensive as an import
     planned = [
         entry.recipe
         for entry in meal_plan_entries_for_week(user, week_start, planned_meals(user))
@@ -1953,21 +2079,51 @@ def _word_forms(word: str) -> set[str]:
     return {_word_stem(word), word.lower()}
 
 
-def _key_matches_word(key: str, word: str) -> bool:
-    """Match a key on one step word in a compound that means the same ingredient.
+class _KeyIndex:
+    """Finds the ingredients (by their key sets) that a step word names.
 
-    Kirschtomaten matches tomat, Reis matches Basmatireis, Knoblauch matches Knoblauchzehen and the other way round.
-    A compound with another meaning does not: Tomaten is not Tomatenmark, Soße is not Sojasoße.
+    Looks words up instead of comparing every key with every word: with long names and steps that comparison took
+    minutes for one page.
     """
-    for form in _word_forms(word):
-        if (
-            (len(key) >= 4 and form.endswith(key))
-            or (len(form) >= 4 and form not in _GENERIC_TAILS and key.endswith(form))
-            or (form.startswith(key) and form[len(key):] in _PART_WORDS)
-            or (key.startswith(form) and key[len(form):] in _PART_WORDS)
-        ):
-            return True
-    return False
+
+    def __init__(self, key_sets: Iterable[frozenset[str]]) -> None:
+        self._exact: dict[str, set[int]] = {}
+        self._endings: dict[str, set[int]] = {}
+        self._without_part: dict[str, set[int]] = {}
+        self._key_sets = list(key_sets)
+        for number, key_set in enumerate(self._key_sets):
+            for key in key_set:
+                self._exact.setdefault(key, set()).add(number)
+                for start in range(len(key) - 3):
+                    self._endings.setdefault(key[start:], set()).add(number)
+                for part in _PART_WORDS:
+                    if key.endswith(part):
+                        self._without_part.setdefault(key[:-len(part)], set()).add(number)
+        self._longest = max((len(key) for key in self._exact), default=0)
+
+    def named_by(self, word: str) -> list[frozenset[str]]:
+        """Return the key sets the word names: those with exactly this word, otherwise those it is a compound of."""
+        forms = _word_forms(word)
+        found = set().union(*(self._exact.get(form, ()) for form in forms))
+        if not found:
+            found = set().union(*(self._in_compound(form) for form in forms))
+        return [self._key_sets[number] for number in sorted(found)]
+
+    def _in_compound(self, form: str) -> set[int]:
+        """Match one word form in a compound that means the same ingredient.
+
+        Kirschtomaten matches tomat, Reis matches Basmatireis, Knoblauch matches Knoblauchzehen and the other way
+        round. A compound with another meaning does not: Tomaten is not Tomatenmark, Soße is not Sojasoße.
+        """
+        found = set(self._without_part.get(form, ()))
+        if len(form) >= 4 and form not in _GENERIC_TAILS:
+            found |= self._endings.get(form, set())
+        for start in range(max(0, len(form) - self._longest), len(form) - 3):
+            found |= self._exact.get(form[start:], set())
+        for part in _PART_WORDS:
+            if form.endswith(part):
+                found |= self._exact.get(form[:-len(part)], set())
+        return found
 
 
 # Seasonings that nearly every step uses; they would crowd the chips.
@@ -2009,14 +2165,13 @@ def _step_quantity(text: str, start: int, end: int) -> str | None:
     return f"{amount} {groups['unit']}" if groups.get("unit") else amount
 
 
-def _quantity_fits(step_quantity: str, quantity: str) -> bool:
-    """Tell whether a step's quantity ("300 ml") is the stored quantity or lies in its range ("300–400 ml")."""
-    step_numbers = _NUMBER.findall(step_quantity)
+def _quantity_range(quantity: str) -> tuple[list[str], float, float] | None:
+    """Return the first word and the lowest and highest number of a stored quantity ("300–400 ml"), if it has one."""
     numbers = _NUMBER.findall(_INGREDIENT_NOTE.sub(" ", quantity))
-    if not step_numbers or not numbers or _WORD.findall(step_quantity)[:1] != _WORD.findall(quantity)[:1]:
-        return False
-    value, low, high = (float(n.replace(",", ".")) for n in (step_numbers[0], numbers[0], numbers[:2][-1]))
-    return low <= value <= high
+    if not numbers:
+        return None
+    low, high = (float(n.replace(",", ".")) for n in (numbers[0], numbers[:2][-1]))
+    return _WORD.findall(quantity)[:1], low, high
 
 
 def _qualifiers(name: str, keys: frozenset[str]) -> set[str]:
@@ -2024,22 +2179,36 @@ def _qualifiers(name: str, keys: frozenset[str]) -> set[str]:
     return {_word_stem(word) for word in _WORD.findall(name) if len(word) >= 4 and not _word_forms(word) & keys}
 
 
-def _pick_same_named(
-    group: list[int],
-    neighbours: set[str],
-    quantity: str | None,
-    qualifiers: dict[int, set[str]],
-    ingredient_quantities: Sequence[str],
-    fallback: int,
-) -> int:
-    """Pick which of several same-named ingredients one mention means: by a word next to it, then by quantity."""
-    for index in group:
-        if any(neighbour.startswith(q) for q in qualifiers[index] for neighbour in neighbours):
-            return index
-    for index in group:
-        if quantity and index < len(ingredient_quantities) and _quantity_fits(quantity, ingredient_quantities[index]):
-            return index
-    return fallback
+class _SameNamed:
+    """Ingredients of one recipe with the same name; picks the one a mention means."""
+
+    def __init__(self, group: list[int], names: Sequence[str], quantities: Sequence[str], keys: frozenset[str]) -> None:
+        self.last_used = group[0]
+        # The first ingredient with each qualifier.
+        self._qualifiers: dict[str, int] = {}
+        self._ranges: list[tuple[int, tuple[list[str], float, float]]] = []
+        for index in group:
+            for qualifier in _qualifiers(names[index], keys):
+                self._qualifiers.setdefault(qualifier, index)
+            if index < len(quantities) and (stored := _quantity_range(quantities[index])):
+                self._ranges.append((index, stored))
+        self._longest = max(map(len, self._qualifiers), default=0)
+
+    def pick(self, neighbours: Iterable[str], quantity: str | None) -> int:
+        """Pick by a word next to the mention, then by its quantity; otherwise the one used last, or the first."""
+        qualified = [
+            self._qualifiers[neighbour[:end]] for neighbour in neighbours
+            for end in range(1, min(len(neighbour), self._longest) + 1) if neighbour[:end] in self._qualifiers
+        ]
+        if qualified:
+            self.last_used = min(qualified)
+        elif quantity and (numbers := _NUMBER.findall(quantity)):
+            value, unit = float(numbers[0].replace(",", ".")), _WORD.findall(quantity)[:1]
+            self.last_used = next(
+                (index for index, (word, low, high) in self._ranges if word == unit and low <= value <= high),
+                self.last_used,
+            )
+        return self.last_used
 
 
 class StepIngredient(TypedDict):
@@ -2066,35 +2235,37 @@ def match_step_ingredients(
     (`ingredient_quantities`, in the same order as the names) fits the step's, else the one used last, else the first.
     """
     keys = [_ingredient_keys(name) for name in ingredient_names]
-    usable = [index for index, key_set in enumerate(keys) if key_set and not key_set & _SEASONING_KEYS]
-    same_named: dict[frozenset[str], list[int]] = {}
-    for index in usable:
-        same_named.setdefault(keys[index], []).append(index)
-    qualifiers = {
-        index: _qualifiers(ingredient_names[index], keys[index]) for group in same_named.values() if len(group) > 1
-        for index in group
+    groups: dict[frozenset[str], list[int]] = {}
+    for index, key_set in enumerate(keys):
+        if key_set and not key_set & _SEASONING_KEYS:
+            groups.setdefault(key_set, []).append(index)
+    same_named = {
+        key_set: _SameNamed(group, ingredient_names, ingredient_quantities, key_set)
+        for key_set, group in groups.items() if len(group) > 1
     }
-    last_used: dict[frozenset[str], int] = {}
+    key_index = _KeyIndex(groups)
+    named_by = cache(key_index.named_by)
     matches: list[list[StepIngredient]] = []
     for text in step_texts:
         words = list(_WORD.finditer(text))
-        hits: dict[int, list[str | None]] = {}
+        hits: dict[int, str | None] = {}
+        seen: dict[str, str | None] = {}
         for position, word in enumerate(words):
-            forms = _word_forms(word.group())
-            exact = [key_set for key_set in same_named if forms & key_set]
-            named = exact or [
-                key_set for key_set in same_named if any(_key_matches_word(key, word.group()) for key in key_set)
-            ]
-            quantity = _step_quantity(text, word.start(), word.end()) if named else None
-            neighbours = {_word_stem(w.group()) for w in words[max(0, position - 1):position + 2] if w is not word}
+            named = named_by(word.group())
+            if not named:
+                continue
+            # Without same-named ingredients to choose from, a repeated word only adds a quantity still missing.
+            repeated = word.group() in seen and same_named.keys().isdisjoint(named)
+            if repeated and seen[word.group()]:
+                continue
+            quantity = _step_quantity(text, word.start(), word.end())
+            if repeated and not quantity:
+                continue
+            seen[word.group()] = quantity
+            neighbours = [_word_stem(w.group()) for w in words[max(0, position - 1):position + 2] if w is not word]
             for key_set in named:
-                group = same_named[key_set]
-                index = group[0] if len(group) == 1 else _pick_same_named(
-                    group, neighbours, quantity, qualifiers, ingredient_quantities, last_used.get(key_set, group[0])
-                )
-                last_used[key_set] = index
-                hits.setdefault(index, []).append(quantity)
-        matches.append([
-            {"index": index, "quantity": next((q for q in hits[index] if q), None)} for index in sorted(hits)
-        ])
+                same = same_named.get(key_set)
+                index = same.pick(neighbours, quantity) if same else groups[key_set][0]
+                hits[index] = hits.get(index) or quantity
+        matches.append([{"index": index, "quantity": hits[index]} for index in sorted(hits)])
     return matches

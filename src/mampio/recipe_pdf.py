@@ -1,11 +1,13 @@
 """Build a print-friendly PDF for one recipe."""
 
+import logging
 from io import BytesIO
 from pathlib import Path
 from xml.sax.saxutils import escape
 
 import reportlab
 from django.utils.translation import gettext as _
+from PIL import Image as PILImage
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
@@ -13,7 +15,12 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Flowable, Image, Paragraph, SimpleDocTemplate, Spacer
 
+from .errors import TooManyRequestsError
+from .image_download import MAX_SIDE, ImageDownloadError, reencode_image
 from .models import Recipe
+from .workload import picture_slot
+
+logger = logging.getLogger(__name__)
 
 _FONT_NAME = "Vera"
 _FONT_REGISTERED = False
@@ -47,6 +54,26 @@ def _fact_lines(recipe: Recipe) -> list[str]:
     if recipe.preparation_minutes is not None:
         facts.append(_("%(minutes)s min") % {"minutes": recipe.preparation_minutes})
     return facts
+
+
+def _picture(recipe: Recipe) -> str | BytesIO | None:
+    """Return the recipe's picture for reportlab: its path, or a scaled-down copy of a large one.
+
+    Pictures stored before uploads were re-encoded can have any size, and reportlab decodes them completely, which
+    took up to 1.6 GB of memory. One with too many pixels is left out, as is any while all picture slots are taken.
+    """
+    if not recipe.image:
+        return None
+    path = recipe.image.path
+    with PILImage.open(path) as stored:
+        if max(stored.size) <= MAX_SIDE:
+            return path
+    try:
+        with picture_slot(wait=5):
+            return BytesIO(reencode_image(Path(path).read_bytes()))
+    except (ImageDownloadError, TooManyRequestsError) as error:
+        logger.warning("Recipe %s: its picture is left out of the PDF: %s", recipe.pk, error)
+        return None
 
 
 def build_recipe_pdf(recipe: Recipe) -> bytes:
@@ -98,8 +125,9 @@ def build_recipe_pdf(recipe: Recipe) -> bytes:
         story.append(_paragraph(" · ".join(facts), body_style))
         story.append(Spacer(1, 8))
 
-    if recipe.image:
-        image = Image(recipe.image.path)
+    picture = _picture(recipe)
+    if picture is not None:
+        image = Image(picture)
         max_width = 160 * mm
         # Default frames have 6pt padding on either side. An image can move to
         # the next page, but must fit a completely empty frame there.

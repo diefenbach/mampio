@@ -38,17 +38,17 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StrictBool, 
 from django.http import HttpRequest
 from django.utils import timezone
 from django.utils.translation import gettext as _
-from rest_framework.authentication import TokenAuthentication
-from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.request import Request
 from rest_framework.views import APIView
+from accounts.models import ApiToken
 from mampio.models import MealPlanEntry, Recipe, ShoppingList
 from mampio.errors import ServiceError
 from mampio.image_download import ImageDownloadError, reencode_image
 from mampio.validation import (
     NAME_LIMIT, QUANTITY_LIMIT, DESCRIPTION_LIMIT, STEP_LIMIT, IMAGE_URL_LIMIT,
-    COUNT_LIMIT, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT, SERVINGS_LIMIT, clean_count,
+    COUNT_LIMIT, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT, SERVINGS_LIMIT, check_import_size, clean_count,
 )
+from mampio.workload import count_user_work
 from mampio.presenters import (
     recipe_data as _recipe_payload, shopping_list_data as _shopping_list_payload,
     item_data as _item_payload, article_data as _article_payload,
@@ -411,10 +411,9 @@ def user_from_authorization(authorization: str | None) -> User:
     key = key.strip()
     if not key:
         raise ToolError(message)
-    try:
-        user, _token = TokenAuthentication().authenticate_credentials(key)
-    except AuthenticationFailed:
-        raise ToolError("The Mampio token is invalid.") from None
+    user = ApiToken.user_for_key(key)
+    if user is None:
+        raise ToolError("The Mampio token is invalid.")
     wait = _seconds_until_allowed(user)
     if wait is not None:
         raise ToolError(f"Too many requests, try again in {wait} seconds.")
@@ -580,6 +579,7 @@ def _decoded_image(image_base64: str) -> bytes:
 def set_recipe_image(recipe_id: RecordID, image_base64: Annotated[str, Field(min_length=1)], ctx: Context) -> dict:
     """Set an owned recipe's picture from image data, e.g. a generated image without a public URL. image_base64 is the plain base64 of a JPEG, PNG, WebP or GIF file (no data: prefix, no line breaks), at most 5 MB decoded. The image is re-encoded as WebP of at most 1600 px and replaces the current picture; image_url is kept. Returns the updated recipe."""
     def operation(user):
+        count_user_work("picture", user.pk)
         return _recipe_payload(set_owned_recipe_image(user, recipe_id=recipe_id, data=_decoded_image(image_base64)))
 
     return _run_operation(ctx, operation)
@@ -779,6 +779,8 @@ def import_recipes(recipes: list[RecipeImportInput], ctx: Context) -> list[dict]
     """Create a batch of owned recipes at the front in input order. Confirm records first. All-or-nothing; repeating creates additional recipes."""
     def operation(user):
         records = [RecipeImportInput.model_validate(record).model_dump(exclude_none=True) for record in recipes]
+        check_import_size(recipes=records)
+        count_user_work("import", user.pk)
         return [_recipe_payload(recipe) for recipe in import_recipe_records(user, records)]
 
     return _run_operation(ctx, operation)
@@ -789,6 +791,8 @@ def import_shopping_lists(lists: list[ShoppingListImportInput], ctx: Context) ->
     """Create a batch of owned shopping lists at the front in input order. Confirm records first. All-or-nothing; repeating creates additional lists."""
     def operation(user):
         records = [ShoppingListImportInput.model_validate(record).model_dump(exclude_none=True) for record in lists]
+        check_import_size(lists=records)
+        count_user_work("import", user.pk)
         return [_shopping_list_payload(shopping_list) for shopping_list in import_list_records(user, records)]
 
     return _run_operation(ctx, operation)

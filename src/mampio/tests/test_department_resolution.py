@@ -7,11 +7,11 @@ import pytest
 from django.urls import reverse
 from django.utils.translation import override
 from mcp.server.mcpserver.exceptions import ToolError
-from rest_framework.authtoken.models import Token
 
 from mampio.models import Department, ShoppingList
 from mampio.services import create_item, resolve_department
 from mampio.tests.test_mcp import authorization_context
+from mampio.tests.tokens import token_for
 
 pytestmark = pytest.mark.django_db
 
@@ -65,7 +65,7 @@ def test_renamed_departments_keep_their_code_but_do_not_match_old_translations(u
 
 
 def test_api_lists_and_resolves_only_own_departments(client, user, other_user):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     headers = {"HTTP_AUTHORIZATION": f"Bearer {token.key}"}
     private = other_user.departments.create(code="private", name="Private")
     url = reverse("department-list")
@@ -85,7 +85,7 @@ def test_api_lists_and_resolves_only_own_departments(client, user, other_user):
 
 
 def test_api_accepts_names_and_reports_candidates_without_partial_writes(client, user):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     headers = {"HTTP_AUTHORIZATION": f"Bearer {token.key}"}
     url = reverse("shopping-list-list")
     response = client.post(url, {"title": "Shop", "date": date.today().isoformat(), "items": [{"name": "Apple", "department": "Obst und Gemüse"}]}, content_type="application/json", **headers)
@@ -108,7 +108,7 @@ def test_api_accepts_names_and_reports_candidates_without_partial_writes(client,
 def test_mcp_listing_resolution_and_unresolved_writes_are_private_and_atomic(user, other_user):
     from mampio.mcp_server import list_departments, resolve_department as mcp_resolve, add_item_to_list, create_shopping_list
 
-    ctx = authorization_context(Token.objects.create(user=user))
+    ctx = authorization_context(token_for(user))
     private = other_user.departments.create(code="private", name="Obst private")
     assert private.pk not in {entry["id"] for entry in list_departments(ctx)}
     assert mcp_resolve("Obst und Gemüse", ctx)["code"] == "produce"
@@ -133,7 +133,7 @@ def test_omitting_department_keeps_default_and_empty_string_clears_it(client, us
     from mampio.mcp_server import add_item_to_list
 
     source = create_item(shopping_list, name="Milk", department="dairy")
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     headers = {"HTTP_AUTHORIZATION": f"Bearer {token.key}"}
     for department, expected in [(None, "dairy"), ("", "")]:
         item = {"name": "Milk"}
@@ -153,7 +153,7 @@ def test_registered_mcp_tools_accept_long_translations_and_return_candidate_erro
     from asgiref.sync import async_to_sync
     from mampio.mcp_server import mcp
 
-    ctx = authorization_context(Token.objects.create(user=user))
+    ctx = authorization_context(token_for(user))
     call = async_to_sync(mcp._tool_manager.call_tool)
     assert len(call("list_departments", {}, ctx)) == 21
     result = call("resolve_department", {"name": "Kosmetik & Körperpflege"}, ctx)
