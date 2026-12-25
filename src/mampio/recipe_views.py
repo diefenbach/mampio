@@ -54,7 +54,7 @@ from .services import (
     sync_recipe_image,
     week_start_for,
 )
-from .validation import parse_json
+from .validation import NAME_LIMIT, parse_json
 
 
 class UserRecipeMixin(LoginRequiredMixin):
@@ -72,9 +72,9 @@ class RecipeListView(LoginRequiredMixin, View):
 
     def get(self, request):
         """Show the user's recipes, filtered by every word of ?q= in title, description, or an ingredient and by
-        ?favorites=1.
+        ?favorites=1. A search is cut after NAME_LIMIT characters, because every word makes the query slower.
         """
-        search_query = request.GET.get("q", "").strip()
+        search_query = request.GET.get("q", "").strip()[:NAME_LIMIT]
         favorites_only = request.GET.get("favorites") == "1"
         recipes = Recipe.objects.filter(user=request.user).prefetch_related("ingredients")
         recipes = search_recipes(recipes, search_query)

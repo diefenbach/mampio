@@ -159,3 +159,12 @@ def test_a_page_of_a_collection_has_a_largest_size(attacker, api):
 
     assert response.status_code == 400
     assert called["isError"] is True
+
+
+@pytest.mark.parametrize("words", ["e " * 1000, "e" * 100_000], ids=["many words", "long word"])
+def test_an_oversized_search_is_cut(attacker_client, words):
+    """Every word is one more condition on every recipe: 50,000 of them kept a worker busy for minutes."""
+    response = attacker_client.get(reverse("mampio:recipes"), {"q": words})
+
+    assert response.status_code == 200
+    assert response.context["search_query"] == words[:255]
