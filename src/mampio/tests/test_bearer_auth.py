@@ -3,16 +3,16 @@
 import pytest
 from django.urls import reverse
 from mcp.server.mcpserver.exceptions import ToolError
-from rest_framework.authtoken.models import Token
 
 from mampio.mcp_server import user_from_authorization
+from mampio.tests.tokens import token_for
 
 pytestmark = pytest.mark.django_db
 
 
 @pytest.mark.parametrize("scheme", ["Bearer", "bearer"])
 def test_api_accepts_bearer_tokens(client, user, scheme):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
 
     response = client.get(reverse("shopping-list-list"), HTTP_AUTHORIZATION=f"{scheme} {token.key}")
 
@@ -27,7 +27,7 @@ def test_api_rejects_an_unknown_bearer_token(client, user):
 
 
 def test_api_rejects_the_old_token_scheme(client, user):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
 
     response = client.get(reverse("shopping-list-list"), HTTP_AUTHORIZATION=f"Token {token.key}")
 
@@ -36,7 +36,7 @@ def test_api_rejects_the_old_token_scheme(client, user):
 
 @pytest.mark.parametrize("scheme", ["Bearer", "bearer"])
 def test_mcp_accepts_bearer_tokens(user, scheme):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
 
     assert user_from_authorization(f"{scheme} {token.key}") == user
 
@@ -48,7 +48,7 @@ def test_mcp_rejects_missing_or_wrong_credentials(header):
 
 
 def test_mcp_rejects_the_old_token_scheme(user):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
 
     with pytest.raises(ToolError, match="Bearer"):
         user_from_authorization(f"Token {token.key}")

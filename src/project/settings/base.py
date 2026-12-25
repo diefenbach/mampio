@@ -3,6 +3,7 @@ override.
 """
 
 import os
+import tempfile
 from pathlib import Path
 
 SRC_DIR = Path(__file__).resolve().parents[2]
@@ -18,6 +19,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
+    # Its table is empty: accounts.ApiToken replaced it. Installed only so that accounts.0007 can read old tokens.
     "rest_framework.authtoken",
     "drf_spectacular",
     "drf_spectacular_sidecar",
@@ -84,7 +86,7 @@ LOGOUT_REDIRECT_URL = "account_login"
 AUTH_USER_MODEL = "accounts.User"
 
 AUTHENTICATION_BACKENDS = [
-    # Email and password login for the Django admin.
+    # Django's own backend, for the sessions it started; every sign-in page, the admin's too, is allauth's.
     "django.contrib.auth.backends.ModelBackend",
     "allauth.account.auth_backends.AuthenticationBackend",
 ]
@@ -93,22 +95,36 @@ AUTHENTICATION_BACKENDS = [
 TRUSTED_PROXY_COUNT = 1
 ALLAUTH_TRUSTED_PROXY_COUNT = TRUSTED_PROXY_COUNT
 ACCOUNT_ADAPTER = "accounts.adapter.AccountAdapter"
+SOCIALACCOUNT_ADAPTER = "accounts.adapter.SocialAccountAdapter"
 ACCOUNT_FORMS = {"login": "accounts.forms.PasskeyAutofillLoginForm"}
+ACCOUNT_SIGNUP_FORM_CLASS = "accounts.signup_form.AgeConfirmationForm"
 ACCOUNT_LOGIN_METHODS = {"email"}
 ACCOUNT_USER_MODEL_USERNAME_FIELD = None
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
 ACCOUNT_UNIQUE_EMAIL = True
+# An account has one email address; a new one replaces it once confirmed (docs/adr/0017-one-email-address-per-account.md).
+ACCOUNT_CHANGE_EMAIL = True
+# Mail the user when the password, email address, connected accounts or passkeys change; the old address hears of a new one.
+ACCOUNT_EMAIL_NOTIFICATIONS = True
+# "strict" lets the owner of an address sign up although another account holds it unconfirmed. Sign-up and password
+# reset still never tell whether an address has an account.
+ACCOUNT_PREVENT_ENUMERATION = "strict"
 ACCOUNT_EMAIL_VERIFICATION = "mandatory"
 ACCOUNT_CONFIRM_EMAIL_ON_GET = False
 ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True
 ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE = False
 ACCOUNT_SESSION_REMEMBER = True
+# Changing email addresses asks for the password (or a code by email) unless the sign-in is a few minutes old at
+# most, so that a borrowed session cannot take over the account. The API token does the same (ApiTokenView).
+ACCOUNT_REAUTHENTICATION_REQUIRED = True
 ACCOUNT_EMAIL_SUBJECT_PREFIX = "[Mampio] "
-# Google and Apple verify addresses, so their login may sign in to the account with the same email. An Apple
-# "Hide My Email" relay address matches no account and so creates a new one.
+# Google and Apple verify addresses, so their login may sign in to the account with the same email, if that account
+# confirmed it (accounts.email_ownership). An Apple "Hide My Email" relay address matches no account and
+# so creates a new one.
 SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
 SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
-SOCIALACCOUNT_AUTO_SIGNUP = True
+# A first Google or Apple sign-in stops at the sign-up form, which asks for the age, before it creates an account.
+SOCIALACCOUNT_AUTO_SIGNUP = False
 # Passkeys are one more way to sign in, not a second factor (docs/adr/0011-passkeys.md): no TOTP, no recovery codes,
 # no passkey sign-up. Adding one asks for the password again, or for a code sent by email when there is none.
 MFA_SUPPORTED_TYPES = ["webauthn"]
@@ -199,13 +215,20 @@ def apple_app_id_from_environment() -> str:
 # Named in /.well-known/apple-app-site-association, so the app may use the site's passkeys.
 APPLE_APP_ID = apple_app_id_from_environment()
 
-# Google AI Studio key for generate_recipe_image; empty means the command refuses to run.
+# Google AI Studio key for generated recipe pictures; empty hides the feature and the command refuses to run.
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+# Lock files that bound how many pictures the workers of one container process at a time (mampio.workload).
+PICTURE_SLOTS_DIR = tempfile.gettempdir()
 REST_FRAMEWORK = {
     # The DRF token as the standard `Authorization: Bearer <token>`; DRF's own `Token <token>` is not accepted.
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "mampio.authentication.BearerTokenAuthentication",
         "rest_framework.authentication.SessionAuthentication",
+    ],
+    "DEFAULT_PARSER_CLASSES": [
+        "mampio.api.parsers.SafeJSONParser",
+        "rest_framework.parsers.FormParser",
+        "rest_framework.parsers.MultiPartParser",
     ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     # One budget per user, shared by the API and the MCP server (mampio.api.throttling); anonymous requests
@@ -215,7 +238,11 @@ REST_FRAMEWORK = {
         "mampio.api.throttling.SustainedRateThrottle",
         "rest_framework.throttling.AnonRateThrottle",
     ],
-    "DEFAULT_THROTTLE_RATES": {"burst": "120/min", "sustained": "5000/day", "anon": "30/min"},
+    "DEFAULT_THROTTLE_RATES": {
+        "burst": "120/min", "sustained": "5000/day", "anon": "30/min",
+        # Expensive work, counted by mampio.workload for the web UI, the API and MCP alike.
+        "import": "30/hour", "picture": "100/hour", "shared_recipe": "60/min",
+    },
     "NUM_PROXIES": TRUSTED_PROXY_COUNT,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }

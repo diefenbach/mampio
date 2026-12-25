@@ -1,6 +1,6 @@
 # 0008. Recipe images on the media volume; Gemini generation as an operator command
 
-**Status:** Accepted, 2026-12-14 ([#104](https://github.com/diefenbach/mampio/pull/104), [#111](https://github.com/diefenbach/mampio/pull/111), [#119](https://github.com/diefenbach/mampio/pull/119))
+**Status:** Accepted, the part on Gemini superseded by [0014](0014-generated-recipe-pictures-with-gemini.md), 2026-12-14 ([#104](https://github.com/diefenbach/mampio/pull/104), [#111](https://github.com/diefenbach/mampio/pull/111), [#119](https://github.com/diefenbach/mampio/pull/119))
 
 ## Context
 

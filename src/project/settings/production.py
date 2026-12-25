@@ -10,6 +10,7 @@ from sentry_sdk.integrations.django import DjangoIntegration
 
 from .base import *  # noqa: F403
 from .base import SRC_DIR, postgres_database_from_environment
+from ..sentry import scrub_event
 
 
 def required(name):
@@ -73,5 +74,10 @@ if SENTRY_DSN:
         environment=os.environ.get("SENTRY_ENVIRONMENT", "").strip() or "production",
         integrations=[DjangoIntegration()],
         send_default_pii=False,
+        # Bodies and local variables hold passwords, tokens and recipes; scrub_event removes the rest.
+        max_request_body_size="never",
+        include_local_variables=False,
+        before_send=scrub_event,
+        before_send_transaction=scrub_event,
         traces_sample_rate=0.05,
     )

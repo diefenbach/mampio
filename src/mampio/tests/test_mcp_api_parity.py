@@ -4,7 +4,6 @@ import pytest
 from asgiref.sync import async_to_sync
 from django.urls import reverse
 from mcp.server.mcpserver.exceptions import ToolError
-from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
 from mampio import mcp_server as server
@@ -13,13 +12,14 @@ from mampio.models import MealPlanEntry, Recipe, ShoppingList
 from mampio.presenters import item_data
 from mampio.services import create_item, create_recipe
 from mampio.tests.test_mcp import authorization_context
+from mampio.tests.tokens import PlainToken, token_for
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
 
 @pytest.fixture(params=["api", "mcp"])
 def call(request, user):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     ctx = authorization_context(token)
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {token.key}")
@@ -32,7 +32,8 @@ def call(request, user):
             response = getattr(client, method)(url, body, format="json")
             assert response.status_code == status, response.content
             return response.json() if response.content else None
-        arguments = {"list_id": pk, "changes": data} if tool == "update_shopping_list" else data or {}
+        selector = {"update_shopping_list": "list_id", "update_recipe": "recipe_id"}.get(tool)
+        arguments = {selector: pk, "changes": data} if selector else data or {}
         if status >= 400:
             with pytest.raises(ToolError):
                 async_to_sync(server.mcp._tool_manager.call_tool)(tool, arguments, ctx)
@@ -158,6 +159,36 @@ def test_batch_import_preserves_input_order_and_shifts_existing_records(call, us
     assert not foreign.exists()
 
 
+def _recipe_with_positions(positions):
+    """A recipe payload with one ingredient and step per position; None leaves the position out."""
+    lines = [{} if position is None else {"position": position} for position in positions]
+    return {"title": "Soup", "ingredients": [{"name": name, **line} for name, line in zip("ABC", lines, strict=True)],
+            "steps": [{"text": text, **line} for text, line in zip("ABC", lines, strict=True)]}
+
+
+@pytest.mark.parametrize("operation", ["create", "update", "import"])
+@pytest.mark.parametrize(("positions", "order"), [
+    ([0, 1, 2], "ABC"),
+    ([1, 0, 2], "BAC"),
+    ([2, 2, 1], "CAB"),
+    ([None, None, None], "ABC"),
+], ids=["from-zero", "from-zero-reordered", "duplicates", "omitted"])
+def test_recipe_lines_get_distinct_positions_in_the_given_order(call, user, operation, positions, order):
+    """Position 0 used to count as missing, so the first two lines were both stored at position 1."""
+    payload = _recipe_with_positions(positions)
+    if operation == "create":
+        call("create_recipe", "recipe-list", method="post", data=payload, status=201)
+    elif operation == "import":
+        call("import_recipes", "recipe-import-json", method="post", data={"recipes": [payload]}, status=201)
+    else:
+        recipe = create_recipe(user, title="Soup", ingredients=[{"name": "Old"}], steps=["Old"])
+        call("update_recipe", "recipe-detail", pk=recipe.pk, method="patch", data=payload)
+    recipe = user.recipes.get()
+    expected = list(zip(order, [1, 2, 3], strict=True))
+    assert list(recipe.ingredients.values_list("name", "position")) == expected
+    assert list(recipe.steps.values_list("text", "position")) == expected
+
+
 @pytest.mark.parametrize("kind", ["recipes", "shopping_lists"])
 def test_import_rejects_invalid_later_records_without_partial_writes(call, user, kind):
     records = [{"title": "Valid"}, {"title": "   "}]
@@ -247,7 +278,7 @@ def test_new_tools_have_authentication_and_appropriate_annotations():
         "import_recipes": {"recipes": []}, "import_shopping_lists": {"lists": []},
     }
     tools = {tool.name: tool for tool in server.mcp._tool_manager.list_tools()}
-    ctx = authorization_context(Token(key="missing"))
+    ctx = authorization_context(PlainToken(key="missing"))
     for name, data in arguments.items():
         tool = tools[name]
         assert "user" not in tool.parameters["properties"]
@@ -281,6 +312,7 @@ def test_every_rest_business_action_has_a_registered_mcp_equivalent():
             assert action in expected[name], f"Unmapped REST action: {name}.{action}"
             assert expected[name][action] in tools, f"Missing MCP equivalent: {name}.{action}"
     assert actual == {name: set(actions) for name, actions in expected.items()}
-    # The only convenience alias is covered by REST's shopping-item PATCH checked field.
+    # set_item_checked is an alias for REST's shopping-item PATCH checked field; generate_recipe_image is offered
+    # to assistants and in the web UI only.
     mapped_tools = {tool for actions in expected.values() for tool in actions.values()}
-    assert tools == mapped_tools | {"set_item_checked"}
+    assert tools == mapped_tools | {"set_item_checked", "generate_recipe_image"}

@@ -50,7 +50,7 @@ class Command(BaseCommand):
             try:
                 data = generate_image(recipe_image_prompt(recipe, options["prompt"]))
                 if output is None:
-                    set_owned_recipe_image(user, recipe_id=recipe.pk, data=data)
+                    set_owned_recipe_image(user, recipe_id=recipe.pk, data=data, ai_generated=True)
                     self.stdout.write(f"Recipe {recipe.pk}: image stored.")
                 else:
                     path = output / f"recipe-{recipe.pk}.webp"

@@ -73,5 +73,10 @@ document.addEventListener("drop", (event) => {
   input.dispatchEvent(new Event("change", { bubbles: true }));
 });
 
+// A swap removes the zone with its preview; release the file the preview URL holds in memory.
+document.addEventListener("htmx:beforeCleanupElement", (event) => {
+  if (previews.has(event.target)) URL.revokeObjectURL(previews.get(event.target));
+});
+
 document.addEventListener("htmx:load", enhance);
 enhance();

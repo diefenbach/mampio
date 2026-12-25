@@ -52,7 +52,7 @@ def test_a_dropped_image_is_previewed_and_uploaded_with_the_new_recipe(authentic
     page.get_by_role("button", name="Create", exact=True).click()
     expect(page.get_by_role("heading", name="Dropped soup", exact=True)).to_be_visible()
     recipe = Recipe.objects.get(user=user, title="Dropped soup")
-    assert recipe.image.name.startswith("recipes/dropped")
+    assert recipe.image.name.endswith(".webp")
 
 
 def test_dropping_something_other_than_an_image_changes_nothing(authenticated_page, live_server):
@@ -101,9 +101,9 @@ def test_the_editor_replaces_the_current_image(authenticated_page, user, live_se
     expect(zone.get_by_text("Current image")).to_be_hidden()
     expect(zone.locator("[data-image-preview-name]")).to_have_text("new.png")
     page.get_by_role("button", name="Save", exact=True).first.click()
-    expect(page.locator(".recipe-picture")).to_have_attribute("src", re.compile(r"^/media/recipes/new"))
+    expect(page.locator(".recipe-picture")).to_have_attribute("src", re.compile(r"^/media/recipes/[0-9a-f]{32}\.webp$"))
     recipe.refresh_from_db()
-    assert recipe.image.name.startswith("recipes/new")
+    assert recipe.image and recipe.image.name != old
     assert not recipe.image.storage.exists(old)
 
 

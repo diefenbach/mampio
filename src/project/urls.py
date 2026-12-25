@@ -9,6 +9,7 @@ from django.contrib import admin
 from django.urls import include, path
 from django.views.generic import RedirectView
 
+from accounts.views import ChangeEmailView
 from mampio.account_views import apple_app_site_association
 from mampio.recipe_views import RecipePublicView
 
@@ -16,6 +17,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     # Passkeys are the only kind of authenticator, so allauth's MFA overview goes straight to their list.
     path("accounts/2fa/", RedirectView.as_view(pattern_name="mfa_list_webauthn")),
+    path("accounts/email/", ChangeEmailView.as_view(), name="account_email"),
     path("accounts/", include("allauth.urls")),
     path("_allauth/", include("allauth.headless.urls")),
     path(".well-known/apple-app-site-association", apple_app_site_association, name="apple-app-site-association"),

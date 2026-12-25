@@ -4,15 +4,15 @@ import json
 
 import pytest
 from django.urls import reverse
-from rest_framework.authtoken.models import Token
 from mampio.models import ShoppingList
+from mampio.tests.tokens import token_for
 
 
 @pytest.mark.django_db
 def test_api_token_only_returns_own_lists(client, user, other_user):
     own = ShoppingList.objects.create(user=user, title="Eigene")
     ShoppingList.objects.create(user=other_user, title="Andere")
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     response = client.get(reverse("shopping-list-list"), HTTP_AUTHORIZATION=f"Bearer {token.key}")
     assert response.status_code == 200
     assert [record["id"] for record in response.json()] == [own.id]
@@ -20,7 +20,7 @@ def test_api_token_only_returns_own_lists(client, user, other_user):
 
 @pytest.mark.django_db
 def test_api_import_creates_list_and_items(client, user):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     response = client.post(reverse("shopping-list-import-json"), {"lists": [{"title": "Pasta", "date": "2026-10-30", "items": [{"name": "Nudeln", "quantity": "500 g"}]}]}, content_type="application/json", HTTP_AUTHORIZATION=f"Bearer {token.key}")
     assert response.status_code == 201
     result = response.json()[0]
@@ -32,7 +32,7 @@ def test_api_import_creates_list_and_items(client, user):
 def test_api_can_reorder_lists_and_recipes(client, user, other_user):
     from mampio.services import create_recipe
 
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     first = ShoppingList.objects.create(user=user, title="First")
     second = ShoppingList.objects.create(user=user, title="Second")
     ShoppingList.objects.create(user=other_user, title="Foreign")
@@ -61,7 +61,7 @@ def test_api_can_reorder_lists_and_recipes(client, user, other_user):
 
 @pytest.mark.django_db
 def test_api_can_create_update_reorder_and_delete_a_list(client, user):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     headers = {"HTTP_AUTHORIZATION": f"Bearer {token.key}"}
     create_response = client.post(
         reverse("shopping-list-list"),
@@ -101,7 +101,7 @@ def test_api_can_create_update_reorder_and_delete_a_list(client, user):
 
 @pytest.mark.django_db
 def test_api_put_replaces_list_items(client, user):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     headers = {"HTTP_AUTHORIZATION": f"Bearer {token.key}"}
     created = client.post(
         reverse("shopping-list-list"),

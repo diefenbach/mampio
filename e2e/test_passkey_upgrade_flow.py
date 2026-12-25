@@ -61,3 +61,59 @@ def test_a_password_sign_in_asks_the_browser_to_save_a_passkey_quietly(page, liv
     page.get_by_role("heading", name="Shopping lists").wait_for()
     assert page.evaluate("window.passkeyRequests") == []
     assert not Authenticator.objects.filter(user=user).exists()
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+def test_the_hint_opens_the_add_page_when_the_server_fails(authenticated_page, live_server):
+    page = authenticated_page
+    page.route("**/passkeys/new/", lambda route: route.fulfill(status=500, body="Server error"))
+    page.goto(f"{live_server.url}/")  # Waits for passkeys.js; before that the link simply opens the add page.
+
+    with page.expect_response("**/passkeys/new/"):
+        page.locator("#passkey-hint").get_by_role("link", name="Add a passkey", exact=True).click()
+
+    expect(page).to_have_url(f"{live_server.url}/accounts/2fa/webauthn/add/")
+    expect(page.get_by_role("button", name="Create passkey", exact=True)).to_be_visible()
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+def test_closing_the_browsers_prompt_stays_on_the_home_page(authenticated_page, live_server):
+    page = authenticated_page
+    page.goto(f"{live_server.url}/")
+    page.evaluate(
+        """
+        () => {
+          navigator.credentials.create = async () => {
+            setTimeout(() => { window.promptClosed = true; }, 300);
+            throw new DOMException("The user closed the prompt.", "NotAllowedError");
+          };
+        }
+        """
+    )
+
+    page.locator("#passkey-hint").get_by_role("link", name="Add a passkey", exact=True).click()
+
+    page.wait_for_function("window.promptClosed")
+    expect(page).to_have_url(f"{live_server.url}/")
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+def test_the_add_page_says_when_the_browser_cannot_create_the_passkey(authenticated_page, live_server):
+    page = authenticated_page
+    page.goto(f"{live_server.url}/accounts/2fa/webauthn/add/")
+    page.evaluate(
+        """
+        () => {
+          navigator.credentials.create = async () => {
+            throw new DOMException("This is an invalid domain.", "SecurityError");
+          };
+        }
+        """
+    )
+
+    page.get_by_role("button", name="Create passkey", exact=True).click()
+
+    expect(page.get_by_role("alert")).to_contain_text("The passkey could not be created.")

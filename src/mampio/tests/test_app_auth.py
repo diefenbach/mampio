@@ -10,7 +10,6 @@ from allauth.account.models import EmailAddress
 from cryptography.hazmat.primitives.asymmetric import rsa
 from django.contrib.auth import get_user_model
 from django.test import Client
-from rest_framework.authtoken.models import Token
 
 from accounts.models import DeviceToken
 from mampio.models import ShoppingList
@@ -18,6 +17,7 @@ from mampio.tests.conftest import verified_user
 from mampio.tests.passkeys import SoftPasskey
 from mampio.tests.test_passkeys import PASSWORD, add_passkey, browser, confirm_with_password
 from project.settings.base import apple_provider_from_environment, google_provider_from_environment
+from mampio.tests.tokens import token_for
 
 pytestmark = pytest.mark.django_db
 
@@ -59,7 +59,7 @@ def test_password_sign_in_gives_the_device_an_access_token_for_the_api(client, u
 
 
 def test_each_device_has_its_own_token_and_the_personal_token_keeps_working(client, user):
-    personal = Token.objects.create(user=user)
+    personal = token_for(user)
 
     phone = sign_in(Client()).json()["meta"]["access_token"]
     tablet = sign_in(Client()).json()["meta"]["access_token"]
@@ -117,7 +117,7 @@ def test_revoking_the_token_signs_out_only_this_device(client, user):
 
 
 def test_revoking_needs_a_device_token_and_keeps_the_personal_token(client, user):
-    personal = Token.objects.create(user=user)
+    personal = token_for(user)
 
     response = client.delete(REVOKE, headers={"Authorization": f"Bearer {personal.key}"})
 
@@ -166,9 +166,11 @@ def identity_keys(mocker):
     )
 
 
-def id_token(*, issuer: str, audience: str, email: str, subject: str = "sub-1") -> str:
+def id_token(
+    *, issuer: str, audience: str, email: str, subject: str = "sub-1", email_verified: bool = True
+) -> str:
     now = int(time.time())
-    claims = {"iss": issuer, "aud": audience, "sub": subject, "email": email, "email_verified": True,
+    claims = {"iss": issuer, "aud": audience, "sub": subject, "email": email, "email_verified": email_verified,
               "iat": now, "exp": now + 600}
     return jwt.encode(claims, SIGNING_KEY, algorithm="RS256", headers={"kid": "test"})
 
@@ -199,16 +201,39 @@ def provider_sign_in(provider: str, client_id: str, token: str, **headers: str):
     )
 
 
+def provider_sign_up(pending, data: dict, **headers: str):
+    """Answer the pending `provider_signup` step that a first Apple or Google sign-in ends with."""
+    session = {"X-Session-Token": pending.json()["meta"]["session_token"]}
+    return app_post(Client(), "/auth/provider/signup", data, **session, **headers)
+
+
 def test_native_apple_sign_in_creates_the_account_and_a_device_token(apple_app, identity_keys):
     token = id_token(issuer="https://appleid.apple.com", audience="com.mampio.app", email="new@example.com")
 
-    response = provider_sign_in("apple", "com.mampio.app", token, **{"X-Device-Name": "iPhone"})
+    pending = provider_sign_in("apple", "com.mampio.app", token)
+    response = provider_sign_up(
+        pending, {"email": "new@example.com", "at_least_18": True}, **{"X-Device-Name": "iPhone"}
+    )
 
     assert response.status_code == 200, response.content
     access_token = response.json()["meta"]["access_token"]
     assert api_get(Client(), access_token).status_code == 200
     created = get_user_model().objects.get(email="new@example.com")
     assert DeviceToken.objects.get(user=created).name == "iPhone"
+
+
+@pytest.mark.parametrize("confirmation", [{}, {"at_least_18": False}])
+def test_native_apple_sign_in_without_confirming_the_age_creates_no_account(apple_app, identity_keys, confirmation):
+    token = id_token(issuer="https://appleid.apple.com", audience="com.mampio.app", email="new@example.com")
+
+    pending = provider_sign_in("apple", "com.mampio.app", token)
+    response = provider_sign_up(pending, {"email": "new@example.com"} | confirmation)
+
+    assert pending.status_code == 401
+    assert "provider_signup" in [flow["id"] for flow in pending.json()["data"]["flows"] if flow.get("is_pending")]
+    assert response.status_code == 400
+    assert [error["param"] for error in response.json()["errors"]] == ["at_least_18"]
+    assert not get_user_model().objects.exists()
 
 
 def test_native_apple_sign_in_reaches_the_existing_account_with_that_email(apple_app, identity_keys, user):
@@ -244,7 +269,8 @@ def test_native_google_sign_in_with_the_ios_client_id(google_app, identity_keys)
         issuer="https://accounts.google.com", audience="ios.apps.googleusercontent.com", email="cook@gmail.com"
     )
 
-    response = provider_sign_in("google", "ios.apps.googleusercontent.com", token)
+    pending = provider_sign_in("google", "ios.apps.googleusercontent.com", token)
+    response = provider_sign_up(pending, {"email": "cook@gmail.com", "at_least_18": True})
 
     assert response.status_code == 200, response.content
     assert api_get(Client(), response.json()["meta"]["access_token"]).status_code == 200
@@ -316,12 +342,26 @@ def test_the_headless_api_serves_only_the_app_client(client):
 
 
 def test_an_app_sign_up_mails_a_link_to_the_web_confirmation_page(client, mailoutbox):
-    response = app_post(client, "/auth/signup", {"email": "new@example.com", "password": "a-long-password-9"})
+    response = app_post(
+        client, "/auth/signup", {"email": "new@example.com", "password": "a-long-password-9", "at_least_18": True}
+    )
 
     assert response.status_code == 401
     assert "verify_email" in [flow["id"] for flow in response.json()["data"]["flows"] if flow.get("is_pending")]
     assert "http://testserver/accounts/confirm-email/" in mailoutbox[0].body
     assert not DeviceToken.objects.exists()
+
+
+@pytest.mark.parametrize("confirmation", [{}, {"at_least_18": False}])
+def test_an_app_sign_up_without_confirming_the_age_creates_no_account(client, db, mailoutbox, confirmation):
+    response = app_post(
+        client, "/auth/signup", {"email": "new@example.com", "password": "a-long-password-9"} | confirmation
+    )
+
+    assert response.status_code == 400
+    assert [error["param"] for error in response.json()["errors"]] == ["at_least_18"]
+    assert not get_user_model().objects.exists()
+    assert mailoutbox == []
 
 
 def test_an_app_password_reset_mails_a_link_to_the_web_reset_page(client, user, mailoutbox):

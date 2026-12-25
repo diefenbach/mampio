@@ -9,9 +9,8 @@ from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.urls import reverse
-from rest_framework.authtoken.models import Token
 
-from accounts.models import DeviceToken
+from accounts.models import ApiToken, DeviceToken
 from mampio.models import (
     Article,
     Department,
@@ -29,6 +28,7 @@ from mampio.services import (
     create_shopping_list,
     remember_article,
 )
+from mampio.tests.tokens import token_for
 
 URL = reverse("mampio:account-delete")
 
@@ -43,7 +43,7 @@ def fill_account(user) -> Recipe:
     )
     recipe.image.save("soup.png", ContentFile(b"png"), save=True)
     MealPlanEntry.objects.create(user=user, recipe=recipe, date=datetime.date(2026, 12, 14))
-    Token.objects.create(user=user)
+    token_for(user)
     DeviceToken.issue(user, "iPhone")
     return recipe
 
@@ -60,7 +60,7 @@ def owned_rows(user_id: int) -> dict[str, int]:
         "ingredients": RecipeIngredient.objects.filter(recipe__user_id=user_id).count(),
         "steps": RecipeStep.objects.filter(recipe__user_id=user_id).count(),
         "meal_plan": MealPlanEntry.objects.filter(user_id=user_id).count(),
-        "tokens": Token.objects.filter(user_id=user_id).count(),
+        "tokens": ApiToken.objects.filter(user_id=user_id).count(),
         "device_tokens": DeviceToken.objects.filter(user_id=user_id).count(),
         "email_addresses": EmailAddress.objects.filter(user_id=user_id).count(),
         "social_accounts": SocialAccount.objects.filter(user_id=user_id).count(),
@@ -219,6 +219,25 @@ def test_the_app_confirms_an_account_without_password_with_its_email_address(cli
     assert api_delete(client, token, "test-password").status_code == 400
     assert api_delete(client, token, " Kai@Example.com ").status_code == 204
     assert not get_user_model().objects.filter(pk=user.pk).exists()
+
+
+def test_the_app_can_delete_the_account_with_an_idempotency_key(client, user):
+    headers = {"Authorization": f"Bearer {DeviceToken.issue(user)}", "Idempotency-Key": "delete-me"}
+
+    response = client.post(API_URL, {"confirmation": "test-password"}, content_type="application/json",
+                           headers=headers)
+
+    assert response.status_code == 204
+    assert not get_user_model().objects.filter(pk=user.pk).exists()
+
+
+def test_a_wrong_confirmation_does_not_use_up_the_idempotency_key(client, user):
+    headers = {"Authorization": f"Bearer {DeviceToken.issue(user)}", "Idempotency-Key": "delete-me"}
+
+    wrong = client.post(API_URL, {"confirmation": "wrong"}, content_type="application/json", headers=headers)
+    right = client.post(API_URL, {"confirmation": "test-password"}, content_type="application/json", headers=headers)
+
+    assert (wrong.status_code, right.status_code) == (400, 204)
 
 
 def test_deleting_through_the_api_needs_a_token(client, user):

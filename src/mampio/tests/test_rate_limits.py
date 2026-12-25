@@ -8,10 +8,10 @@ from django.urls import reverse
 from mcp.server.context import ServerRequestContext
 from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
-from rest_framework.authtoken.models import Token
 from rest_framework.throttling import SimpleRateThrottle
 
 from mampio.mcp_server import list_shopping_lists, mcp
+from mampio.tests.tokens import token_for
 
 pytestmark = pytest.mark.django_db
 
@@ -26,11 +26,11 @@ def clock(mocker):
 
 
 def bearer(user):
-    return {"HTTP_AUTHORIZATION": f"Bearer {Token.objects.create(user=user).key}"}
+    return {"HTTP_AUTHORIZATION": f"Bearer {token_for(user).key}"}
 
 
 def mcp_context(user):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     request = SimpleNamespace(headers={"authorization": f"Bearer {token.key}"})
     return Context(
         mcp_server=mcp,

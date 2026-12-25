@@ -3,18 +3,18 @@
 import pytest
 from asgiref.sync import async_to_sync
 from mcp.server.mcpserver.exceptions import ToolError
-from rest_framework.authtoken.models import Token
 
 from mampio import mcp_server as server
 from mampio.services import create_recipe
 from mampio.tests.test_mcp import authorization_context
+from mampio.tests.tokens import PlainToken, token_for
 
 pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
 def ctx(user):
-    return authorization_context(Token.objects.create(user=user))
+    return authorization_context(token_for(user))
 
 
 @pytest.fixture
@@ -86,7 +86,7 @@ def test_invalid_update_preserves_existing_recipe(ctx, recipe, changes):
 
 def test_update_requires_authentication(recipe):
     with pytest.raises(ToolError):
-        server.update_recipe(authorization_context(Token(key="missing")), recipe_id=recipe.pk, changes={"fat": 20})
+        server.update_recipe(authorization_context(PlainToken(key="missing")), recipe_id=recipe.pk, changes={"fat": 20})
 
 
 def test_update_tool_schema():

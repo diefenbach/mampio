@@ -42,6 +42,7 @@ urlpatterns = [
         recipe_views.RecipeAddToPlannerView.as_view(),
         name="recipe-add-to-planner",
     ),
+    path("recipes/<int:pk>/generate-picture/", recipe_views.RecipeGeneratePictureView.as_view(), name="recipe-generate-picture"),
     path("recipes/<int:pk>/share/", recipe_views.RecipeShareView.as_view(), name="recipe-share"),
     path("recipes/<int:pk>/cook/", recipe_views.RecipeCookView.as_view(), name="recipe-cook"),
     path("recipes/<int:pk>/pdf/", recipe_views.RecipePdfView.as_view(), name="recipe-pdf"),
