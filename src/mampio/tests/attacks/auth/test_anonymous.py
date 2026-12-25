@@ -13,7 +13,7 @@ from mampio.mcp_server import mcp
 from mampio.tests.attacks.access.requests import API_ATTACKS, WEB_ATTACKS
 from mampio.tests.attacks.access.test_mcp import TOOL_ATTACKS
 from mampio.tests.attacks.helpers import PLANNED_DAY, assert_no_leak, database_snapshot, routes
-from mampio.tests.mcp_client import mcp_http
+from mampio.tests.mcp_client import mcp_http_client, post_rpc
 
 PUBLIC = {
     "recipe-public": "a recipe its owner shares; access/test_share_links.py",
@@ -88,12 +88,11 @@ def test_no_mcp_tool_answers_strangers(victim, gemini, credentials):
     arguments = {tool: attack(victim, victim) for (tool, _argument), attack in TOOL_ATTACKS.items()} | ARGUMENTS
     before = database_snapshot()
 
-    with mcp_http() as rpc:
+    with mcp_http_client() as client:
         for tool in mcp._tool_manager.list_tools():
-            result = rpc("tools/call", {"name": tool.name, "arguments": arguments.get(tool.name, {})},
-                         authorization=WRONG_CREDENTIALS[credentials])
+            response = post_rpc(client, "tools/call", {"name": tool.name, "arguments": arguments.get(tool.name, {})},
+                                authorization=WRONG_CREDENTIALS[credentials])
 
-            assert result["isError"] is True, tool.name
-            assert "Mampio token" in result["content"][0]["text"], tool.name
-            assert victim.word not in str(result), tool.name
+            assert response.status_code == 401, tool.name
+            assert victim.word not in response.text, tool.name
     assert database_snapshot() == before

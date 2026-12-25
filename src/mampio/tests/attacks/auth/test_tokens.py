@@ -7,7 +7,7 @@ from django.urls import reverse
 
 from accounts.models import DeviceToken
 from mampio.tests.attacks.helpers import Records, signed_in
-from mampio.tests.mcp_client import mcp_http
+from mampio.tests.mcp_client import mcp_http_client, post_rpc
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -22,10 +22,12 @@ def opens_the_api(token: str) -> bool:
 
 
 def opens_mcp(token: str) -> bool:
-    """Whether the MCP server answers the token."""
-    with mcp_http() as rpc:
-        result = rpc("tools/call", {"name": "list_shopping_lists", "arguments": {}}, authorization=f"Bearer {token}")
-    return not result.get("isError", False)
+    """Whether the MCP server answers the token; anything but an answer or a 401 fails."""
+    with mcp_http_client() as client:
+        response = post_rpc(client, "tools/call", {"name": "list_shopping_lists", "arguments": {}},
+                            authorization=f"Bearer {token}")
+    assert response.status_code == 401 or not response.json()["result"].get("isError"), response.text
+    return response.status_code == 200
 
 
 def replace_token(victim: Records) -> None:
