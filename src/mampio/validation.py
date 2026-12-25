@@ -1,7 +1,9 @@
 """Business input rules shared by Django services, DRF and MCP adapters."""
 
+import json
 from collections.abc import Sequence
 from decimal import Decimal, InvalidOperation
+from typing import Any
 
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxLengthValidator, URLValidator
@@ -28,10 +30,38 @@ USER_LISTS_LIMIT = 1000
 USER_ITEMS_LIMIT = 50_000
 USER_ARTICLES_LIMIT = 5000
 USER_DEPARTMENTS_LIMIT = 50
+JSON_DEPTH_LIMIT = 100  # an import needs 5
 DEFAULT_LIST_LIMIT = 50
 MAX_LIST_LIMIT = 200
 NUTRITION_FIELDS = ("calories", "protein", "carbohydrates", "fiber", "fat", "preparation_minutes")
 RECIPE_FIELDS = ("title", "description", "image_url", "servings", *NUTRITION_FIELDS)
+
+
+def parse_json(text: str | bytes) -> Any:
+    """Return the parsed JSON; its shape is unchecked. Raises ValueError for anything that cannot be read and for JSON
+    nested deeper than JSON_DEPTH_LIMIT.
+    """
+    try:
+        value = json.loads(text)
+    except RecursionError:
+        raise ValueError("The JSON is nested too deeply.") from None
+    check_json_depth(value)
+    return value
+
+
+def check_json_depth(value: Any) -> None:
+    """Raise ValueError when parsed JSON is nested deeper than JSON_DEPTH_LIMIT: printing it, for example in an error
+    message, would end in a RecursionError.
+    """
+    level = [value]
+    for _depth in range(JSON_DEPTH_LIMIT + 1):
+        level = [
+            child for entry in level if isinstance(entry, (dict, list))
+            for child in (entry.values() if isinstance(entry, dict) else entry)
+        ]
+        if not level:
+            return
+    raise ValueError("The JSON is nested too deeply.")
 
 
 def clean_text(value, *, field, limit, required=False, normalize=False):

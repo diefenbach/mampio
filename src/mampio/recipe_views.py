@@ -4,7 +4,6 @@ to the planner or a list.
 Every view requires a login and only finds the signed-in user's recipes.
 """
 
-import json
 from collections import Counter
 from typing import Any, TypedDict
 from urllib.parse import urlencode
@@ -55,6 +54,7 @@ from .services import (
     sync_recipe_image,
     week_start_for,
 )
+from .validation import NAME_LIMIT, parse_json
 
 
 class UserRecipeMixin(LoginRequiredMixin):
@@ -72,9 +72,9 @@ class RecipeListView(LoginRequiredMixin, View):
 
     def get(self, request):
         """Show the user's recipes, filtered by every word of ?q= in title, description, or an ingredient and by
-        ?favorites=1.
+        ?favorites=1. A search is cut after NAME_LIMIT characters, because every word makes the query slower.
         """
-        search_query = request.GET.get("q", "").strip()
+        search_query = request.GET.get("q", "").strip()[:NAME_LIMIT]
         favorites_only = request.GET.get("favorites") == "1"
         recipes = Recipe.objects.filter(user=request.user).prefetch_related("ingredients")
         recipes = search_recipes(recipes, search_query)
@@ -144,9 +144,9 @@ class RecipeReorderView(LoginRequiredMixin, View):
         input.
         """
         try:
-            payload = json.loads(request.body)
+            payload = parse_json(request.body)
             reorder_recipes(request.user, [int(value) for value in payload["recipe_ids"]])
-        except (ValueError, KeyError, TypeError, json.JSONDecodeError):
+        except (ValueError, KeyError, TypeError, OverflowError):  # int() of Infinity overflows
             return HttpResponseBadRequest(_("Invalid order."))
         return HttpResponse(status=204)
 

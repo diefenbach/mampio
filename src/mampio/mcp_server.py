@@ -48,7 +48,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from accounts.models import ApiToken
 from mampio.models import MealPlanEntry, Recipe, ShoppingList
 from mampio.errors import ServiceError
-from mampio.image_download import ImageDownloadError, reencode_image
+from mampio.image_download import MAX_BYTES as MAX_IMAGE_BYTES, ImageDownloadError, reencode_image
 from mampio.validation import (
     NAME_LIMIT, QUANTITY_LIMIT, DESCRIPTION_LIMIT, STEP_LIMIT, IMAGE_URL_LIMIT,
     COUNT_LIMIT, DEFAULT_LIST_LIMIT, MAX_LIST_LIMIT, SERVINGS_LIMIT, check_import_size, clean_count,
@@ -108,6 +108,10 @@ logger = logging.getLogger(__name__)
 # Claude takes tool results above about 150,000 characters out of the chat.
 CHAT_PICTURE_SIDE = 600
 CHAT_PICTURE_QUALITY = 80
+
+# Room for the largest picture in base64 (4 characters for 3 bytes) and the rest of the request. The library's own
+# limit of 4 MiB refuses pictures above 3 MB.
+MAX_REQUEST_BYTES = MAX_IMAGE_BYTES * 4 // 3 + 1024 * 1024
 
 RECIPE_CARD_URI = "ui://mampio/recipe-card.html"
 # On a tool: the host draws its result with this card.
@@ -1032,6 +1036,7 @@ def main() -> None:
         streamable_http_path="/mcp",
         json_response=True,
         stateless_http=True,
+        max_request_body_size=MAX_REQUEST_BYTES,
         transport_security=TransportSecuritySettings(
             enable_dns_rebinding_protection=True,
             allowed_hosts=_allowed_hosts(),
