@@ -1,12 +1,12 @@
 {% extends "mampio/base.html" %}
 {% load departments i18n static %}
 {% partialdef item %}
-<div class="shopping-item{% if item.checked %} checked{% endif %}" data-item-id="{{ item.id }}">
+<div class="shopping-item{% if item.checked %} checked{% endif %}" data-item-id="{{ item.id }}" data-toggle-url="{% url 'mampio:item-toggle' shopping_list.pk item.pk %}">
   <div class="shopping-item-body py-1 px-3 d-flex align-items-center gap-2">
-    <button id="item-{{ item.id }}-toggle" class="btn btn-sm p-0 border-0 bg-transparent" hx-post="{% url 'mampio:item-toggle' shopping_list.pk item.pk %}" hx-target="#items" hx-swap="innerHTML" aria-label="{% translate 'Toggle completed' %}">
+    <button type="button" id="item-{{ item.id }}-toggle" class="btn btn-sm p-0 border-0 bg-transparent" aria-label="{% translate 'Toggle completed' %}">
       <span class="checkmark">{% if item.checked %}☑{% else %}☐{% endif %}</span>
     </button>
-    <button type="button" id="item-{{ item.id }}-title" class="item-title-toggle flex-grow-1" hx-post="{% url 'mampio:item-toggle' shopping_list.pk item.pk %}" hx-target="#items" hx-swap="innerHTML">
+    <button type="button" id="item-{{ item.id }}-title" class="item-title-toggle flex-grow-1">
       <span class="item-name">{{ item.name }}</span>
       {% if item.quantity %}<small class="item-quantity text-secondary ms-2">{{ item.quantity }}</small>{% endif %}
     </button>
@@ -32,7 +32,7 @@
 {% endpartialdef %}
 {% partialdef item_form %}
 {% if oob %}<div id="item-form" hx-swap-oob="innerHTML">{% endif %}
-<form hx-post="{% url 'mampio:item-create' shopping_list.pk %}" hx-target="#items" hx-swap="innerHTML" hx-sync="#items:queue first" class="row g-2 align-items-end">
+<form hx-post="{% url 'mampio:item-create' shopping_list.pk %}" hx-target="#items" hx-swap="innerHTML" hx-sync="#items:queue all" class="row g-2 align-items-end">
   {% csrf_token %}
   {{ form.non_field_errors }}
   <div class="col-12 col-sm">
@@ -118,8 +118,8 @@
     <div class="card-body" id="item-form">{% partial item_form %}</div>
   </div>
 </details>
-{# Add and toggle responses each replace the whole list, so they share one sync queue on #items: a toggle is dropped while a request is pending, an add waits for it. #}
-<div id="items" class="{% if object.hide_completed_items %}hide-completed{% endif %}" data-hide-completed-url="{% url 'mampio:list-hide-completed' object.pk %}" hx-sync="this:drop">
+{# Add and toggle responses each replace the whole list, so they share one queue on #items and run in order. list-detail.js sends the toggles from #items itself: htmx discards a queued request when its button was replaced meanwhile. #}
+<div id="items" class="{% if object.hide_completed_items %}hide-completed{% endif %}" data-hide-completed-url="{% url 'mampio:list-hide-completed' object.pk %}" hx-sync="this:queue all">
   {% partial items %}
 </div>
 </div>

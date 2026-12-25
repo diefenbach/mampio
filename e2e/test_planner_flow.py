@@ -374,3 +374,27 @@ def test_plan_list_modal_reopens_on_error_and_adds_to_existing_list(authenticate
     modal.get_by_role("button", name="Create shopping list", exact=True).click()
     expect(page.get_by_role("heading", name=target.title, exact=True)).to_be_visible()
     expect(page.locator(".shopping-item", has_text="Carrot").locator(".item-quantity")).to_have_text("2")
+
+
+@pytest.mark.e2e
+@pytest.mark.django_db(transaction=True)
+def test_a_recipe_created_after_the_page_loaded_can_be_planned_in_a_cleared_meal(authenticated_page, user, live_server):
+    week = date(2026, 12, 28)
+    soup = create_recipe(user, title="Soup")
+    MealPlanEntry.objects.create(user=user, date=week, meal="dinner", recipe=soup)
+    page = authenticated_page
+    page.goto(f"{live_server.url}/planner/?week={week.isoformat()}")
+    dinner = meal(page, 0, "dinner")
+    expect(dinner.get_by_role("link", name="Soup", exact=True)).to_be_visible()
+    curry = create_recipe(user, title="Late curry")
+
+    dinner.get_by_role("button", name="Remove Dinner from this day", exact=True).click()
+    search = open_search(dinner)
+    expect(dinner.get_by_role("option")).to_have_count(2)
+    search.fill("curry")
+    option = dinner.get_by_role("option", name="Late curry", exact=True)
+    expect(option.locator("img")).to_have_attribute("src", "/static/mampio/recipe-placeholder.svg")
+    option.click()
+
+    expect(dinner.get_by_role("link", name="Late curry", exact=True)).to_be_visible()
+    assert MealPlanEntry.objects.get(user=user).recipe == curry

@@ -8,7 +8,6 @@ from django.utils import timezone, translation
 from mcp.server.context import ServerRequestContext
 from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
-from rest_framework.authtoken.models import Token
 from mampio.mcp_server import (
     add_item_to_list,
     add_recipe_to_list,
@@ -22,6 +21,7 @@ from mampio.mcp_server import (
 from mampio.models import Recipe, ShoppingItem, ShoppingList
 from mampio.services import create_recipe as save_recipe
 from mampio.services import create_shopping_list as save_shopping_list
+from mampio.tests.tokens import PlainToken, token_for
 
 
 def authorization_context(token):
@@ -40,7 +40,7 @@ def authorization_context(token):
 
 @pytest.mark.django_db
 def test_quantity_overflow_is_a_tool_error_and_preserves_existing_data(user):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     shopping_list = save_shopping_list(
         user, title="Shop", date=date.today(),
         items=[{"name": "Milk", "quantity": "1 " + "a" * 98}],
@@ -55,8 +55,8 @@ def test_quantity_overflow_is_a_tool_error_and_preserves_existing_data(user):
 
 @pytest.mark.django_db
 def test_mcp_creates_a_list_for_the_token_owner(user, other_user):
-    token = Token.objects.create(user=user)
-    Token.objects.create(user=other_user)
+    token = token_for(user)
+    token_for(other_user)
 
     result = create_shopping_list(
         title="Pasta",
@@ -75,7 +75,7 @@ def test_mcp_creates_a_list_for_the_token_owner(user, other_user):
 
 @pytest.mark.django_db
 def test_mcp_stores_items_on_the_new_list(user):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
 
     result = create_shopping_list(
         title="Pasta",
@@ -90,7 +90,7 @@ def test_mcp_stores_items_on_the_new_list(user):
 @pytest.mark.django_db
 def test_mcp_rejects_a_missing_or_unknown_token(user):
     with pytest.raises(ToolError):
-        create_shopping_list(title="Pasta", date=date(2026, 10, 31), ctx=authorization_context(Token(key="missing")))
+        create_shopping_list(title="Pasta", date=date(2026, 10, 31), ctx=authorization_context(PlainToken(key="missing")))
 
     request = SimpleNamespace(headers={})
     context = Context(
@@ -114,7 +114,7 @@ def test_mcp_create_tool_does_not_accept_a_user_argument():
 
 @pytest.mark.django_db(transaction=True)
 def test_mcp_creates_a_recipe_for_the_token_owner(user, other_user, image_server):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
 
     result = create_recipe(
         title="Pancakes",
@@ -167,7 +167,7 @@ def test_mcp_recipe_tool_does_not_accept_a_user_argument():
 
 @pytest.mark.django_db
 def test_mcp_lists_only_the_token_owners_lists_and_recipes(user, other_user):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     own_list = save_shopping_list(
         user, title="Week", date=date(2026, 11, 2), items=[{"name": "Milk", "quantity": "1 l"}]
     )
@@ -191,7 +191,7 @@ def test_mcp_lists_only_the_token_owners_lists_and_recipes(user, other_user):
 
 @pytest.mark.django_db
 def test_mcp_checks_an_item_on_the_owners_list(user, other_user):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     shopping_list = save_shopping_list(
         user, title="Week", date=date(2026, 11, 2), items=[{"name": "Milk", "quantity": "1 l"}]
     )
@@ -209,7 +209,7 @@ def test_mcp_checks_an_item_on_the_owners_list(user, other_user):
 
 @pytest.mark.django_db
 def test_mcp_needs_a_list_when_the_item_name_is_on_two_lists(user):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     first = save_shopping_list(
         user, title="Today", date=date(2026, 11, 2), items=[{"name": "Milk"}]
     )
@@ -231,7 +231,7 @@ def test_mcp_needs_a_list_when_the_item_name_is_on_two_lists(user):
 
 @pytest.mark.django_db
 def test_mcp_adds_a_recipe_to_todays_list(user, other_user):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     save_recipe(
         user, title="Pasta", ingredients=[{"name": "Nudeln", "quantity": "500 g"}]
     )
@@ -248,7 +248,7 @@ def test_mcp_adds_a_recipe_to_todays_list(user, other_user):
 
 @pytest.mark.django_db
 def test_mcp_adds_an_item_to_a_named_list(user, other_user):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     shopping_list = save_shopping_list(user, title="Einkaufen", date=date(2026, 11, 2))
     foreign = save_shopping_list(other_user, title="Einkaufen", date=date(2026, 11, 2))
 
@@ -269,7 +269,7 @@ def test_mcp_adds_an_item_to_a_named_list(user, other_user):
 
 @pytest.mark.django_db
 def test_mcp_adds_an_item_to_todays_list(user):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
 
     result = add_item_to_list(name="Milk", ctx=authorization_context(token))
 
@@ -282,7 +282,7 @@ def test_mcp_adds_an_item_to_todays_list(user):
 
 @pytest.mark.django_db
 def test_mcp_does_not_add_an_item_to_another_users_list(user, other_user):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     foreign = save_shopping_list(
         other_user, title="Einkaufen", date=date(2026, 11, 2)
     )

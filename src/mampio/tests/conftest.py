@@ -1,14 +1,18 @@
-"""Shared fixtures: verified users, a shopping list, a cleared rate-limit cache, a reset language, and a faked
-network fetch for recipe image URLs."""
+"""Shared fixtures: verified users, a shopping list, a cleared rate-limit cache, a reset language, a faked
+network fetch for recipe image URLs, and a real media folder."""
 
 import asyncio
 import io
 from collections.abc import Generator
+from pathlib import Path
 
 import pytest
+from allauth.account import app_settings as account_settings
 from allauth.account.models import EmailAddress
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.test import Client
+from django.urls import reverse
 from PIL import Image
 
 from django.utils import translation
@@ -82,6 +86,20 @@ def verified_user(email, password="test-password"):
     return user
 
 
+def sign_in_with_password(client: Client, user, password: str = "test-password") -> None:
+    """Sign in on the sign-in page. Unlike `force_login`, it counts as having just confirmed access."""
+    response = client.post(reverse("account_login"), {"login": user.email, "password": password})
+    assert response.status_code == 302
+
+
+def age_sign_in(client: Client) -> None:
+    """Make the session's sign-in older than the time in which allauth asks for no confirmation of access."""
+    session = client.session
+    for record in session["account_authentication_methods"]:
+        record["at"] -= account_settings.REAUTHENTICATION_TIMEOUT + 1
+    session.save()
+
+
 @pytest.fixture(autouse=True)
 def fetch_image(mocker):
     """Replace the network fetch of image URLs, so no test reaches the network.
@@ -103,6 +121,14 @@ def image_server(fetch_image):
     fetch_image.side_effect = None
     fetch_image.return_value = picture.getvalue()
     return fetch_image
+
+
+@pytest.fixture
+def media_folder(settings, tmp_path) -> Path:
+    """Store files in a real folder, as in production, instead of in memory; empty at first."""
+    settings.STORAGES = {**settings.STORAGES, "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"}}
+    settings.MEDIA_ROOT = tmp_path
+    return tmp_path
 
 
 @pytest.fixture

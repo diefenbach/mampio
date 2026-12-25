@@ -1215,6 +1215,12 @@ msgstr "Deine ungespeicherten Änderungen an der Einkaufsliste verwerfen?"
 msgid "Your changes could not be saved. Please try again."
 msgstr "Deine Änderungen konnten nicht gespeichert werden. Bitte versuche es erneut."
 
+msgid "This could not be loaded. Please try again."
+msgstr "Das konnte nicht geladen werden. Bitte versuche es erneut."
+
+msgid "Copying did not work. Please select the text and copy it yourself."
+msgstr "Das Kopieren hat nicht geklappt. Bitte markiere den Text und kopiere ihn selbst."
+
 msgid "Department"
 msgstr "Abteilung"
 
@@ -1551,6 +1557,9 @@ msgstr "Die URL zeigt nicht auf ein unterstütztes Bild."
 msgid "The image could not be downloaded: %(reason)s"
 msgstr "Das Bild konnte nicht heruntergeladen werden: %(reason)s"
 
+msgid "An unexpected error occurred."
+msgstr "Es ist ein unerwarteter Fehler aufgetreten."
+
 msgid "The file is not a supported image (JPEG, PNG, WebP or GIF)."
 msgstr "Die Datei ist kein unterstütztes Bild (JPEG, PNG, WebP oder GIF)."
 
@@ -1862,12 +1871,6 @@ msgstr "Feedback"
 msgid "API & assistants"
 msgstr "API & Assistenten"
 
-msgid "Show"
-msgstr "Anzeigen"
-
-msgid "Hide"
-msgstr "Verbergen"
-
 msgid "Copy"
 msgstr "Kopieren"
 
@@ -1889,17 +1892,17 @@ msgstr "Ersetze <your-token> durch dein Token, sobald du eins erstellt hast."
 msgid "Other MCP client"
 msgstr "Anderer MCP-Client"
 
-msgid "Claude (web &amp; phone)"
-msgstr "Claude (Web &amp; Handy)"
+msgid "Claude (web, desktop &amp; phone)"
+msgstr "Claude (Web, Desktop &amp; Handy)"
 
-msgid "Add Mampio as a custom connector, in the Claude app on your phone or on claude.ai in the browser."
-msgstr "Füge Mampio als eigenen Konnektor hinzu, in der Claude-App auf dem Handy oder auf claude.ai im Browser."
+msgid "Add Mampio as a custom connector, on claude.ai in the browser or in the Claude app on your computer or phone."
+msgstr "Füge Mampio als eigenen Konnektor hinzu, auf claude.ai im Browser oder in der Claude-App auf dem Computer oder Handy."
 
 msgid "Step-by-step guide"
 msgstr "Schritt-für-Schritt-Anleitung"
 
-msgid "Open Settings → Plugins → + and choose Add custom connector."
-msgstr "Öffne „Einstellungen“ → „Plugins“ → „+“ und wähle „Benutzerdefinierten Konnektor hinzufügen“."
+msgid "Open Settings → Plugins (or Connectors) → + and choose Add custom connector."
+msgstr "Öffne „Einstellungen“ → „Plugins“ (oder „Konnektoren“) → „+“ und wähle „Benutzerdefinierten Konnektor hinzufügen“."
 
 msgid "Enter this server URL and continue. If the name is not filled in, enter Mampio."
 msgstr "Gib diese Server-URL ein und wähle „Weiter“. Falls der Name nicht schon eingetragen ist, gib „Mampio“ ein."
@@ -1913,11 +1916,11 @@ msgstr "Lass „Senden als“ auf „Authorization: Bearer“."
 msgid "Choose Add."
 msgstr "Wähle „Hinzufügen“."
 
-msgid "You add it only once: the connector belongs to your Claude account and then works on the web and in the phone apps."
-msgstr "Du fügst ihn nur einmal hinzu: Der Konnektor gehört zu deinem Claude-Konto und funktioniert dann im Web und in den Handy-Apps."
+msgid "You add it only once: the connector belongs to your Claude account and then works in the Claude web, desktop and phone apps."
+msgstr "Du fügst ihn nur einmal hinzu: Der Konnektor gehört zu deinem Claude-Konto und funktioniert dann in den Claude-Apps für Web, Desktop und Handy."
 
-msgid "Claude's Free plan allows one custom connector. If the dialog offers no API key, use Claude Desktop instead (see its tab)."
-msgstr "Der Free-Plan von Claude erlaubt einen eigenen Konnektor. Wenn der Dialog keinen „API-Schlüssel“ anbietet, nutze stattdessen Claude Desktop (siehe dessen Tab)."
+msgid "Claude's Free plan allows one custom connector."
+msgstr "Der Free-Plan von Claude erlaubt einen eigenen Konnektor."
 
 #, python-format
 msgid "Claude cannot generate pictures itself. When you ask it for a picture of a recipe, Mampio generates one with Google Gemini and saves it, marked as AI-generated, up to %(limit)s a day per account."
@@ -1928,9 +1931,6 @@ msgstr "Führe das einmal im Terminal aus. Claude Code bietet die Mampio-Werkzeu
 
 msgid "MCP documentation"
 msgstr "MCP-Dokumentation"
-
-msgid "Claude Desktop connects through the mcp-remote bridge, which needs Node.js. Add this to claude_desktop_config.json and restart Claude Desktop."
-msgstr "Claude Desktop verbindet sich über die Brücke mcp-remote, die Node.js braucht. Füge das in claude_desktop_config.json ein und starte Claude Desktop neu."
 
 msgid "Codex (CLI and IDE extension) reads the token from an environment variable. Set it in your shell profile:"
 msgstr "Codex (CLI und IDE-Erweiterung) liest das Token aus einer Umgebungsvariable. Setze sie in deinem Shell-Profil:"
@@ -1989,11 +1989,11 @@ msgstr "Basis-URL"
 msgid ""
 "Mampio is <a href=\"%(source_url)s\">open source</a>, built with <a href=\"%(django_url)s\">Django</a>, <span "
 "class=\"nowrap\"><span class=\"footer-egg\" data-egg=\"Beep!\" tabindex=\"0\" role=\"img\" aria-label=\"AI\">🤖</span> and <span "
-"class=\"footer-egg\" data-egg=\"Love\" tabindex=\"0\" role=\"img\" aria-label=\"love\">❤️</span>.</span>"
+"class=\"footer-egg\" data-egg=\"Ba-dum\" tabindex=\"0\" role=\"img\" aria-label=\"love\">❤️</span>.</span>"
 msgstr ""
 "Mampio ist <a href=\"%(source_url)s\">Open Source</a>, gebaut mit <a href=\"%(django_url)s\">Django</a>, <span "
 "class=\"nowrap\"><span class=\"footer-egg\" data-egg=\"Beep!\" tabindex=\"0\" role=\"img\" aria-label=\"KI\">🤖</span> und <span "
-"class=\"footer-egg\" data-egg=\"Liebe\" tabindex=\"0\" role=\"img\" aria-label=\"Liebe\">❤️</span>.</span>"
+"class=\"footer-egg\" data-egg=\"Bumbum\" tabindex=\"0\" role=\"img\" aria-label=\"Liebe\">❤️</span>.</span>"
 
 msgid "Footer"
 msgstr "Fußzeile"
@@ -2017,17 +2017,8 @@ msgstr ""
 "speichern oder deine Woche zu planen. Assistenten nutzen MCP; deine eigenen "
 "Skripte können die REST-API nutzen."
 
-msgid "Your token:"
-msgstr "Dein Token:"
-
-msgid "Manage it in Settings"
-msgstr "In den Einstellungen verwalten"
-
-msgid "Show the token to put it into the instructions below."
-msgstr "Zeige das Token an, um es in die Anleitungen unten einzusetzen."
-
-msgid "Create or show your token in Settings"
-msgstr "Erstelle oder zeige dein Token in den Einstellungen"
+msgid "Create your token in Settings"
+msgstr "Erstelle dein Token in den Einstellungen"
 
 msgid "How to connect Claude, ChatGPT and others:"
 msgstr "So verbindest du Claude, ChatGPT und andere:"
@@ -2127,6 +2118,43 @@ msgstr "Passkey hinzufügen"
 msgid "Back to settings"
 msgstr "Zurück zu den Einstellungen"
 
+msgid "Change email address"
+msgstr "E-Mail-Adresse ändern"
+
+msgid "You sign in with this address. A new one replaces it as soon as you confirm it."
+msgstr "Mit dieser Adresse meldest du dich an. Eine neue ersetzt sie, sobald du sie bestätigst."
+
+msgid "Current address"
+msgstr "Aktuelle Adresse"
+
+#, python-format
+msgid "Open the link in the email to %(email)s to finish the change. Until then your current address stays."
+msgstr "Öffne den Link in der E-Mail an %(email)s, um den Wechsel abzuschließen. Bis dahin bleibt deine aktuelle Adresse."
+
+msgid "Send again"
+msgstr "Nochmal senden"
+
+msgid "Cancel change"
+msgstr "Wechsel abbrechen"
+
+msgid "New email address"
+msgstr "Neue E-Mail-Adresse"
+
+msgid "Send confirmation email"
+msgstr "Bestätigungsmail senden"
+
+msgid "Change password"
+msgstr "Passwort ändern"
+
+msgid "Set password"
+msgstr "Passwort festlegen"
+
+msgid "You sign in with your email address and this password."
+msgstr "Du meldest dich mit deiner E-Mail-Adresse und diesem Passwort an."
+
+msgid "Then you can also sign in with your email address and a password, not only with Google, Apple or a passkey."
+msgstr "Danach kannst du dich auch mit E-Mail-Adresse und Passwort anmelden, nicht nur mit Google, Apple oder einem Passkey."
+
 msgid "Your browser or password manager asks you to confirm with your fingerprint, face or device PIN."
 msgstr "Dein Browser oder Passwortmanager bittet dich, mit Fingerabdruck, Gesicht oder Geräte-PIN zu bestätigen."
 
@@ -2138,6 +2166,18 @@ msgstr "Damit du deine Passkeys auseinanderhalten kannst, z. B. „iPhone“ ode
 
 msgid "Create passkey"
 msgstr "Passkey erstellen"
+
+msgid "The passkey could not be created. Please try again, or use another browser or device."
+msgstr "Der Passkey konnte nicht erstellt werden. Versuch es noch einmal oder nimm einen anderen Browser oder ein anderes Gerät."
+
+msgid "Signing in with a passkey did not work. Please try again, or sign in another way."
+msgstr "Die Anmeldung mit dem Passkey hat nicht geklappt. Versuch es noch einmal oder melde dich anders an."
+
+msgid "Confirming access with a passkey did not work. Please try again, or use another way to confirm."
+msgstr "Die Bestätigung mit dem Passkey hat nicht geklappt. Versuch es noch einmal oder bestätige anders."
+
+msgid "This browser does not support passkeys."
+msgstr "Dieser Browser unterstützt keine Passkeys."
 
 msgid "Rename passkey"
 msgstr "Passkey umbenennen"
@@ -2251,9 +2291,6 @@ msgstr "Ein Idempotency-Key besteht aus 1 bis 255 sichtbaren ASCII-Zeichen."
 msgid "This idempotency key was already used for another request."
 msgstr "Dieser Idempotency-Key wurde schon für eine andere Anfrage benutzt."
 
-msgid "A request with this idempotency key is still running. Try again shortly."
-msgstr "Eine Anfrage mit diesem Idempotency-Key läuft noch. Versuche es gleich noch einmal."
-
 msgid "Invalid token."
 msgstr "Ungültiges Token."
 
@@ -2337,3 +2374,171 @@ msgstr[1] "noch %(left)s heute"
 
 msgid "Daily limit reached, try again tomorrow"
 msgstr "Tageslimit erreicht, morgen geht's wieder"
+
+#: src/mampio/templates/account/messages/password_changed.txt
+msgid "Your password has been changed."
+msgstr "Dein Passwort wurde geändert."
+
+#: src/mampio/templates/account/messages/password_set.txt
+msgid "Your password has been set."
+msgstr "Dein Passwort wurde festgelegt."
+
+#: src/mampio/templates/account/messages/password_changed.txt
+#: src/mampio/templates/account/messages/password_set.txt
+msgid "Other browsers, apps and assistants have been signed out. Create a new token in the settings to reconnect an assistant."
+msgstr "Andere Browser, Apps und Assistenten wurden abgemeldet. Erstelle in den Einstellungen ein neues Token, um einen Assistenten wieder zu verbinden."
+
+#: src/mampio/templates/mampio/settings.html
+msgid "This is your new token. Copy it now: Mampio shows it only this once."
+msgstr "Das ist dein neues Token. Kopiere es jetzt: Mampio zeigt es nur dieses eine Mal."
+
+#: src/mampio/templates/mampio/settings.html
+#, python-format
+msgid "You have a token, created on %(date)s. It was shown only then; if you no longer have it, create a new one."
+msgstr "Du hast ein Token, erstellt am %(date)s. Es wurde nur damals angezeigt; hast du es nicht mehr, erstelle ein neues."
+
+#: src/mampio/templates/mampio/help.html
+msgid "Replace <your-token> with your token. Mampio showed it when you created it and cannot show it again."
+msgstr "Ersetze <your-token> durch dein Token. Mampio hat es beim Erstellen angezeigt und kann es nicht noch einmal zeigen."
+
+#: src/mampio/templates/mampio/help.html
+msgid "Create a new token in Settings"
+msgstr "Erstelle ein neues Token in den Einstellungen"
+
+#: src/accounts/models.py
+msgid "API token"
+msgstr "API-Token"
+
+#: src/accounts/models.py
+msgid "API tokens"
+msgstr "API-Tokens"
+
+#: src/mampio/templates/account/messages/sign_ins_removed.txt
+msgid "Passkeys and connected Google or Apple accounts have been removed, in case somebody else added them. Sign in with your new password and add yours again in the settings."
+msgstr "Passkeys und verbundene Google- oder Apple-Konten wurden entfernt, falls jemand anderes sie hinzugefügt hat. Melde dich mit deinem neuen Passwort an und füge deine in den Einstellungen wieder hinzu."
+
+# Mails about account changes; the texts are allauth's, whose German translation is formal.
+#, python-format
+msgid "An email was just sent to %(email)s. Please wait a few minutes, then use “Send again”."
+msgstr "An %(email)s ging gerade erst eine E-Mail. Warte bitte ein paar Minuten und klicke dann auf „Nochmal senden“."
+
+msgid "Your password was reset"
+msgstr "Dein Passwort wurde zurückgesetzt"
+
+msgid "You are receiving this mail because the following change was made to your account:"
+msgstr "Du bekommst diese E-Mail, weil dein Konto geändert wurde:"
+
+#, python-format
+msgid "If you do not recognize this change then please take proper security precautions immediately. The change to your account originates from:\n\n- IP address: %(ip)s\n- Browser: %(user_agent)s\n- Date: %(timestamp)s"
+msgstr "Warst du das nicht? Dann setze sofort dein Passwort zurück und prüfe dein Konto. Die Änderung kam von:\n\n- IP-Adresse: %(ip)s\n- Browser: %(user_agent)s\n- Datum: %(timestamp)s"
+
+#, python-format
+msgid "Your email has been changed from %(from_email)s to %(to_email)s."
+msgstr "Deine E-Mail-Adresse wurde von %(from_email)s auf %(to_email)s geändert."
+
+msgid "Email Changed"
+msgstr "E-Mail-Adresse geändert"
+
+msgid "Your password has been reset."
+msgstr "Dein Passwort wurde zurückgesetzt."
+
+#, python-format
+msgid "Email address %(deleted_email)s has been removed from your account."
+msgstr "Die E-Mail-Adresse %(deleted_email)s wurde aus deinem Konto entfernt."
+
+#, python-format
+msgid "A third-party account from %(provider)s has been connected to your account."
+msgstr "Dein Konto ist jetzt mit %(provider)s verbunden."
+
+#, python-format
+msgid "A third-party account from %(provider)s has been disconnected from your account."
+msgstr "Dein Konto ist nicht mehr mit %(provider)s verbunden."
+
+msgid "Third-Party Account Connected"
+msgstr "Konto verbunden"
+
+msgid "Third-Party Account Disconnected"
+msgstr "Verbindung entfernt"
+
+msgid "A new security key has been added."
+msgstr "Ein neuer Passkey wurde hinzugefügt."
+
+msgid "A security key has been removed."
+msgstr "Ein Passkey wurde entfernt."
+
+msgid "Security Key Added"
+msgstr "Passkey hinzugefügt"
+
+msgid "Security Key Removed"
+msgstr "Passkey entfernt"
+
+#: src/mampio/validation.py src/mampio/services.py src/mampio/workload.py
+#, python-format
+msgid "A recipe can have at most %(limit)d ingredients."
+msgstr "Ein Rezept kann höchstens %(limit)d Zutaten haben."
+
+#, python-format
+msgid "A recipe can have at most %(limit)d steps."
+msgstr "Ein Rezept kann höchstens %(limit)d Schritte haben."
+
+#, python-format
+msgid "A shopping list can have at most %(limit)d items."
+msgstr "Eine Einkaufsliste kann höchstens %(limit)d Einträge haben."
+
+#, python-format
+msgid "An import can hold at most %(limit)d shopping lists."
+msgstr "Ein Import kann höchstens %(limit)d Einkaufslisten enthalten."
+
+#, python-format
+msgid "An import can hold at most %(limit)d recipes."
+msgstr "Ein Import kann höchstens %(limit)d Rezepte enthalten."
+
+#, python-format
+msgid "The shopping lists of an import can have at most %(limit)d items together."
+msgstr "Die Einkaufslisten eines Imports können zusammen höchstens %(limit)d Einträge haben."
+
+#, python-format
+msgid "The recipes of an import can have at most %(limit)d ingredients and steps together."
+msgstr "Die Rezepte eines Imports können zusammen höchstens %(limit)d Zutaten und Schritte haben."
+
+#, python-format
+msgid "You can have at most %(limit)d saved articles. Delete some first."
+msgstr "Du kannst höchstens %(limit)d Artikel speichern. Lösche zuerst einige."
+
+#, python-format
+msgid "You can have at most %(limit)d departments. Delete some first."
+msgstr "Du kannst höchstens %(limit)d Abteilungen haben. Lösche zuerst einige."
+
+#, python-format
+msgid "You can have at most %(limit)d shopping lists. Delete some first."
+msgstr "Du kannst höchstens %(limit)d Einkaufslisten haben. Lösche zuerst einige."
+
+#, python-format
+msgid "You can have at most %(limit)d recipes. Delete some first."
+msgstr "Du kannst höchstens %(limit)d Rezepte haben. Lösche zuerst einige."
+
+#, python-format
+msgid "Your recipes can have at most %(limit)d ingredients and steps together. Delete some first."
+msgstr "Deine Rezepte können zusammen höchstens %(limit)d Zutaten und Schritte haben. Lösche zuerst einige."
+
+#, python-format
+msgid "Your shopping lists can have at most %(limit)d items together. Delete some first."
+msgstr "Deine Einkaufslisten können zusammen höchstens %(limit)d Einträge haben. Lösche zuerst einige."
+
+msgid "The image was not downloaded because the import has too many pictures or their servers are too slow."
+msgstr "Das Bild wurde nicht heruntergeladen, weil der Import zu viele Bilder hat oder deren Server zu langsam sind."
+
+msgid "The server is busy with other pictures. Please try again in a moment."
+msgstr "Der Server ist gerade mit anderen Bildern beschäftigt. Bitte versuch es gleich noch einmal."
+
+#, python-format
+msgid "Too many requests. Please try again in %(count)d second."
+msgid_plural "Too many requests. Please try again in %(count)d seconds."
+msgstr[0] "Zu viele Anfragen. Bitte versuch es in %(count)d Sekunde noch einmal."
+msgstr[1] "Zu viele Anfragen. Bitte versuch es in %(count)d Sekunden noch einmal."
+
+#, python-format
+msgid "Too many requests. Please try again in %(count)d minute."
+msgid_plural "Too many requests. Please try again in %(count)d minutes."
+msgstr[0] "Zu viele Anfragen. Bitte versuch es in %(count)d Minute noch einmal."
+msgstr[1] "Zu viele Anfragen. Bitte versuch es in %(count)d Minuten noch einmal."

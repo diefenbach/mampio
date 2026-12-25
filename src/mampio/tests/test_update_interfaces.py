@@ -6,20 +6,20 @@ import pytest
 from asgiref.sync import async_to_sync
 from django.urls import reverse
 from mcp.server.mcpserver.exceptions import ToolError
-from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
 from mampio import mcp_server as server
 from mampio.models import Article, ShoppingList
 from mampio.services import create_item, create_recipe
 from mampio.tests.test_mcp import authorization_context
+from mampio.tests.tokens import PlainToken, token_for
 
 pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture(params=["mcp", "api"])
 def update(request, user):
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     ctx = authorization_context(token)
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {token.key}")
@@ -185,7 +185,7 @@ def test_duplicate_names_are_rejected(update, shopping_list, kind):
 def test_articles_are_discoverable_only_by_the_owner(user, other_user):
     own = Article.objects.create(user=user, name="Tofu")
     Article.objects.create(user=other_user, name="Private")
-    token = Token.objects.create(user=user)
+    token = token_for(user)
     result = server.list_articles(authorization_context(token))
     assert [article["id"] for article in result] == [own.pk]
     client = APIClient()
@@ -203,7 +203,7 @@ def test_mcp_update_schemas_and_authentication():
         assert set(tools[name].parameters["properties"]) == {selector, "changes"}
         assert tools[name].annotations.idempotent_hint
         with pytest.raises(ToolError):
-            getattr(server, name)(ctx=authorization_context(Token(key="missing")), **{selector: 1}, changes={})
+            getattr(server, name)(ctx=authorization_context(PlainToken(key="missing")), **{selector: 1}, changes={})
 
 
 @pytest.mark.parametrize("route,method,body", [
@@ -232,12 +232,12 @@ def test_empty_update_preserves_values(update, shopping_list, kind):
 
 def test_mcp_favorite_selects_by_title_and_requires_authentication(user):
     recipe = create_recipe(user, title="Tofu")
-    ctx = authorization_context(Token.objects.create(user=user))
+    ctx = authorization_context(token_for(user))
     assert server.set_recipe_favorite(ctx=ctx, recipe_title=" tofu ", is_favorite=True)["id"] == recipe.pk
     with pytest.raises(ToolError):
-        server.set_recipe_favorite(ctx=authorization_context(Token(key="missing")), recipe_id=recipe.pk, is_favorite=True)
+        server.set_recipe_favorite(ctx=authorization_context(PlainToken(key="missing")), recipe_id=recipe.pk, is_favorite=True)
     with pytest.raises(ToolError):
-        server.list_articles(authorization_context(Token(key="missing")))
+        server.list_articles(authorization_context(PlainToken(key="missing")))
 
 
 @pytest.mark.parametrize("route", ["shopping-item-detail", "article-detail", "department-detail"])
@@ -254,7 +254,7 @@ def test_api_update_rejects_non_object_body(user, shopping_list, route, body):
 
 @pytest.mark.django_db(transaction=True)
 def test_registered_mcp_update_parses_date(user):
-    ctx = authorization_context(Token.objects.create(user=user))
+    ctx = authorization_context(token_for(user))
     shopping_list = ShoppingList.objects.create(user=user, title="Shop")
     result = async_to_sync(server.mcp._tool_manager.call_tool)(
         "update_shopping_list", {"list_id": shopping_list.pk, "changes": {"date": "2027-01-02"}}, ctx,

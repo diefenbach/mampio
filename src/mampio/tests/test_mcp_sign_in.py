@@ -1,10 +1,11 @@
 """The MCP endpoint over HTTP without and with a token: how clients detect that a token is required."""
 
 import pytest
-from rest_framework.authtoken.models import Token
 
+from accounts.models import ApiToken
 from mampio.models import ShoppingList
 from mampio.tests.mcp_client import mcp_http_client
+from mampio.tests.tokens import token_for
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -63,11 +64,10 @@ def test_an_unknown_token_is_refused_before_any_tool_runs(client):
 
 
 def test_a_replaced_token_is_refused(client, user):
-    token = Token.objects.create(user=user)
-    authorization = f"Bearer {token.key}"
+    authorization = f"Bearer {ApiToken.issue(user)}"
     assert post(client, "tools/list", authorization=authorization).status_code == 200
 
-    token.delete()
+    ApiToken.issue(user)
 
     assert post(client, "tools/list", authorization=authorization).status_code == 401
 
@@ -83,7 +83,7 @@ def test_no_oauth_sign_in_is_advertised(client, path):
 
 
 def test_the_token_owner_connects_and_uses_a_tool(client, user):
-    authorization = f"Bearer {Token.objects.create(user=user).key}"
+    authorization = f"Bearer {token_for(user).key}"
 
     connected = post(client, "initialize", INITIALIZE, authorization)
     called = post(client, "tools/call", {

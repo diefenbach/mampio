@@ -1,39 +1,21 @@
-// Settings API card and help page: show or hide the personal token (also inside the connection snippets), copy
-// it, and remember which client's connection instructions were open last. Button labels swap through CSS
-// (data-revealed on the card, data-copied on the button), so no button changes its width.
+import { copyText } from "./clipboard.js";
+
+// Settings API card and help page: copy the new personal token or a connection snippet, and remember which
+// client's connection instructions were open last. The copy label swaps through CSS (data-copied on the button),
+// so the button does not change its width.
 const CLIENT_KEY = "mampio.apiClient";
-
-function setRevealed(card, revealed) {
-  const value = card.querySelector("[data-api-token]");
-  if (!value) return;
-  const token = value.dataset.apiToken;
-  value.textContent = revealed ? token : "•".repeat(token.length);
-  for (const slot of card.querySelectorAll("[data-api-token-slot]"))
-    slot.textContent = revealed ? token : "<your-token>";
-  card.querySelector("[data-api-token-toggle] .bi").className = revealed
-    ? "bi bi-eye-slash"
-    : "bi bi-eye";
-  card.toggleAttribute("data-revealed", revealed);
-}
-
-async function copy(button, text) {
-  await navigator.clipboard.writeText(text);
-  button.setAttribute("data-copied", "");
-  setTimeout(() => button.removeAttribute("data-copied"), 1500);
-}
 
 document.addEventListener("click", async (event) => {
   const card = event.target.closest("[data-api-card]");
   if (!card) return;
-  if (event.target.closest("[data-api-token-toggle]")) {
-    setRevealed(card, !card.hasAttribute("data-revealed"));
-    return;
-  }
   const button = event.target.closest("[data-api-copy], [data-api-copy-target]");
   if (!button) return;
-  const text =
-    button.dataset.apiCopy ?? document.getElementById(button.dataset.apiCopyTarget).textContent;
-  await copy(button, text);
+  if (button.dataset.apiCopyTarget) {
+    const snippet = document.getElementById(button.dataset.apiCopyTarget);
+    await copyText(button, snippet.textContent, snippet);
+    return;
+  }
+  await copyText(button, button.dataset.apiCopy, card.querySelector("[data-api-token]"));
 });
 
 function restoreClient(card) {
@@ -50,8 +32,5 @@ globalThis.htmx?.onLoad((element) => {
   const cards = element.matches?.("[data-api-card]")
     ? [element]
     : [...(element.querySelectorAll?.("[data-api-card]") ?? [])];
-  for (const card of cards) {
-    setRevealed(card, card.hasAttribute("data-revealed"));
-    restoreClient(card);
-  }
+  for (const card of cards) restoreClient(card);
 });

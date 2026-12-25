@@ -3,10 +3,13 @@ sign-in (with the signed-in app devices), account, and how to connect an assista
 
 from typing import Any
 
+from allauth.account.adapter import get_adapter
+from allauth.account.internal.flows.reauthentication import is_reauthentication_required, suspend_request
 from allauth.mfa.models import Authenticator
 from allauth.socialaccount.models import SocialAccount
 from django.conf import settings
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied
 from django.forms.utils import ErrorList
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
@@ -41,7 +44,7 @@ class SettingsView(LoginRequiredMixin, View):
 
     def get(self, request: HttpRequest) -> HttpResponse:
         """Show all settings cards with the user's current meals checked."""
-        return render(request, self.template_name, self._context(request, signed_in_user(request)))
+        return render(request, self.template_name, settings_context(request, signed_in_user(request)))
 
     def post(self, request: HttpRequest) -> HttpResponse:
         """Save the chosen meals; no meal or an unknown one shows an error and keeps the stored meals."""
@@ -50,23 +53,25 @@ class SettingsView(LoginRequiredMixin, View):
         saved = submitted.is_valid()
         if saved:
             set_planned_meals(user, submitted.cleaned_data["meals"])
-        context = self._context(request, user, saved=saved, errors=submitted.errors.get("meals"))
+        context = settings_context(request, user, saved=saved, errors=submitted.errors.get("meals"))
         if request.headers.get("HX-Request") == "true":
             # HTMX swaps only successful responses by default, so the card with its error comes back as 200.
             return render(request, f"{self.template_name}#meals_card", context)
         return render(request, self.template_name, context, status=200 if saved else 422)
 
-    def _context(
-        self, request: HttpRequest, user: User, *, saved: bool = False, errors: ErrorList | None = None
-    ) -> dict[str, Any]:
-        return {
-            "meals_form": PlannedMealsForm(initial={"meals": planned_meals(user)}),
-            "meals_saved": saved,
-            "meals_errors": errors or [],
-            "return_list": return_list_for(request),
-            **api_context(user),
-            **sign_in_context(user),
-        }
+
+def settings_context(
+    request: HttpRequest, user: User, *, saved: bool = False, errors: ErrorList | None = None, new_token: str = ""
+) -> dict[str, Any]:
+    """Everything the whole settings page shows; `new_token` is a personal token created by this very request."""
+    return {
+        "meals_form": PlannedMealsForm(initial={"meals": planned_meals(user)}),
+        "meals_saved": saved,
+        "meals_errors": errors or [],
+        "return_list": return_list_for(request),
+        **api_context(user, new_token=new_token),
+        **sign_in_context(user),
+    }
 
 
 def sign_in_context(user: User) -> dict[str, Any]:
@@ -90,28 +95,27 @@ class DeviceSignOutView(LoginRequiredMixin, View):
         return redirect(f"{reverse('mampio:settings')}#settings-sign-in")
 
 
-def api_context(user: User, *, revealed: bool = False) -> dict[str, Any]:
-    """The user's personal token for the API card; `revealed` shows it right away, as after creating it."""
-    return {"api_token": api_token(user), "api_token_revealed": revealed}
+def api_context(user: User, *, new_token: str = "") -> dict[str, Any]:
+    """The API card: whether the user has a personal token, and the token itself only right after creating it."""
+    return {"api_token": api_token(user), "new_api_token": new_token}
 
 
 class HelpView(LoginRequiredMixin, TemplateView):
     """The help page; its first section shows how to connect an AI assistant or a script.
 
-    The connection snippets hold the user's token only once the user reveals it on the page; without a token
-    they show a placeholder and point to the settings, where the token is managed.
+    The connection snippets show a placeholder for the token, which only the settings show, once, on creating it.
     """
 
     template_name = "mampio/help.html"
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
-        """Add the user's token, the addresses an API client or an MCP assistant connects to, and the user's
+        """Add whether the user has a token, the addresses an API client or an MCP assistant connects to, and the user's
         daily limit of generated pictures (0, or None without a Gemini key, hides those texts)."""
         request = self.request
         user = signed_in_user(request)
         return {
             **super().get_context_data(**kwargs),
-            "api_token": api_token(user),
+            **api_context(user),
             "api_base_url": request.build_absolute_uri(reverse("swagger-ui")),
             "chatgpt_schema_url": request.build_absolute_uri(reverse("api-schema-chatgpt")),
             "mcp_url": request.build_absolute_uri("/mcp"),
@@ -122,19 +126,42 @@ class HelpView(LoginRequiredMixin, TemplateView):
 class ApiTokenView(LoginRequiredMixin, View):
     """Create (or replace) and delete the signed-in user's personal API and MCP token.
 
-    `action=create` replaces any existing token, which stops working at once; `action=revoke` deletes it.
-    An HTMX request gets back only the API card, with a new token shown; otherwise the settings page reloads.
+    `action=create` replaces any existing token, which stops working at once, and first asks the user to confirm
+    access when the sign-in is older than a few minutes; `action=revoke` deletes it and never asks. The answer to
+    `create` is the only page that ever shows the token: the API card for an HTMX request, else the settings page.
     """
+
+    def get(self, request: HttpRequest) -> HttpResponse:
+        """Lead back to the settings, for example when the page that showed a new token is reloaded."""
+        return redirect(f"{reverse('mampio:settings')}#settings-api")
 
     def post(self, request: HttpRequest) -> HttpResponse:
         """Run the chosen token action for the signed-in user; an unknown action changes nothing."""
         user = signed_in_user(request)
         action = request.POST.get("action")
+        new_token = ""
         if action == "create":
-            create_api_token(user)
+            if is_reauthentication_required(request, app="allauth.account"):
+                return self._confirm_first(request)
+            new_token = create_api_token(user)
         elif action == "revoke":
             revoke_api_token(user)
         if request.headers.get("HX-Request") == "true":
-            context = api_context(user, revealed=action == "create")
-            return render(request, "mampio/settings.html#api_card", context)
-        return redirect(f"{reverse('mampio:settings')}#settings-api")
+            return render(request, "mampio/settings.html#api_card", api_context(user, new_token=new_token))
+        if new_token:
+            # No redirect: the token would have to be stored somewhere to show it on the next page.
+            return render(request, "mampio/settings.html", settings_context(request, user, new_token=new_token))
+        return self.get(request)
+
+    def _confirm_first(self, request: HttpRequest) -> HttpResponse:
+        """Send the browser to confirm access; allauth then repeats this request, which answers with the settings page.
+
+        Not allauth's ReauthenticationRequired: its redirect would load the confirmation page into the card.
+        """
+        methods = get_adapter().get_reauthentication_methods(signed_in_user(request))
+        if not methods:
+            raise PermissionDenied
+        # Repeated as a plain request: the answer is then a whole page, not only the card.
+        htmx = request.META.pop("HTTP_HX_REQUEST", None) == "true"
+        response = suspend_request(request, methods[0]["url"])
+        return HttpResponse(headers={"HX-Redirect": response.url}) if htmx else response
