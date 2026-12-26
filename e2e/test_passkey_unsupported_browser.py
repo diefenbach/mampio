@@ -20,7 +20,7 @@ def script_errors(page: Page) -> list[str]:
 @pytest.mark.e2e
 @pytest.mark.quiet_passkey_upgrade
 @pytest.mark.django_db(transaction=True)
-def test_the_home_page_after_a_password_sign_in_offers_no_passkey(page, script_errors, live_server, user):
+def test_a_password_sign_in_causes_no_script_errors(page, script_errors, live_server, user):
     page.goto(f"{live_server.url}/accounts/login/")
     page.get_by_label("Email").fill(user.email)
     page.get_by_label("Password").fill("test-password")
@@ -29,7 +29,6 @@ def test_the_home_page_after_a_password_sign_in_offers_no_passkey(page, script_e
     expect(page.get_by_role("heading", name="Shopping lists")).to_be_visible()
     page.wait_for_load_state("networkidle")
     assert script_errors == []
-    expect(page.locator("#passkey-hint")).to_be_hidden()
 
 
 @pytest.mark.e2e

@@ -1,6 +1,6 @@
-"""Adding a passkey in one step: silently right after a password sign-in, or with one click on the home page's hint.
+"""Adding a passkey silently right after a password sign-in; the home page itself does not advertise passkeys.
 
-Both use the passkey endpoint, which only works shortly after signing in and only while the user has no passkey.
+The passkey endpoint only works shortly after signing in and only while the user has no passkey.
 """
 
 import json
@@ -158,12 +158,12 @@ def test_the_endpoint_needs_a_signed_in_user(account):
     assert client.post(CREATE, "{}", content_type="application/json").status_code == 302
 
 
-def test_the_home_hint_adds_the_passkey_in_one_click(account):
+def test_the_home_page_shows_no_hint_to_users_without_a_passkey(account):
     client = browser()
     client.force_login(account)
 
     content = client.get(reverse("mampio:home")).content.decode()
 
-    assert f'data-passkey-add="{CREATE}"' in content
-    # Where the browser cannot do it on the page, or the sign-in is older, the add page takes over.
-    assert f'href="{reverse("mfa_add_webauthn")}"' in content
+    assert "home-today" in content
+    assert reverse("mfa_add_webauthn") not in content
+    assert "Face ID" not in content

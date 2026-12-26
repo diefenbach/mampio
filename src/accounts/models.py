@@ -70,10 +70,11 @@ class User(AbstractUser):
     # through services.planned_meals. A database default, so that the previous image, running again after a
     # failed deploy, can still create users.
     planned_meals = models.JSONField(_("planned meals"), db_default=["breakfast", "lunch", "dinner"])
-    # Set when the user closes the home page's "add a passkey" hint; a database default for the same reason.
+    # Unused since the home page's "add a passkey" hint is gone. The column stays for now: a deploy migrates while the
+    # previous image still runs, and that image reads it with every user.
     passkey_hint_dismissed = models.BooleanField(_("passkey hint dismissed"), db_default=False)
     # How many recipe pictures the user may generate per calendar day; the operator changes it in the Django
-    # admin. Read through services.generated_pictures_left. A database default for the same reason.
+    # admin. Read through services.generated_pictures_left. A database default as for planned_meals.
     generated_pictures_per_day = models.PositiveSmallIntegerField(
         _("generated pictures per day"), db_default=3, help_text=_("0 means the user cannot generate pictures.")
     )

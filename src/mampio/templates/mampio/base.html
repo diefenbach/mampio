@@ -124,8 +124,8 @@
   {% if passkey_upgrade %}
     {# Right after a password sign-in: asks the browser to save a passkey quietly, where it can (passkeys.js). #}
     <div hidden data-passkey-upgrade="{% url 'mampio:passkey-create' %}" data-csrf="{{ csrf_token }}"></div>
+    <script type="module" src="{% static 'mampio/passkeys.js' %}"></script>
   {% endif %}
-  {% if passkey_upgrade or show_passkey_hint %}<script type="module" src="{% static 'mampio/passkeys.js' %}"></script>{% endif %}
   {% block scripts %}{% endblock %}
 </body>
 </html>
