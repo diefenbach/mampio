@@ -58,21 +58,27 @@ class AccountDeleteView(ServiceErrorsMixin):
 
     @extend_schema(
         summary="Delete the account",
-        request=inline_serializer("AccountDeleteRequest", {"confirmation": serializers.CharField()}),
+        request=inline_serializer("AccountDeleteRequest", {
+            "confirmation": serializers.CharField(),
+            "apple_authorization_code": serializers.CharField(required=False),
+        }),
         responses={204: None},
     )
     def post(self, request: Request) -> Response:
         """Delete the account and everything in it after the same confirmation as on the web.
 
         `confirmation` is the current password, or the account's email address when it has no password. A
-        wrong confirmation answers 400 and deletes nothing.
+        wrong confirmation answers 400 and deletes nothing. `apple_authorization_code` is a fresh code from
+        Sign in with Apple, used to revoke Mampio's access there; without a usable one the account is deleted all
+        the same.
         """
         user = signed_in_user(request)
         data = request.data if isinstance(request.data, dict) else {}
         form = DeleteAccountForm({"confirmation": data.get("confirmation", "")}, user=user)
         if not form.is_valid():
             raise ServiceError(form.errors["confirmation"][0], field="confirmation")
-        delete_account(user)
+        code = data.get("apple_authorization_code")
+        delete_account(user, apple_authorization_code=code if isinstance(code, str) else "")
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

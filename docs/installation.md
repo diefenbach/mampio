@@ -67,7 +67,7 @@ Passkeys are only one more way to sign in, never a second factor, and there is n
 
 The native app signs in through allauth's headless API at `/_allauth/app/v1/` and gets one access token per device for the REST API ({doc}`sync`, [ADR 0012](adr/0012-native-app-sync-and-device-tokens.md)). Email and password sign-in need no configuration. For the rest:
 
-- **Sign in with Apple:** set `APPLE_APP_CLIENT_ID` to the app's bundle ID (`com.mampio.app`) next to the four Apple variables above, and enable *Sign in with Apple* for that App ID. The app sends Apple's identity token; the server accepts only tokens issued for this bundle ID.
+- **Sign in with Apple:** set `APPLE_APP_CLIENT_ID` to the app's bundle ID (`com.mampio.app`) next to the four Apple variables above, and enable *Sign in with Apple* for that App ID. The app sends Apple's identity token; the server accepts only tokens issued for this bundle ID. The key (`APPLE_KEY_ID`) must be enabled for this App ID too: when an account is deleted, the server uses it to revoke the app's access at Apple ([ADR 0023](adr/0023-apple-tokens-are-revoked-on-account-deletion.md)).
 - **Google:** create an OAuth client of type *iOS* for the bundle ID in the Google Cloud console and set its client ID as `GOOGLE_APP_CLIENT_ID`, next to the web client's two variables.
 - **Passkeys:** with `APPLE_TEAM_ID` and `APPLE_APP_CLIENT_ID` set, `/.well-known/apple-app-site-association` names the app (`<team-id>.<bundle-id>`) under `webcredentials`, so the app may use the passkeys of `app.mampio.com`. iOS fetches the file over HTTPS without redirects; Nginx must pass `/.well-known/` on to the app. The app needs the *Associated Domains* entitlement `webcredentials:app.mampio.com`.
 

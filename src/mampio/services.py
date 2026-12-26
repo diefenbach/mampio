@@ -19,6 +19,7 @@ from functools import cache
 from typing import Any, Literal, TypedDict
 from uuid import uuid4
 
+from allauth.socialaccount.models import SocialAccount
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
@@ -29,6 +30,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 from django.utils.translation import gettext as _, override
 
+from accounts.apple import revoke_apple_access
 from accounts.models import ApiToken, DeviceToken, User
 
 from .departments import DEFAULT_DEPARTMENTS
@@ -2011,16 +2013,25 @@ def sync_changes(
     }
 
 
-def delete_account(user: User) -> None:
+def delete_account(user: User, *, apple_authorization_code: str = "", apple_refresh_token: str = "") -> bool:
     """Delete the user and everything they own, including recipe image files (uploaded and downloaded).
 
     Lists, items, articles, departments, recipes with ingredients and steps, meal plan entries, API tokens and
     the allauth email addresses and social accounts go with the user through CASCADE. Each deleted recipe's
     image file is removed by the Recipe post_delete signal through delete_file_on_commit, so only after the
     transaction commits; a failed delete keeps the files.
+
+    Afterwards Mampio's access to a connected Apple account is revoked at Apple, over the network, with a fresh
+    authorization code from the native app or the refresh token of a web sign-in. A failure there is only logged.
+    Returns False when an Apple account was connected and could not be revoked, so the user has to remove Mampio
+    there themselves.
     """
+    apple_accounts = list(SocialAccount.objects.filter(user=user, provider="apple"))
     with transaction.atomic():
         user.delete()
+    return revoke_apple_access(
+        apple_accounts, authorization_code=apple_authorization_code, refresh_token=apple_refresh_token
+    )
 
 
 _INGREDIENT_NOTE = re.compile(r"\([^)]*\)|,.*$")
