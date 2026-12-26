@@ -235,7 +235,8 @@ Rules:
 - **Steps name their ingredients.** Each step's `ingredients` lists what the step needs, as the web cooking mode
   shows it: `index` is the 0-based position in the recipe's own `ingredients`, in the order of the response (look the
   name up there); `quantity` is ready to show and may be `""`; `partly` is true when the step gives no quantity and
-  other steps use the ingredient too. `[]` means that the step names none. The server works this out from the texts:
+  other steps use the ingredient too. `quantity` is then the ingredient's full quantity, to show as "of 3 EL" after the
+  name, or `""` when that has no number ("nach Geschmack"): show only the name. `[]` means that the step names none. The server works this out from the texts:
   do not do it in the app, and never send the field. Where a step uses the rest of an ingredient, `quantity` is a word in
   the language of the request (`remaining`, `Rest`).
 - **Records may repeat.** The server returns a little more than strictly needed (everything changed in the minute

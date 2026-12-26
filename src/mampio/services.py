@@ -2311,7 +2311,8 @@ def match_step_ingredients(
 class StepNeed(TypedDict):
     """An ingredient shown with a step: its index in the recipe's ingredients and what to show for it.
 
-    `quantity` is "" when neither the step nor the ingredient gives one.
+    `quantity` is "" when neither the step nor the ingredient gives one, and when a partly used ingredient's full
+    quantity has no number ("nach Geschmack"): "of to taste" would say nothing.
     """
 
     index: int
@@ -2329,14 +2330,12 @@ def step_ingredients(ingredients: Sequence[RecipeIngredient], steps: Sequence[Re
         [i.name for i in ingredients], [s.text for s in steps], [i.quantity for i in ingredients]
     )
     uses = Counter(match["index"] for step in matches for match in step)
-    return [
-        [
-            {
-                "index": match["index"],
-                "quantity": match["quantity"] or ingredients[match["index"]].quantity,
-                "partly": not match["quantity"] and uses[match["index"]] > 1,
-            }
-            for match in step
-        ]
-        for step in matches
-    ]
+
+    def need(match: StepIngredient) -> StepNeed:
+        partly = not match["quantity"] and uses[match["index"]] > 1
+        quantity = match["quantity"] or ingredients[match["index"]].quantity
+        if partly and not any(character.isnumeric() for character in quantity):  # isnumeric() knows "½" too
+            quantity = ""
+        return {"index": match["index"], "quantity": quantity, "partly": partly}
+
+    return [[need(match) for match in step] for step in matches]

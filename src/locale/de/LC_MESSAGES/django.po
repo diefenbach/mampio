@@ -1680,8 +1680,9 @@ msgstr ""
 msgid "You need"
 msgstr "Du brauchst"
 
-msgid "partly"
-msgstr "teilweise"
+#, python-format
+msgid "of %(quantity)s"
+msgstr "von %(quantity)s"
 
 msgid "remaining"
 msgstr "Rest"
