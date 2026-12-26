@@ -1,5 +1,5 @@
 """Adding a passkey without leaving the page: the browser fetches creation options here and sends back the new
-credential. Used by the silent upgrade after a password sign-in and by the home page's one-click hint."""
+credential. Used by the silent upgrade after a password sign-in."""
 
 import json
 import logging

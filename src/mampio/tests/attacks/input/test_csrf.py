@@ -86,7 +86,6 @@ FORMS: dict[str, Callable[[Records], dict]] = {
     "mampio:departments": lambda victim: formset("departments", {"id": victim.department.pk, "name": "forged"}),
     "mampio:import-json": lambda victim: {"json_data": '[{"title": "forged"}]'},
     "mampio:list-reorder": lambda victim: {"list_ids": [victim.shopping_list.pk]},
-    "mampio:passkey-hint-dismiss": lambda victim: {},
     "mampio:planner-add-to-list": lambda victim: {"title": "forged", "week_start": PLANNED_DAY.isoformat()},
     "mampio:planner-assign": lambda victim: {"date": "2027-01-07", "meal": "lunch", "recipe": victim.recipe.pk},
     "mampio:planner-clear": lambda victim: {},
