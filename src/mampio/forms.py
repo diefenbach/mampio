@@ -737,11 +737,21 @@ ShoppingItemEditorFormSet = cast(
 )
 
 
-class DeleteAccountForm(forms.Form):
-    """Confirm deleting the account with the current password, or the email address for users without one.
+def delete_confirmation(user: User) -> Literal["password", "email", "word"]:
+    """Return what the user is asked for to confirm deleting the account.
 
-    Nobody knows the random address of Apple's "Hide My Email" by heart, so users who have one and no password are
-    asked for a word instead. Their address is still accepted: the iPhone app up to build 6 asks for it.
+    The current password, or the email address for users without one. Nobody knows the random address of Apple's
+    "Hide My Email" by heart, so users who have one and no password are asked for a word (`DeleteAccountForm.WORDS`).
+    """
+    if user.has_usable_password():
+        return "password"
+    return "word" if user.email.casefold().endswith("@privaterelay.appleid.com") else "email"
+
+
+class DeleteAccountForm(forms.Form):
+    """Confirm deleting the account with what `delete_confirmation` says.
+
+    Users who are asked for the word can still give their address: the iPhone app up to build 6 asks for it.
     """
 
     # The English and German word, casefolded; both count in every language.
@@ -752,14 +762,12 @@ class DeleteAccountForm(forms.Form):
     def __init__(self, *args: Any, user: User, **kwargs: Any):
         super().__init__(*args, **kwargs)
         self.user = user
-        self.accepts_word = (
-            not user.has_usable_password() and user.email.casefold().endswith("@privaterelay.appleid.com")
-        )
+        self.asks_for = delete_confirmation(user)
         field = self.fields["confirmation"]
-        if user.has_usable_password():
+        if self.asks_for == "password":
             field.label = _("Current password")
             field.widget = forms.PasswordInput(attrs={"autocomplete": "current-password"})
-        elif self.accepts_word:
+        elif self.asks_for == "word":
             field.label = _("Type DELETE to confirm")
             field.help_text = _("Your account has no password, and Apple hides your email address.")
             field.widget = forms.TextInput(attrs={"autocomplete": "off"})
@@ -771,15 +779,15 @@ class DeleteAccountForm(forms.Form):
     def clean_confirmation(self) -> str:
         """Accept only what the class describes. Surrounding spaces and upper or lower case matter only in a password."""
         value = self.cleaned_data["confirmation"]
-        if self.user.has_usable_password():
+        if self.asks_for == "password":
             if not self.user.check_password(value):
                 raise forms.ValidationError(_("The password is not correct."))
             return value
         # iOS may send the "Ö" as two characters (decomposed Unicode).
         typed = unicodedata.normalize("NFC", value.strip()).casefold()
-        if typed == self.user.email.casefold() or (self.accepts_word and typed in self.WORDS):
+        if typed == self.user.email.casefold() or (self.asks_for == "word" and typed in self.WORDS):
             return value
-        if self.accepts_word:
+        if self.asks_for == "word":
             raise forms.ValidationError(_("This is not the right word. Type DELETE to confirm."))
         raise forms.ValidationError(_("The email address does not match your account."))
 

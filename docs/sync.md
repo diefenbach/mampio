@@ -149,6 +149,8 @@ of the account stops working. A wrong confirmation answers 400 with `code` `inva
 An account without a password whose address ends in `@privaterelay.appleid.com` (Apple's *Hide My Email*) can also be
 confirmed with the word `DELETE` or `LÖSCHEN`: ask for the word, not for the address, which its owner does not know.
 Spaces around it and upper or lower case do not matter, and both words count in every language.
+What to ask this account for is `delete_confirmation` in the answer of `GET /api/v1/account/` (below): `password` (the
+current password), `email` (the account's address) or `word` (`DELETE` or `LÖSCHEN`). Do not work it out in the app.
 This endpoint ignores an `Idempotency-Key`: after a lost response, a retry that answers 401 means the account is gone.
 
 **With Sign in with Apple connected**, Apple requires that Mampio's access is revoked too (ADR 0023). The server needs a
@@ -162,7 +164,7 @@ fresh authorization code for that:
    GET /api/v1/account/
    Authorization: Bearer mpa_...
 
-   {"apple_connected": true}
+   {"apple_connected": true, "delete_confirmation": "word"}
    ```
 
 2. If so, after the user confirmed, run `ASAuthorizationAppleIDProvider().createRequest()` without requested scopes and send
