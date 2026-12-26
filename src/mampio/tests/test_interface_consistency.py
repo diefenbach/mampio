@@ -143,7 +143,7 @@ def test_overflow_error_codes_match(user, shopping_list):
 
 
 def test_rest_and_mcp_read_the_same_recipe_and_list_shapes(user, shopping_list):
-    """Only the ingredients of each step are left out of MCP: an assistant reads the text itself."""
+    """Only the ingredients of each step (an assistant reads the text itself) and the AI mark are left out of MCP."""
     recipe = create_recipe(user, title="Soup", ingredients=[{"name": "Salt"}], steps=["Cook"])
     create_item(shopping_list, name="Tofu", quantity="400 g")
     token = token_for(user)
@@ -152,6 +152,7 @@ def test_rest_and_mcp_read_the_same_recipe_and_list_shapes(user, shopping_list):
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {token.key}")
     rest_recipe = client.get(reverse("recipe-detail", args=[recipe.pk])).json()
     assert [step.pop("ingredients") for step in rest_recipe["steps"]] == [[]]
+    assert rest_recipe.pop("image_ai_generated") is False
     assert rest_recipe == server.list_recipes(ctx)[0]
     assert client.get(reverse("shopping-list-detail", args=[shopping_list.pk])).json() == server.list_shopping_lists(ctx)[0]
 
