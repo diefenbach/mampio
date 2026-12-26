@@ -1,6 +1,7 @@
 """Deleting the signed-in user's own account through the web UI and through the API (for the native app)."""
 
 import datetime
+import unicodedata
 
 import pytest
 from allauth.account.models import EmailAddress
@@ -135,6 +136,83 @@ def test_account_without_password_rejects_another_email_address(client, user, co
     assert owned_rows(user.pk) == rows
 
 
+RELAY_ADDRESS = "x7k2p9@privaterelay.appleid.com"
+WORDS = ["DELETE", " delete ", "LÖSCHEN", "löschen\n", unicodedata.normalize("NFD", "Löschen")]
+
+
+@pytest.fixture
+def relay_user(user):
+    """A user who signed up with Apple's "Hide My Email": a random address and no password."""
+    user.email = RELAY_ADDRESS
+    user.set_unusable_password()
+    user.save()
+    return user
+
+
+@pytest.mark.parametrize(("language", "word"), [("en", "DELETE"), ("de", "LÖSCHEN")])
+def test_an_apple_relay_user_is_asked_for_the_word_in_the_page_language(client, relay_user, language, word):
+    client.force_login(relay_user)
+
+    page = client.get(URL, headers={"Accept-Language": language})
+    rejected = client.post(URL, {"confirmation": "wrong"}, headers={"Accept-Language": language})
+
+    content = page.content.decode()
+    field = page.context["form"]["confirmation"]
+    assert word in field.label
+    assert f'<input type="text" name="confirmation" id="{field.id_for_label}"' in content
+    assert 'autocomplete="off"' in content
+    assert "Type your email address" not in content
+    assert "deine E-Mail-Adresse ein" not in content
+    assert word in rejected.context["form"].errors["confirmation"][0]
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+@pytest.mark.parametrize("confirmation", WORDS)
+def test_an_apple_relay_user_deletes_the_account_with_either_word(client, relay_user, language, confirmation):
+    client.force_login(relay_user)
+
+    response = client.post(URL, {"confirmation": confirmation}, headers={"Accept-Language": language})
+
+    assert response.status_code == 302
+    assert not get_user_model().objects.filter(pk=relay_user.pk).exists()
+
+
+@pytest.mark.parametrize("confirmation", ["DELETED", "LOSCHEN", "", "other@privaterelay.appleid.com"])
+def test_a_wrong_word_deletes_nothing(client, relay_user, confirmation):
+    fill_account(relay_user)
+    rows = owned_rows(relay_user.pk)
+    client.force_login(relay_user)
+
+    response = client.post(URL, {"confirmation": confirmation})
+
+    assert response.context["form"].errors["confirmation"]
+    assert owned_rows(relay_user.pk) == rows
+
+
+@pytest.mark.parametrize("confirmation", ["DELETE", "LÖSCHEN"])
+@pytest.mark.parametrize(
+    ("email", "has_password"),
+    [
+        ("kai@example.com", True),
+        ("kai@example.com", False),
+        (RELAY_ADDRESS, True),
+        ("kai@privaterelay.appleid.com.example.com", False),
+        ("kai@notprivaterelay.appleid.com", False),
+    ],
+)
+def test_everyone_else_cannot_confirm_with_the_word(client, user, email, has_password, confirmation):
+    user.email = email
+    if not has_password:
+        user.set_unusable_password()
+    user.save()
+    client.force_login(user)
+
+    response = client.post(URL, {"confirmation": confirmation})
+
+    assert response.context["form"].errors["confirmation"]
+    assert get_user_model().objects.filter(pk=user.pk).exists()
+
+
 def test_deletion_requires_a_login(client, user):
     response = client.post(URL, {"confirmation": "test-password"})
 
@@ -219,6 +297,17 @@ def test_the_app_confirms_an_account_without_password_with_its_email_address(cli
     assert api_delete(client, token, "test-password").status_code == 400
     assert api_delete(client, token, " Kai@Example.com ").status_code == 204
     assert not get_user_model().objects.filter(pk=user.pk).exists()
+
+
+@pytest.mark.parametrize("confirmation", [*WORDS, f" {RELAY_ADDRESS.upper()} "])
+def test_the_app_confirms_an_apple_relay_account_with_the_word_or_its_address(client, relay_user, confirmation):
+    """Build 6 of the iPhone app still asks for the address."""
+    token = DeviceToken.issue(relay_user)
+
+    assert api_delete(client, token, "wrong").status_code == 400
+    assert get_user_model().objects.filter(pk=relay_user.pk).exists()
+    assert api_delete(client, token, confirmation).status_code == 204
+    assert not get_user_model().objects.filter(pk=relay_user.pk).exists()
 
 
 def test_the_app_can_delete_the_account_with_an_idempotency_key(client, user):

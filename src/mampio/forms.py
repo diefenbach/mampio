@@ -2,6 +2,7 @@
 records.
 """
 
+import unicodedata
 from typing import Any, Literal, TypeVar, cast
 from uuid import uuid4
 
@@ -737,30 +738,50 @@ ShoppingItemEditorFormSet = cast(
 
 
 class DeleteAccountForm(forms.Form):
-    """Confirm deleting the account with the current password, or the email address for users without one."""
+    """Confirm deleting the account with the current password, or the email address for users without one.
+
+    Nobody knows the random address of Apple's "Hide My Email" by heart, so users who have one and no password are
+    asked for a word instead. Their address is still accepted: the iPhone app up to build 6 asks for it.
+    """
+
+    # The English and German word, casefolded; both count in every language.
+    WORDS = ("delete", "löschen")
 
     confirmation = forms.CharField(strip=False)
 
     def __init__(self, *args: Any, user: User, **kwargs: Any):
         super().__init__(*args, **kwargs)
         self.user = user
+        self.accepts_word = (
+            not user.has_usable_password() and user.email.casefold().endswith("@privaterelay.appleid.com")
+        )
         field = self.fields["confirmation"]
         if user.has_usable_password():
             field.label = _("Current password")
             field.widget = forms.PasswordInput(attrs={"autocomplete": "current-password"})
+        elif self.accepts_word:
+            field.label = _("Type DELETE to confirm")
+            field.help_text = _("Your account has no password, and Apple hides your email address.")
+            field.widget = forms.TextInput(attrs={"autocomplete": "off"})
         else:
             field.label = _("Your email address")
+            field.help_text = _("Your account has no password. Type your email address to confirm.")
             field.widget = forms.EmailInput(attrs={"autocomplete": "off"})
 
     def clean_confirmation(self) -> str:
-        """Accept only the user's current password, or their email address when they have no password."""
+        """Accept only what the class describes. Surrounding spaces and upper or lower case matter only in a password."""
         value = self.cleaned_data["confirmation"]
         if self.user.has_usable_password():
             if not self.user.check_password(value):
                 raise forms.ValidationError(_("The password is not correct."))
-        elif value.strip().casefold() != self.user.email.casefold():
-            raise forms.ValidationError(_("The email address does not match your account."))
-        return value
+            return value
+        # iOS may send the "Ö" as two characters (decomposed Unicode).
+        typed = unicodedata.normalize("NFC", value.strip()).casefold()
+        if typed == self.user.email.casefold() or (self.accepts_word and typed in self.WORDS):
+            return value
+        if self.accepts_word:
+            raise forms.ValidationError(_("This is not the right word. Type DELETE to confirm."))
+        raise forms.ValidationError(_("The email address does not match your account."))
 
 
 class PlannedMealsForm(forms.Form):
