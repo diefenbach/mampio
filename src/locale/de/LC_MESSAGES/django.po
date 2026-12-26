@@ -1807,9 +1807,14 @@ msgstr "Link erstellen"
 msgid "Share with the picture"
 msgstr "Bild mit teilen"
 
-#, python-format
-msgid "This picture was generated with AI (Google Gemini). If you share it, anyone with the link can see it. <a href=\"%(generated_pictures_url)s\" target=\"_blank\" rel=\"noopener\">More about generated pictures</a>"
-msgstr "Dieses Bild wurde mit KI (Google Gemini) erzeugt. Wenn du es mit teilst, kann es jeder mit dem Link sehen. <a href=\"%(generated_pictures_url)s\" target=\"_blank\" rel=\"noopener\">Mehr zu erzeugten Bildern</a>"
+msgid "This picture was generated with AI (Google Gemini). Anyone with the link can see it. It may infringe the rights of others, and then you must not publish it. Check it before you share it."
+msgstr "Dieses Bild wurde mit KI (Google Gemini) erzeugt. Mit dem Link kann es jeder sehen. Es kann Rechte anderer verletzen, dann darfst du es nicht veröffentlichen. Prüfe es, bevor du es teilst."
+
+msgid "More about generated pictures"
+msgstr "Mehr über erzeugte Bilder"
+
+msgid "Share the picture only if you are allowed to publish it, for example because you took it yourself. Other people's photos are usually protected by copyright."
+msgstr "Teile das Bild nur, wenn du es veröffentlichen darfst, zum Beispiel weil du es selbst fotografiert hast. Fremde Fotos sind meist urheberrechtlich geschützt."
 
 msgid "Report recipe"
 msgstr "Rezept melden"

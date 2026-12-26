@@ -34,10 +34,13 @@
 {% endpartialdef %}
 {% partialdef share_picture_choice %}
 {% comment %}Inside the forms of the share dialog; autocomplete="off" keeps browsers from restoring an old choice on reload.{% endcomment %}
-<div class="form-check mb-3">
-  <input class="form-check-input" type="checkbox" name="share_picture" id="share-picture" autocomplete="off"{% if recipe.share_picture %} checked{% endif %}{% if recipe.image_ai_generated %} aria-describedby="share-picture-ai"{% endif %}>
+<div class="form-check mb-2">
+  <input class="form-check-input" type="checkbox" name="share_picture" id="share-picture" autocomplete="off"{% if recipe.share_picture %} checked{% endif %} aria-describedby="share-picture-notice">
   <label class="form-check-label" for="share-picture">{% translate "Share with the picture" %}</label>
-  {% if recipe.image_ai_generated %}<div id="share-picture-ai" class="form-text">{% blocktranslate %}This picture was generated with AI (Google Gemini). If you share it, anyone with the link can see it. <a href="{{ generated_pictures_url }}" target="_blank" rel="noopener">More about generated pictures</a>{% endblocktranslate %}</div>{% endif %}
+</div>
+<div id="share-picture-notice" class="alert alert-warning d-flex gap-2 mb-3">
+  <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+  <span>{% if recipe.image_ai_generated %}{% translate "This picture was generated with AI (Google Gemini). Anyone with the link can see it. It may infringe the rights of others, and then you must not publish it. Check it before you share it." %} <a href="{{ generated_pictures_url }}" target="_blank" rel="noopener">{% translate "More about generated pictures" %}</a>{% else %}{% translate "Share the picture only if you are allowed to publish it, for example because you took it yourself. Other people's photos are usually protected by copyright." %}{% endif %}</span>
 </div>
 {% endpartialdef %}
 {% partialdef share_panel %}

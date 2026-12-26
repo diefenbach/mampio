@@ -498,34 +498,64 @@ def test_a_downloaded_picture_offers_no_choice(client, user, image_server):
     assert not picture_box(client.get(reverse("mampio:recipe-detail", args=[recipe.pk])).content.decode())
 
 
+def picture_notice(html: str) -> str:
+    """Return the HTML of the warning that the picture checkbox names as its description, on one line."""
+    described_by = re.search(r'aria-describedby="([^"]+)"', picture_box(html))
+    assert described_by, "the checkbox has no description"
+    notice = re.search(rf'<div id="{described_by.group(1)}" class="alert alert-warning[^>]*>.*?</div>', html, re.DOTALL)
+    assert notice, "the description is not a warning in the page"
+    return " ".join(notice.group().split())
+
+
+UPLOADED_NOTICE = {
+    "en": "Share the picture only if you are allowed to publish it, for example because you took it yourself. "
+    "Other people's photos are usually protected by copyright.",
+    "de": "Teile das Bild nur, wenn du es veröffentlichen darfst, zum Beispiel weil du es selbst fotografiert hast. "
+    "Fremde Fotos sind meist urheberrechtlich geschützt.",
+}
+GENERATED_NOTICE = {
+    "en": "This picture was generated with AI (Google Gemini). Anyone with the link can see it. It may infringe the "
+    "rights of others, and then you must not publish it. Check it before you share it.",
+    "de": "Dieses Bild wurde mit KI (Google Gemini) erzeugt. Mit dem Link kann es jeder sehen. Es kann Rechte anderer "
+    "verletzen, dann darfst du es nicht veröffentlichen. Prüfe es, bevor du es teilst.",
+}
+PICTURE_POLICY = {
+    "en": '<a href="https://mampio.com/privacy.html#recipe-pictures" target="_blank" rel="noopener">More about generated pictures</a>',
+    "de": '<a href="https://mampio.com/de/datenschutz.html#rezeptbilder" target="_blank" rel="noopener">Mehr über erzeugte Bilder</a>',
+}
+
+
+def notices_before_and_while_sharing(client: Client, recipe: Recipe, language: str) -> list[str]:
+    """Return the picture notice of the dialog before the link is created and while the recipe is shared."""
+    detail_url = reverse("mampio:recipe-detail", args=[recipe.pk])
+    with browser_language(client, language):
+        before = client.get(detail_url).content.decode()
+        client.post(share_url(recipe), {"action": "share", "share_picture": "on"})
+        shared = client.get(detail_url).content.decode()
+    assert "data-share-url" not in before and "data-share-url" in shared
+    return [picture_notice(before), picture_notice(shared)]
+
+
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("language", "notice", "policy"),
-    [
-        ("en", "This picture was generated with AI (Google Gemini).", "https://mampio.com/privacy.html#recipe-pictures"),
-        ("de", "Dieses Bild wurde mit KI (Google Gemini) erzeugt.", "https://mampio.com/de/datenschutz.html#rezeptbilder"),
-    ],
-)
-def test_the_dialog_says_that_a_picture_is_generated(client, user, gemini, language, notice, policy):
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_the_dialog_warns_that_an_uploaded_picture_may_be_protected(client, user, pictured, language):
+    client.force_login(user)
+
+    for notice in notices_before_and_while_sharing(client, pictured, language):
+        assert UPLOADED_NOTICE[language] in notice
+        assert "Google Gemini" not in notice
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_the_dialog_warns_that_a_generated_picture_may_infringe_rights(client, user, gemini, language):
     recipe = generate_recipe_image(user, create_recipe(user, title="Soup").pk)
     client.force_login(user)
-    detail_url = reverse("mampio:recipe-detail", args=[recipe.pk])
 
-    with browser_language(client, language):
-        before = client.get(detail_url)
-        client.post(share_url(recipe), {"action": "share", "share_picture": "on"})
-        shared = client.get(detail_url)
-
-    for response in (before, shared):
-        assert notice in response.content.decode()
-        assert policy in {link.get("href") for link in parse(response).links}
-
-
-@pytest.mark.django_db
-def test_an_uploaded_picture_has_no_ai_notice(client, user, pictured):
-    client.force_login(user)
-
-    assert "Google Gemini" not in client.get(reverse("mampio:recipe-detail", args=[pictured.pk])).content.decode()
+    for notice in notices_before_and_while_sharing(client, recipe, language):
+        assert GENERATED_NOTICE[language] in notice
+        assert PICTURE_POLICY[language] in notice
+        assert UPLOADED_NOTICE[language] not in notice
 
 
 @pytest.mark.django_db
@@ -538,7 +568,7 @@ def test_generating_a_picture_updates_the_open_page_s_share_dialog(client, user,
 
     html = response.content.decode()
     assert re.search(r'<div id="share-panel"[^>]*hx-swap-oob="true"', html)
-    assert picture_box(html) and "Google Gemini" in html
+    assert GENERATED_NOTICE["en"] in picture_notice(html)
 
 
 @pytest.mark.django_db
