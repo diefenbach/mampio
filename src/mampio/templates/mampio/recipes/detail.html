@@ -32,9 +32,17 @@
   {% endwith %}
 </div>
 {% endpartialdef %}
+{% partialdef share_picture_choice %}
+{% comment %}Inside the forms of the share dialog; autocomplete="off" keeps browsers from restoring an old choice on reload.{% endcomment %}
+<div class="form-check mb-3">
+  <input class="form-check-input" type="checkbox" name="share_picture" id="share-picture" autocomplete="off"{% if recipe.share_picture %} checked{% endif %}{% if recipe.image_ai_generated %} aria-describedby="share-picture-ai"{% endif %}>
+  <label class="form-check-label" for="share-picture">{% translate "Share with the picture" %}</label>
+  {% if recipe.image_ai_generated %}<div id="share-picture-ai" class="form-text">{% blocktranslate %}This picture was generated with AI (Google Gemini). If you share it, anyone with the link can see it. <a href="{{ generated_pictures_url }}" target="_blank" rel="noopener">More about generated pictures</a>{% endblocktranslate %}</div>{% endif %}
+</div>
+{% endpartialdef %}
 {% partialdef share_panel %}
 {% comment %}Body of the share dialog; the buttons swap it with HTMX. share.js copies the link or opens the phone's share sheet.{% endcomment %}
-<div id="share-panel" class="modal-body">
+<div id="share-panel" class="modal-body"{% if share_panel_oob %} hx-swap-oob="true"{% endif %}>
   {% if share_url %}
     <p>{% translate "Anyone with this link can see the recipe, without an account. Your name and your other data stay private." %}</p>
     <button type="button" class="btn btn-primary w-100 mb-3" data-share-native data-share-title="{{ recipe.title }}" data-share-text="{% blocktranslate with title=recipe.title %}{{ title }} – a recipe on Mampio{% endblocktranslate %}" hidden>
@@ -55,6 +63,13 @@
         </a></li>
       {% endfor %}
     </ul>
+    {% if can_share_picture %}
+      <form method="post" action="{% url 'mampio:recipe-share' recipe.pk %}" hx-post="{% url 'mampio:recipe-share' recipe.pk %}" hx-trigger="change" hx-sync="this:replace" hx-target="#share-panel" hx-swap="outerHTML" data-share-picture>
+        {% csrf_token %}
+        <input type="hidden" name="action" value="picture">
+        {% partial share_picture_choice %}
+      </form>
+    {% endif %}
     <div class="d-flex flex-wrap gap-2 justify-content-end">
       <form method="post" action="{% url 'mampio:recipe-share' recipe.pk %}" hx-post="{% url 'mampio:recipe-share' recipe.pk %}" hx-target="#share-panel" hx-swap="outerHTML" class="ms-auto">
         {% csrf_token %}
@@ -70,6 +85,7 @@
     <form method="post" action="{% url 'mampio:recipe-share' recipe.pk %}" hx-post="{% url 'mampio:recipe-share' recipe.pk %}" hx-target="#share-panel" hx-swap="outerHTML">
       {% csrf_token %}
       <input type="hidden" name="action" value="share">
+      {% if can_share_picture %}{% partial share_picture_choice %}{% endif %}
       <button class="btn btn-primary">
         <i class="bi bi-link-45deg" aria-hidden="true"></i>
         <span>{% translate "Create link" %}</span>

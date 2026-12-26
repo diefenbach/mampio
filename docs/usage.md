@@ -75,6 +75,8 @@ With a keyboard: on a recipe’s page, **C** (German: **K**) opens the cooking m
 
 A picture that Mampio downloaded from an image URL is not published, because it is usually someone else's photo: the public page and the previews show the Mampio picture instead. Uploaded and AI-generated pictures are shown.
 
+For a recipe with such a picture, the dialog has the box **Share with the picture**. It is checked by default, and you can change it before creating the link and at any time while the recipe is shared; the link stays the same, and Mampio remembers the choice when you stop sharing. Without the picture, the public page and the previews show the Mampio picture. For an AI-generated picture, a notice beside the box says so and links to the privacy policy. Leaving the picture out removes it from the page, but does not lock the picture file: someone who already has the file's own address can still open it, and social networks may keep a preview they loaded earlier.
+
 The dialog shows the link with **Copy link**, a **Share…** button for the phone's share sheet (where the browser offers one), and buttons that open the share pages of Facebook, LinkedIn, X, WhatsApp, Telegram, and Pinterest in a new tab. Previews on these networks show the recipe's title, description, and picture; a recipe without a picture of its own shows the Mampio picture. The share buttons are plain links: the recipe page loads nothing from these networks.
 
 **Stop sharing** in the same dialog removes the link at once: the old link answers "not found", also where it was already posted. **Create link** afterwards makes a new, different link. Changes to the recipe show on its public page right away. Deleting the recipe also ends sharing.

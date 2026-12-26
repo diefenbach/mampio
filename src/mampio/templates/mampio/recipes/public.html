@@ -38,7 +38,7 @@
   </div>
   <div class="position-relative">
     <img class="recipe-picture" src="{% if picture_url %}{{ picture_url }}{% else %}{% static 'mampio/recipe-placeholder.svg' %}{% endif %}" alt="">
-    {% if recipe.image_ai_generated %}<span class="ai-badge badge">{% translate "AI-generated" %}</span>{% endif %}
+    {% if picture_url and recipe.image_ai_generated %}<span class="ai-badge badge">{% translate "AI-generated" %}</span>{% endif %}
   </div>
   {% include "mampio/components/recipe_facts.html" with facts_class="card-body pt-3" %}
 </header>

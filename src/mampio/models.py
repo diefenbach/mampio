@@ -258,6 +258,8 @@ class Recipe(models.Model):
     position = models.PositiveIntegerField(default=0)
     # Set while the owner shares the recipe: the secret part of its public link /r/<token>/.
     share_token = models.CharField(max_length=32, null=True, blank=True, unique=True, editable=False)
+    # Whether the public page shows the picture; services.public_picture_url decides which pictures it may show at all.
+    share_picture = models.BooleanField(default=True, db_default=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

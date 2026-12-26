@@ -1,4 +1,5 @@
 import { copyText } from "./clipboard.js";
+import { requestFailures } from "./mampio.js";
 
 // Recipe page, share dialog: copy the public link, or open the phone's share sheet where the browser has one.
 function linkField(element) {
@@ -29,6 +30,13 @@ document.addEventListener("click", async (event) => {
       await copyLink(native.closest("#share-panel").querySelector("[data-share-copy]"));
   }
 });
+
+// The box "Share with the picture" shows what is stored: a change that was not saved goes back.
+for (const name of requestFailures) {
+  document.addEventListener(name, (event) => {
+    if (event.detail.elt.matches("[data-share-picture]")) event.detail.elt.reset();
+  });
+}
 
 globalThis.htmx?.onLoad((element) => {
   if (!navigator.share) return;
