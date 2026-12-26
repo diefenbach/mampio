@@ -67,8 +67,9 @@ class AccountDeleteView(ServiceErrorsMixin):
     def post(self, request: Request) -> Response:
         """Delete the account and everything in it after the same confirmation as on the web.
 
-        `confirmation` is the current password, or the account's email address when it has no password. A
-        wrong confirmation answers 400 and deletes nothing. `apple_authorization_code` is a fresh code from
+        `confirmation` is the current password, or the account's email address when it has no password.
+        An account without a password whose address is an Apple relay address (`@privaterelay.appleid.com`) can send
+        the word `DELETE` or `LÖSCHEN` instead of the address. A wrong confirmation answers 400 and deletes nothing. `apple_authorization_code` is a fresh code from
         Sign in with Apple, used to revoke Mampio's access there; without a usable one the account is deleted all
         the same.
         """

@@ -125,7 +125,7 @@ The second section, **Keyboard shortcuts**, lists the keys of the recipe page an
 
 Open **Settings** in the user menu and choose **Delete account**. The page lists what is removed for good: shopping lists and their items, articles, departments, recipes with uploaded images, the meal plan, API tokens and MCP access, signed-in apps, and the account itself. The Mampio app offers the same under its settings. It cannot be undone, so export your lists and recipes as JSON first if you want to keep them.
 
-Confirm with your current password. An account without a password (signed up with Google or Apple only) confirms with its email address instead. A wrong confirmation deletes nothing. After deleting, you are logged out and see the login page.
+Confirm with your current password. An account without a password (signed up with Google or Apple only) confirms with its email address instead. If you chose *Hide My Email* when you signed up with Apple and have no password, type the word **DELETE** (in German **LÖSCHEN**), because nobody knows that random address by heart. A wrong confirmation deletes nothing. After deleting, you are logged out and see the login page.
 
 If your account is connected with Apple, Mampio also ends the connection there. When that is not possible, for example because you had signed in with your password, the login page asks you to remove Mampio in the settings of your Apple Account yourself.
 

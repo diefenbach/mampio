@@ -1473,11 +1473,21 @@ msgstr "Konto löschen"
 msgid "Current password"
 msgstr "Aktuelles Passwort"
 
+msgid "Type DELETE to confirm"
+msgstr "Gib zur Bestätigung LÖSCHEN ein"
+
+msgid "Your account has no password, and Apple hides your email address."
+msgstr ""
+"Dein Konto hat kein Passwort, und Apple verbirgt deine E-Mail-Adresse."
+
 msgid "Your email address"
 msgstr "Deine E-Mail-Adresse"
 
 msgid "The password is not correct."
 msgstr "Das Passwort ist nicht korrekt."
+
+msgid "This is not the right word. Type DELETE to confirm."
+msgstr "Das ist nicht das richtige Wort. Gib zur Bestätigung LÖSCHEN ein."
 
 msgid "The email address does not match your account."
 msgstr "Die E-Mail-Adresse passt nicht zu deinem Konto."
