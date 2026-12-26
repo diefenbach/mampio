@@ -29,8 +29,8 @@
             {% for error in form.confirmation.errors %}
               <div class="invalid-feedback">{{ error }}</div>
             {% endfor %}
-            {% if not user.has_usable_password %}
-              <div class="form-text">{% translate "Your account has no password. Type your email address to confirm." %}</div>
+            {% if form.confirmation.help_text %}
+              <div class="form-text">{{ form.confirmation.help_text }}</div>
             {% endif %}
           </div>
           <div class="d-flex gap-2">

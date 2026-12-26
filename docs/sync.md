@@ -146,6 +146,9 @@ Authorization: Bearer mpa_...
 
 HTTP 204 deletes the account and everything in it, exactly like Settings → Delete account on the web, and every token
 of the account stops working. A wrong confirmation answers 400 with `code` `invalid_input` and deletes nothing.
+An account without a password whose address ends in `@privaterelay.appleid.com` (Apple's *Hide My Email*) can also be
+confirmed with the word `DELETE` or `LÖSCHEN`: ask for the word, not for the address, which its owner does not know.
+Spaces around it and upper or lower case do not matter, and both words count in every language.
 This endpoint ignores an `Idempotency-Key`: after a lost response, a retry that answers 401 means the account is gone.
 
 **With Sign in with Apple connected**, Apple requires that Mampio's access is revoked too (ADR 0023). The server needs a
