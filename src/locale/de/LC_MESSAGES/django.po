@@ -1485,6 +1485,13 @@ msgstr "Die E-Mail-Adresse passt nicht zu deinem Konto."
 msgid "Your account has been deleted."
 msgstr "Dein Konto wurde gelöscht."
 
+msgid ""
+"To end the connection with Apple too, remove Mampio in the settings of your "
+"Apple Account under “Sign in with Apple”."
+msgstr ""
+"Damit auch die Verbindung mit Apple endet, entferne Mampio in den "
+"Einstellungen deines Apple Accounts unter „Mit Apple anmelden“."
+
 msgid "Deleting your account removes the following for good:"
 msgstr "Wenn du dein Konto löschst, wird Folgendes endgültig entfernt:"
 

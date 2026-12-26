@@ -10,6 +10,8 @@ from django.shortcuts import redirect, render
 from django.utils.translation import gettext as _
 from django.views import View
 
+from accounts.apple import APPLE_REFRESH_TOKEN_SESSION_KEY
+
 from .authentication import signed_in_user
 from .forms import DeleteAccountForm
 from .services import delete_account
@@ -31,9 +33,16 @@ class AccountDeleteView(LoginRequiredMixin, View):
         form = DeleteAccountForm(request.POST, user=user)
         if not form.is_valid():
             return render(request, self.template_name, {"form": form})
+        apple_refresh_token = request.session.get(APPLE_REFRESH_TOKEN_SESSION_KEY, "")
         logout(request)
-        delete_account(user)
+        apple_done = delete_account(user, apple_refresh_token=apple_refresh_token)
         messages.success(request, _("Your account has been deleted."))
+        if not apple_done:
+            messages.info(
+                request,
+                _("To end the connection with Apple too, remove Mampio in the settings of your Apple Account under "
+                  "“Sign in with Apple”."),
+            )
         return redirect("account_login")
 
 

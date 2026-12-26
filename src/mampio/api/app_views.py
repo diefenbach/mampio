@@ -1,6 +1,7 @@
-"""REST endpoints for the native app: revoking the device's access token, deleting the account, and the change
-feed (docs/sync.md)."""
+"""REST endpoints for the native app: revoking the device's access token, the account and its deletion, and
+the change feed (docs/sync.md)."""
 
+from allauth.socialaccount.models import SocialAccount
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers, status
@@ -35,6 +36,19 @@ class DeviceTokenView(IdempotencyMixin, ServiceErrorsMixin):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class AccountView(ServiceErrorsMixin):
+    """What the app needs to know about the signed-in account before it deletes it."""
+
+    @extend_schema(
+        summary="The account's Apple connection",
+        responses={200: inline_serializer("Account", {"apple_connected": serializers.BooleanField()})},
+    )
+    def get(self, request: Request) -> Response:
+        """Tell whether Sign in with Apple is connected, so the app gets a fresh code for deleting the account."""
+        connected = SocialAccount.objects.filter(user=signed_in_user(request), provider="apple").exists()
+        return Response({"apple_connected": connected})
+
+
 class AccountDeleteView(ServiceErrorsMixin):
     """Delete the signed-in account, as Settings → Delete account does on the web.
 
@@ -44,21 +58,27 @@ class AccountDeleteView(ServiceErrorsMixin):
 
     @extend_schema(
         summary="Delete the account",
-        request=inline_serializer("AccountDeleteRequest", {"confirmation": serializers.CharField()}),
+        request=inline_serializer("AccountDeleteRequest", {
+            "confirmation": serializers.CharField(),
+            "apple_authorization_code": serializers.CharField(required=False),
+        }),
         responses={204: None},
     )
     def post(self, request: Request) -> Response:
         """Delete the account and everything in it after the same confirmation as on the web.
 
         `confirmation` is the current password, or the account's email address when it has no password. A
-        wrong confirmation answers 400 and deletes nothing.
+        wrong confirmation answers 400 and deletes nothing. `apple_authorization_code` is a fresh code from
+        Sign in with Apple, used to revoke Mampio's access there; without a usable one the account is deleted all
+        the same.
         """
         user = signed_in_user(request)
         data = request.data if isinstance(request.data, dict) else {}
         form = DeleteAccountForm({"confirmation": data.get("confirmation", "")}, user=user)
         if not form.is_valid():
             raise ServiceError(form.errors["confirmation"][0], field="confirmation")
-        delete_account(user)
+        code = data.get("apple_authorization_code")
+        delete_account(user, apple_authorization_code=code if isinstance(code, str) else "")
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

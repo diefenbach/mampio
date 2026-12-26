@@ -21,6 +21,7 @@ from sentry_sdk.envelope import Envelope
 from sentry_sdk.transport import Transport
 
 from accounts.models import DeviceToken
+from mampio.tests.test_apple_revocation import apple as apple, connect_apple, delete_on_the_web, unreachable
 from mampio.tests.test_settings import _production_environment
 from project import urls as project_urls
 from mampio.tests.tokens import token_for
@@ -198,3 +199,16 @@ def test_the_report_still_says_what_failed_and_where(sentry, db):
     assert error["request"]["method"] == "POST"
     assert error["request"]["headers"]["User-Agent"] == "Safari"
     assert error["transaction"] == "/fail/"
+
+
+def test_a_failed_apple_revocation_reports_no_apple_token(sentry, client, user, apple):
+    connect_apple(user)
+    apple.failure = unreachable
+
+    delete_on_the_web(client, user, refresh_token="apple-refresh-token")
+
+    assert [error["logentry"]["message"] for error in sentry.errors()] == [
+        "Revoking the Apple tokens of a deleted account failed"
+    ]
+    for secret in ("apple-refresh-token", "eyJ", "apple-1", user.email):
+        assert secret not in sentry.text()
