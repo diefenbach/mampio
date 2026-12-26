@@ -140,12 +140,36 @@ Apple need the same: later than five minutes after signing in, allauth answers 4
 POST /api/v1/account/delete/
 Authorization: Bearer mpa_...
 
-{"confirmation": "<current password, or the account's email address when it has no password>"}
+{"confirmation": "<current password, or the account's email address when it has no password>",
+ "apple_authorization_code": "<optional, see below>"}
 ```
 
 HTTP 204 deletes the account and everything in it, exactly like Settings → Delete account on the web, and every token
 of the account stops working. A wrong confirmation answers 400 with `code` `invalid_input` and deletes nothing.
 This endpoint ignores an `Idempotency-Key`: after a lost response, a retry that answers 401 means the account is gone.
+
+**With Sign in with Apple connected**, Apple requires that Mampio's access is revoked too (ADR 0023). The server needs a
+fresh authorization code for that:
+
+1. When the user opens the deletion, ask whether Apple is connected. This works with the access token alone; allauth's
+   `account/providers` needs the session, which may have expired, and Apple may have been connected on the web. A
+   server without this endpoint answers 404; then delete without a code.
+
+   ```text
+   GET /api/v1/account/
+   Authorization: Bearer mpa_...
+
+   {"apple_connected": true}
+   ```
+
+2. If so, after the user confirmed, run `ASAuthorizationAppleIDProvider().createRequest()` without requested scopes and send
+   the credential's `authorizationCode`, decoded as UTF-8, as `apple_authorization_code`. The user must choose the
+   connected Apple Account: a code of another one revokes nothing.
+3. If the user cancels Apple's dialog or it fails, delete without the field, and tell them that they can remove Mampio
+   in the settings of their [Apple Account](https://support.apple.com/en-us/102571).
+
+A code is valid for five minutes and only once. A wrong confirmation (400) does not use it up. The answer is 204 also when
+Apple refuses or cannot be reached. The server asks Apple before it answers, so wait at least 30 seconds.
 
 ## Reading changes
 

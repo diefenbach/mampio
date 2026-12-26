@@ -127,6 +127,8 @@ Open **Settings** in the user menu and choose **Delete account**. The page lists
 
 Confirm with your current password. An account without a password (signed up with Google or Apple only) confirms with its email address instead. A wrong confirmation deletes nothing. After deleting, you are logged out and see the login page.
 
+If your account is connected with Apple, Mampio also ends the connection there. When that is not possible, for example because you had signed in with your password, the login page asks you to remove Mampio in the settings of your Apple Account yourself.
+
 ## Web application
 
 - Django 6.1 templates and class-based views. HTMX updates items in place. SortableJS is used only for reordering.
