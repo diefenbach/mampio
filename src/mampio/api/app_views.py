@@ -1,6 +1,7 @@
-"""REST endpoints for the native app: revoking the device's access token, deleting the account, and the change
-feed (docs/sync.md)."""
+"""REST endpoints for the native app: revoking the device's access token, the account and its deletion, and
+the change feed (docs/sync.md)."""
 
+from allauth.socialaccount.models import SocialAccount
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import serializers, status
@@ -33,6 +34,19 @@ class DeviceTokenView(IdempotencyMixin, ServiceErrorsMixin):
         """
         revoke_device_token(signed_in_user(request), str(request.auth or ""))
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class AccountView(ServiceErrorsMixin):
+    """What the app needs to know about the signed-in account before it deletes it."""
+
+    @extend_schema(
+        summary="The account's Apple connection",
+        responses={200: inline_serializer("Account", {"apple_connected": serializers.BooleanField()})},
+    )
+    def get(self, request: Request) -> Response:
+        """Tell whether Sign in with Apple is connected, so the app gets a fresh code for deleting the account."""
+        connected = SocialAccount.objects.filter(user=signed_in_user(request), provider="apple").exists()
+        return Response({"apple_connected": connected})
 
 
 class AccountDeleteView(ServiceErrorsMixin):

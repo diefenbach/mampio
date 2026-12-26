@@ -13,7 +13,7 @@ from rest_framework.permissions import AllowAny
 
 API_PREFIX = "/api/v1"
 # The native app's endpoints (docs/sync.md) are no assistant actions: signing out a device, deleting the account, sync.
-_LEFT_OUT_PATH_PARTS = ("/reorder", "/import_json/", "/image/", "/auth/token/", "/account/delete/", "/sync/")
+_LEFT_OUT_PATH_PARTS = ("/reorder", "/import_json/", "/image/", "/auth/token/", "/account/", "/sync/")
 
 Endpoint = tuple[str, str, str, Any]
 
