@@ -44,13 +44,15 @@ def recipe_data(
     absolute_url: Callable[[str], str] = lambda value: value,
     summary: bool = False,
     step_ingredients: Callable[[list[RecipeIngredient], list[RecipeStep]], list[list[StepNeed]]] | None = None,
+    ai_mark: bool = False,
 ) -> dict[str, Any]:
     """Return a recipe as JSON-ready data; without `summary` it includes ingredients and steps.
 
     `absolute_url` turns the stored image's path into a full URL for API and MCP clients. When the
     image URL could not be downloaded in this request, `image_download_error` says why. The REST API and the
     change feed pass `services.step_ingredients`, which adds to each step the `ingredients` it needs; MCP does
-    not, because an assistant reads the text itself.
+    not, because an assistant reads the text itself. They also pass `ai_mark`, which adds `image_ai_generated`, so
+    that the apps can label AI-generated pictures; it is false without a picture.
     """
     picture_url = absolute_url(recipe.image.url) if recipe.image else ""
     data = {
@@ -62,6 +64,8 @@ def recipe_data(
         "position": recipe.position,
         "created_at": recipe.created_at.isoformat(), "updated_at": recipe.updated_at.isoformat(),
     }
+    if ai_mark:
+        data["image_ai_generated"] = bool(recipe.image) and recipe.image_ai_generated
     if recipe.image_download_error:
         data["image_download_error"] = recipe.image_download_error
     if not summary:

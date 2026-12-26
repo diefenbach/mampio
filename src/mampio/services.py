@@ -2024,7 +2024,7 @@ def sync_changes(
             {**presenters.article_data(record), "updated_at": record.updated_at.isoformat()} for record in articles
         ],
         "recipes": [
-            presenters.recipe_data(record, absolute_url=absolute_url, step_ingredients=step_ingredients)
+            presenters.recipe_data(record, absolute_url=absolute_url, step_ingredients=step_ingredients, ai_mark=True)
             for record in recipes
         ],
         "meal_plan_entries": [
