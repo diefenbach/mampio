@@ -10,6 +10,7 @@ import re
 import secrets
 import time
 import unicodedata
+from collections import Counter
 from difflib import SequenceMatcher
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from datetime import date, datetime, timedelta
@@ -2022,7 +2023,10 @@ def sync_changes(
         "articles": [
             {**presenters.article_data(record), "updated_at": record.updated_at.isoformat()} for record in articles
         ],
-        "recipes": [presenters.recipe_data(record, absolute_url=absolute_url) for record in recipes],
+        "recipes": [
+            presenters.recipe_data(record, absolute_url=absolute_url, step_ingredients=step_ingredients)
+            for record in recipes
+        ],
         "meal_plan_entries": [
             {"id": entry.pk, "date": entry.date.isoformat(), "meal": entry.meal, "recipe_id": entry.recipe_id,
              "updated_at": entry.updated_at.isoformat()}
@@ -2302,3 +2306,37 @@ def match_step_ingredients(
                 hits[index] = hits.get(index) or quantity
         matches.append([{"index": index, "quantity": hits[index]} for index in sorted(hits)])
     return matches
+
+
+class StepNeed(TypedDict):
+    """An ingredient shown with a step: its index in the recipe's ingredients and what to show for it.
+
+    `quantity` is "" when neither the step nor the ingredient gives one.
+    """
+
+    index: int
+    quantity: str
+    partly: bool
+
+
+def step_ingredients(ingredients: Sequence[RecipeIngredient], steps: Sequence[RecipeStep]) -> list[list[StepNeed]]:
+    """Per step, the ingredients it mentions, as the web pages and the API show them.
+
+    The quantity is the step's own when its text gives one; otherwise the full quantity, marked as partly used
+    when the ingredient appears in more than one step. "remaining" is in the active language.
+    """
+    matches = match_step_ingredients(
+        [i.name for i in ingredients], [s.text for s in steps], [i.quantity for i in ingredients]
+    )
+    uses = Counter(match["index"] for step in matches for match in step)
+    return [
+        [
+            {
+                "index": match["index"],
+                "quantity": match["quantity"] or ingredients[match["index"]].quantity,
+                "partly": not match["quantity"] and uses[match["index"]] > 1,
+            }
+            for match in step
+        ]
+        for step in matches
+    ]

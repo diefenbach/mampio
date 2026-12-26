@@ -4,7 +4,6 @@ to the planner or a list.
 Every view requires a login and only finds the signed-in user's recipes.
 """
 
-from collections import Counter
 from typing import Any, TypedDict
 from urllib.parse import quote, urlencode
 
@@ -41,9 +40,9 @@ from .services import (
     delete_file_on_commit,
     generate_recipe_image,
     generated_pictures_left,
-    match_step_ingredients,
     public_picture_url,
     recipe_servings,
+    StepNeed,
     scaled_ingredients,
     search_recipes,
     ServiceError,
@@ -52,6 +51,7 @@ from .services import (
     set_owned_recipe_favorite,
     set_share_picture,
     share_recipe,
+    step_ingredients,
     unshare_recipe,
     sync_recipe_image,
     week_start_for,
@@ -299,36 +299,17 @@ class RecipePdfView(UserRecipeMixin, View):
         return response
 
 
-class StepChip(TypedDict):
-    """An ingredient shown with a step: index (to strike it everywhere), the ingredient, and what to show."""
+class StepChip(StepNeed):
+    """What a step needs, with the ingredient itself; the index strikes it everywhere."""
 
-    index: int
     ingredient: RecipeIngredient
-    quantity: str
-    partly: bool
 
 
-def _step_ingredients(ingredients: list[RecipeIngredient], steps: list[RecipeStep]) -> list[list[StepChip]]:
-    """Per step, the ingredients it mentions.
-
-    The quantity is the step's own when its text gives one; otherwise the full quantity, marked as partly used
-    when the ingredient appears in more than one step.
-    """
-    matches = match_step_ingredients(
-        [i.name for i in ingredients], [s.text for s in steps], [i.quantity for i in ingredients]
-    )
-    uses = Counter(match["index"] for step in matches for match in step)
+def _step_chips(ingredients: list[RecipeIngredient], steps: list[RecipeStep]) -> list[list[StepChip]]:
+    """Per step, the ingredients it mentions, ready for the templates."""
     return [
-        [
-            {
-                "index": match["index"],
-                "ingredient": ingredients[match["index"]],
-                "quantity": match["quantity"] or ingredients[match["index"]].quantity,
-                "partly": not match["quantity"] and uses[match["index"]] > 1,
-            }
-            for match in step
-        ]
-        for step in matches
+        [{**need, "ingredient": ingredients[need["index"]]} for need in step]
+        for step in step_ingredients(ingredients, steps)
     ]
 
 
@@ -376,7 +357,7 @@ class RecipeDetailView(UserRecipeMixin, View):
             **_share_context(request, recipe),
             **_generate_picture_context(request, recipe),
             "servings": servings,
-            "step_lines": list(zip(steps, _step_ingredients(ingredients, steps))),
+            "step_lines": list(zip(steps, _step_chips(ingredients, steps))),
             "step_rows": (len(steps) + 1) // 2,
             "ingredients": scaled_ingredients(recipe, servings),
             "add_to_planner_form": (
@@ -544,7 +525,7 @@ class RecipePublicView(View):
             "picture_url": public_picture_url(recipe),
             "servings": recipe.servings,
             "ingredients": scaled_ingredients(recipe, recipe.servings),
-            "step_lines": list(zip(steps, _step_ingredients(ingredients, steps))),
+            "step_lines": list(zip(steps, _step_chips(ingredients, steps))),
             "step_rows": (len(steps) + 1) // 2,
             "share_image": image,
             "page_url": request.build_absolute_uri(),
@@ -570,7 +551,7 @@ class RecipeCookView(UserRecipeMixin, View):
             "recipe": recipe,
             "ingredients": ingredients,
             "steps": steps,
-            "step_cards": list(zip(steps, _step_ingredients(ingredients, steps))),
+            "step_cards": list(zip(steps, _step_chips(ingredients, steps))),
             "step_number": number,
             "step_count": len(steps),
             "previous_step": number - 1 if number > 1 else None,
