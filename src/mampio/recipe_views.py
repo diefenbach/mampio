@@ -6,7 +6,7 @@ Every view requires a login and only finds the signed-in user's recipes.
 
 from collections import Counter
 from typing import Any, TypedDict
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 from django import forms
 from django.conf import settings
@@ -507,6 +507,16 @@ class RecipeShareView(UserRecipeMixin, View):
         return redirect("mampio:recipe-detail", pk=recipe.pk)
 
 
+# The contact address of the website's legal notice, where its terms of use ask to report content.
+REPORT_EMAIL = "kai.diefenbach@mampio.com"
+
+
+def _report_url(page_url: str) -> str:
+    """Return a mailto link that reports the shared recipe at `page_url` to the operator."""
+    # Not urlencode's default quoting: mail programs would show its plus signs instead of spaces.
+    return f"mailto:{REPORT_EMAIL}?" + urlencode({"subject": _("Report recipe"), "body": page_url}, quote_via=quote)
+
+
 class RecipePublicView(View):
     """The public read-only page of a shared recipe, found only by its share token; no login needed.
 
@@ -538,6 +548,7 @@ class RecipePublicView(View):
             "step_rows": (len(steps) + 1) // 2,
             "share_image": image,
             "page_url": request.build_absolute_uri(),
+            "report_url": _report_url(request.build_absolute_uri(request.path)),
         })
 
 

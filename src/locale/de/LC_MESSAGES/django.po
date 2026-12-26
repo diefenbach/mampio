@@ -1811,6 +1811,9 @@ msgstr "Bild mit teilen"
 msgid "This picture was generated with AI (Google Gemini). If you share it, anyone with the link can see it. <a href=\"%(generated_pictures_url)s\" target=\"_blank\" rel=\"noopener\">More about generated pictures</a>"
 msgstr "Dieses Bild wurde mit KI (Google Gemini) erzeugt. Wenn du es mit teilst, kann es jeder mit dem Link sehen. <a href=\"%(generated_pictures_url)s\" target=\"_blank\" rel=\"noopener\">Mehr zu erzeugten Bildern</a>"
 
+msgid "Report recipe"
+msgstr "Rezept melden"
+
 msgid "Anyone with this link can see the recipe, without an account. Your name and your other data stay private."
 msgstr "Jeder mit diesem Link kann das Rezept sehen, auch ohne Konto. Dein Name und deine übrigen Daten bleiben privat."
 

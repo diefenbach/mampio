@@ -2,7 +2,7 @@
 
 import re
 from html.parser import HTMLParser
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import pytest
 from django.contrib.staticfiles import finders
@@ -552,6 +552,26 @@ def test_the_public_page_has_no_ai_mark_without_the_picture(client, user, gemini
 
     assert "AI-generated" not in html
     assert recipe.image.name not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("language", "label"), [("en", "Report recipe"), ("de", "Rezept melden")])
+def test_the_public_page_offers_to_report_the_recipe_by_mail(client, user, recipe, language, label):
+    share_recipe(user, recipe_id=recipe.pk)
+    recipe.refresh_from_db()
+
+    with browser_language(client, language):
+        response = client.get(public_url(recipe))
+
+    assert label in response.content.decode()
+    mails = [link["href"] for link in parse(response).links if link.get("href", "").startswith("mailto:")]
+    assert len(mails) == 1
+    address, query = mails[0].removeprefix("mailto:").split("?", 1)
+    assert address == "kai.diefenbach@mampio.com"  # the address of the website's legal notice
+    fields = dict(field.split("=", 1) for field in query.split("&"))
+    assert unquote(fields["subject"]) == label
+    assert f"http://testserver{public_url(recipe)}" in unquote(fields["body"])
+    assert "+" not in query  # mail programs show a plus as a plus, not as a space
 
 
 @pytest.mark.django_db(transaction=True)

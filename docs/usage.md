@@ -81,6 +81,8 @@ The dialog shows the link with **Copy link**, a **Share…** button for the phon
 
 **Stop sharing** in the same dialog removes the link at once: the old link answers "not found", also where it was already posted. **Create link** afterwards makes a new, different link. Changes to the recipe show on its public page right away. Deleting the recipe also ends sharing.
 
+**Report recipe** at the end of the public page opens an email to the operator of Mampio with the address of the page, so that visitors can report abuse.
+
 ## Editing
 
 The editors (a recipe, a shopping list, articles, departments) and the pages for a new recipe or list share their actions. From 992 px they are a side bar beside the form that stays in view while you scroll: **Save** (**Create** on the pages for a new recipe or list), the editor's add buttons (such as **Ingredient** and **Step**), and in the recipe and list editors **Delete**. Below 992 px, a bar with **Discard** and **Save** slides in at the bottom of the screen once you change something; **Delete** then sits below the form.
