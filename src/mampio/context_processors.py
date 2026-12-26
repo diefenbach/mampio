@@ -13,6 +13,7 @@ LEGAL_URLS = {
         "roadmap_url": "https://mampio.com/de/roadmap.html",
         "imprint_url": "https://mampio.com/de/impressum.html",
         "privacy_url": "https://mampio.com/de/datenschutz.html",
+        "generated_pictures_url": "https://mampio.com/de/datenschutz.html#rezeptbilder",
         "terms_url": "https://mampio.com/de/nutzungsbedingungen.html",
         "claude_guide_url": "https://mampio.com/de/hilfe/claude.html",
     },
@@ -21,6 +22,7 @@ LEGAL_URLS = {
         "roadmap_url": "https://mampio.com/roadmap.html",
         "imprint_url": "https://mampio.com/imprint.html",
         "privacy_url": "https://mampio.com/privacy.html",
+        "generated_pictures_url": "https://mampio.com/privacy.html#recipe-pictures",
         "terms_url": "https://mampio.com/terms.html",
         "claude_guide_url": "https://mampio.com/help/claude.html",
     },
@@ -30,8 +32,8 @@ FEEDBACK_URL = "https://github.com/diefenbach/mampio/issues/new/choose"
 
 
 def legal_links(request: HttpRequest) -> dict[str, str]:
-    """Return `help_url`, `roadmap_url`, `imprint_url`, `privacy_url`, `terms_url` and `claude_guide_url` on
-    mampio.com for the active language, and `feedback_url`."""
+    """Return `help_url`, `roadmap_url`, `imprint_url`, `privacy_url`, `generated_pictures_url` (its section on AI
+    pictures), `terms_url` and `claude_guide_url` on mampio.com for the active language, and `feedback_url`."""
     return {**LEGAL_URLS.get(get_language() or "", LEGAL_URLS["en"]), "feedback_url": FEEDBACK_URL}
 
 

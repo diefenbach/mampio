@@ -645,12 +645,25 @@ def set_owned_recipe_favorite(
     return recipe
 
 
-def share_recipe(user: User, *, recipe_id: int) -> Recipe:
-    """Give one of the user's recipes a public read-only link; an already shared recipe keeps its link."""
+def share_recipe(user: User, *, recipe_id: int, share_picture: bool | None = None) -> Recipe:
+    """Give one of the user's recipes a public read-only link; an already shared recipe keeps its link.
+
+    `share_picture` says whether the public page shows the recipe's picture; None keeps the current choice.
+    """
+    if share_picture is not None:
+        set_share_picture(user, recipe_id=recipe_id, share_picture=share_picture)
     recipe = owned_recipe(user, recipe_id=recipe_id)
     if not recipe.share_token:
         recipe.share_token = secrets.token_urlsafe(16)
         recipe.save(update_fields=["share_token"])
+    return recipe
+
+
+def set_share_picture(user: User, *, recipe_id: int, share_picture: bool) -> Recipe:
+    """Choose whether the public page of the user's recipe shows its picture; neither starts nor stops sharing."""
+    recipe = owned_recipe(user, recipe_id=recipe_id)
+    recipe.share_picture = share_picture
+    recipe.save(update_fields=["share_picture"])
     return recipe
 
 
@@ -1080,13 +1093,22 @@ def sync_recipe_image(recipe: Recipe, *, previous_url: str, uploaded: bool = Fal
     transaction.on_commit(lambda: download_recipe_image(recipe))
 
 
-def public_picture_url(recipe: Recipe) -> str:
-    """Return the URL of the picture for the recipe's public page, or "" for none.
+def can_share_picture(recipe: Recipe) -> bool:
+    """Return whether the recipe has a picture that its public page may show.
 
-    A picture downloaded from an image URL is left out: it is usually someone else's photo, which the user
+    A picture downloaded from an image URL may not be shown: it is usually someone else's photo, which the user
     may keep for themselves but not publish.
     """
-    return "" if _is_downloaded_image(recipe.image.name or "") else recipe.picture_url
+    return bool(recipe.image) and not _is_downloaded_image(recipe.image.name or "")
+
+
+def public_picture_url(recipe: Recipe) -> str:
+    """Return the URL of the picture for the recipe's public page, or "" for none or when the owner left it out.
+
+    Leaving it out only keeps the address off the page: the media files are served without a permission check, so
+    whoever already has the file's address (random, but seen on the page before) can still open it.
+    """
+    return recipe.picture_url if recipe.share_picture and can_share_picture(recipe) else ""
 
 
 def check_image_size(size: int, *, limit: int = MAX_IMAGE_BYTES) -> None:

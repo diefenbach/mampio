@@ -2,11 +2,13 @@
 
 import re
 from html.parser import HTMLParser
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import pytest
 from django.contrib.staticfiles import finders
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
 from django.test import Client
 from django.urls import reverse
 from PIL import Image
@@ -396,3 +398,225 @@ def test_sharing_is_translated_into_german(client, user, recipe):
     assert "Link kopieren" in detail
     assert "Koche mit Mampio" in public
     assert "Zutaten" in public
+
+
+@pytest.fixture
+def pictured(user, recipe):
+    """A recipe with an uploaded picture."""
+    recipe.image = SimpleUploadedFile("mac.png", b"not checked here", content_type="image/png")
+    recipe.save(update_fields=["image"])
+    return recipe
+
+
+def picture_box(html: str) -> str:
+    """Return the tag of the checkbox "Share with the picture", or "" when it is not offered."""
+    found = re.search(r'<input[^>]*name="share_picture"[^>]*>', html)
+    return found.group() if found else ""
+
+
+@pytest.mark.django_db
+def test_the_picture_is_left_out_when_the_box_is_unchecked_on_creating_the_link(client, user, pictured):
+    client.force_login(user)
+    detail_url = reverse("mampio:recipe-detail", args=[pictured.pk])
+    assert " checked" in picture_box(client.get(detail_url).content.decode())
+
+    client.post(share_url(pictured), {"action": "share"})  # browsers send nothing for an unchecked box
+
+    pictured.refresh_from_db()
+    public = client.get(public_url(pictured))
+    html = public.content.decode()
+    assert pictured.image.name not in html
+    assert "mampio/recipe-placeholder.svg" in html
+    meta = parse(public).meta
+    assert meta["og:image"] == meta["twitter:image"] == "http://testserver/static/mampio/share-image.png"
+    assert meta["og:image:width"] == "1200"
+    # The owner still sees the picture, but no share link (Pinterest) carries it.
+    owner = client.get(detail_url).content.decode()
+    assert owner.count(pictured.image.name) == 1
+    assert picture_box(owner) and " checked" not in picture_box(owner)
+
+
+@pytest.mark.django_db
+def test_changing_the_picture_choice_keeps_the_link(client, user, pictured):
+    client.force_login(user)
+    client.post(share_url(pictured), {"action": "share", "share_picture": "on"})
+    pictured.refresh_from_db()
+    token = pictured.share_token
+    assert pictured.image.name in client.get(public_url(pictured)).content.decode()
+
+    for choice, shown in [({}, False), ({"share_picture": "on"}, True)]:
+        response = client.post(
+            share_url(pictured), {"action": "picture", **choice}, headers={"HX-Request": "true"}
+        )
+
+        panel = response.content.decode()
+        assert f"http://testserver/r/{token}/" in panel
+        assert (" checked" in picture_box(panel)) is shown
+        assert (pictured.image.name in client.get(f"/r/{token}/").content.decode()) is shown
+
+
+@pytest.mark.django_db
+def test_changing_the_picture_choice_does_not_share_the_recipe(client, user, pictured):
+    """For example from a tab that still shows the link after sharing was stopped in another one."""
+    client.force_login(user)
+
+    client.post(share_url(pictured), {"action": "picture", "share_picture": "on"})
+
+    pictured.refresh_from_db()
+    assert pictured.share_token is None
+
+
+@pytest.mark.django_db
+def test_another_user_cannot_change_the_picture_choice(client, user, other_user, pictured):
+    share_recipe(user, recipe_id=pictured.pk)
+    pictured.refresh_from_db()
+    client.force_login(other_user)
+
+    assert client.post(share_url(pictured), {"action": "picture"}).status_code == 404
+    assert pictured.image.name in client.get(public_url(pictured)).content.decode()
+
+
+@pytest.mark.django_db
+def test_a_recipe_shared_without_a_picture_shows_one_added_later(client, user, recipe):
+    client.force_login(user)
+    assert not picture_box(client.get(reverse("mampio:recipe-detail", args=[recipe.pk])).content.decode())
+    client.post(share_url(recipe), {"action": "share"})  # no picture yet, so no choice was offered
+    recipe.refresh_from_db()
+
+    recipe.image = SimpleUploadedFile("mac.png", b"not checked here", content_type="image/png")
+    recipe.save(update_fields=["image"])
+
+    assert recipe.image.name in client.get(public_url(recipe)).content.decode()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_downloaded_picture_offers_no_choice(client, user, image_server):
+    """It is never published, so a box "Share with the picture" would promise something untrue."""
+    recipe = create_recipe(user, title="Soup", image_url="https://example.com/soup.jpg")
+    client.force_login(user)
+
+    assert not picture_box(client.get(reverse("mampio:recipe-detail", args=[recipe.pk])).content.decode())
+
+
+def picture_notice(html: str) -> str:
+    """Return the HTML of the warning that the picture checkbox names as its description, on one line."""
+    described_by = re.search(r'aria-describedby="([^"]+)"', picture_box(html))
+    assert described_by, "the checkbox has no description"
+    notice = re.search(rf'<div id="{described_by.group(1)}" class="alert alert-warning[^>]*>.*?</div>', html, re.DOTALL)
+    assert notice, "the description is not a warning in the page"
+    return " ".join(notice.group().split())
+
+
+UPLOADED_NOTICE = {
+    "en": "Share the picture only if you are allowed to publish it, for example because you took it yourself. "
+    "Other people's photos are usually protected by copyright.",
+    "de": "Teile das Bild nur, wenn du es veröffentlichen darfst, zum Beispiel weil du es selbst fotografiert hast. "
+    "Fremde Fotos sind meist urheberrechtlich geschützt.",
+}
+GENERATED_NOTICE = {
+    "en": "This picture was generated with AI (Google Gemini). Anyone with the link can see it. It may infringe the "
+    "rights of others, and then you must not publish it. Check it before you share it.",
+    "de": "Dieses Bild wurde mit KI (Google Gemini) erzeugt. Mit dem Link kann es jeder sehen. Es kann Rechte anderer "
+    "verletzen, dann darfst du es nicht veröffentlichen. Prüfe es, bevor du es teilst.",
+}
+PICTURE_POLICY = {
+    "en": '<a href="https://mampio.com/privacy.html#recipe-pictures" target="_blank" rel="noopener">More about generated pictures</a>',
+    "de": '<a href="https://mampio.com/de/datenschutz.html#rezeptbilder" target="_blank" rel="noopener">Mehr über erzeugte Bilder</a>',
+}
+
+
+def notices_before_and_while_sharing(client: Client, recipe: Recipe, language: str) -> list[str]:
+    """Return the picture notice of the dialog before the link is created and while the recipe is shared."""
+    detail_url = reverse("mampio:recipe-detail", args=[recipe.pk])
+    with browser_language(client, language):
+        before = client.get(detail_url).content.decode()
+        client.post(share_url(recipe), {"action": "share", "share_picture": "on"})
+        shared = client.get(detail_url).content.decode()
+    assert "data-share-url" not in before and "data-share-url" in shared
+    return [picture_notice(before), picture_notice(shared)]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_the_dialog_warns_that_an_uploaded_picture_may_be_protected(client, user, pictured, language):
+    client.force_login(user)
+
+    for notice in notices_before_and_while_sharing(client, pictured, language):
+        assert UPLOADED_NOTICE[language] in notice
+        assert "Google Gemini" not in notice
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_the_dialog_warns_that_a_generated_picture_may_infringe_rights(client, user, gemini, language):
+    recipe = generate_recipe_image(user, create_recipe(user, title="Soup").pk)
+    client.force_login(user)
+
+    for notice in notices_before_and_while_sharing(client, recipe, language):
+        assert GENERATED_NOTICE[language] in notice
+        assert PICTURE_POLICY[language] in notice
+        assert UPLOADED_NOTICE[language] not in notice
+
+
+@pytest.mark.django_db
+def test_generating_a_picture_updates_the_open_page_s_share_dialog(client, user, recipe, gemini):
+    client.force_login(user)
+
+    response = client.post(
+        reverse("mampio:recipe-generate-picture", args=[recipe.pk]), headers={"HX-Request": "true"}
+    )
+
+    html = response.content.decode()
+    assert re.search(r'<div id="share-panel"[^>]*hx-swap-oob="true"', html)
+    assert GENERATED_NOTICE["en"] in picture_notice(html)
+
+
+@pytest.mark.django_db
+def test_the_public_page_has_no_ai_mark_without_the_picture(client, user, gemini):
+    recipe = generate_recipe_image(user, create_recipe(user, title="Soup").pk)
+    client.force_login(user)
+    client.post(share_url(recipe), {"action": "share"})
+    recipe.refresh_from_db()
+
+    html = client.get(public_url(recipe)).content.decode()
+
+    assert "AI-generated" not in html
+    assert recipe.image.name not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("language", "label"), [("en", "Report recipe"), ("de", "Rezept melden")])
+def test_the_public_page_offers_to_report_the_recipe_by_mail(client, user, recipe, language, label):
+    share_recipe(user, recipe_id=recipe.pk)
+    recipe.refresh_from_db()
+
+    with browser_language(client, language):
+        response = client.get(public_url(recipe))
+
+    assert label in response.content.decode()
+    mails = [link["href"] for link in parse(response).links if link.get("href", "").startswith("mailto:")]
+    assert len(mails) == 1
+    address, query = mails[0].removeprefix("mailto:").split("?", 1)
+    assert address == "kai.diefenbach@mampio.com"  # the address of the website's legal notice
+    fields = dict(field.split("=", 1) for field in query.split("&"))
+    assert unquote(fields["subject"]) == label
+    assert f"http://testserver{public_url(recipe)}" in unquote(fields["body"])
+    assert "+" not in query  # mail programs show a plus as a plus, not as a space
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_migration_keeps_the_picture_of_shared_recipes(user):
+    """Rows written before the migration, and by the old code while it is being deployed, share their picture."""
+    before, after = [("shopping", "0010_renumber_recipe_lines")], [("shopping", "0011_recipe_share_picture")]
+    executor = MigrationExecutor(connection)
+    executor.migrate(before)
+    try:
+        old_recipe = executor.loader.project_state(before).apps.get_model("shopping", "Recipe")
+        first = old_recipe.objects.create(user_id=user.pk, title="Soup", share_token="a" * 22)
+        executor = MigrationExecutor(connection)
+        executor.migrate(after)
+        second = old_recipe.objects.create(user_id=user.pk, title="Stew", share_token="b" * 22)
+        assert set(Recipe.objects.filter(pk__in=[first.pk, second.pk]).values_list("share_picture", flat=True)) == {True}
+    finally:
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())

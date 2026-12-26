@@ -1811,6 +1811,21 @@ msgstr "Nicht mehr teilen"
 msgid "Create link"
 msgstr "Link erstellen"
 
+msgid "Share with the picture"
+msgstr "Bild mit teilen"
+
+msgid "This picture was generated with AI (Google Gemini). Anyone with the link can see it. It may infringe the rights of others, and then you must not publish it. Check it before you share it."
+msgstr "Dieses Bild wurde mit KI (Google Gemini) erzeugt. Mit dem Link kann es jeder sehen. Es kann Rechte anderer verletzen, dann darfst du es nicht veröffentlichen. Prüfe es, bevor du es teilst."
+
+msgid "More about generated pictures"
+msgstr "Mehr über erzeugte Bilder"
+
+msgid "Share the picture only if you are allowed to publish it, for example because you took it yourself. Other people's photos are usually protected by copyright."
+msgstr "Teile das Bild nur, wenn du es veröffentlichen darfst, zum Beispiel weil du es selbst fotografiert hast. Fremde Fotos sind meist urheberrechtlich geschützt."
+
+msgid "Report recipe"
+msgstr "Rezept melden"
+
 msgid "Anyone with this link can see the recipe, without an account. Your name and your other data stay private."
 msgstr "Jeder mit diesem Link kann das Rezept sehen, auch ohne Konto. Dein Name und deine übrigen Daten bleiben privat."
 

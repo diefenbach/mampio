@@ -6,7 +6,7 @@ Every view requires a login and only finds the signed-in user's recipes.
 
 from collections import Counter
 from typing import Any, TypedDict
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 from django import forms
 from django.conf import settings
@@ -34,6 +34,7 @@ from .recipe_pdf import build_recipe_pdf
 from .views import save_form_fields
 from .workload import count_shared_page
 from .services import (
+    can_share_picture,
     check_new_recipe,
     check_recipe_lines_total,
     copy_recipe_to_list,
@@ -49,6 +50,7 @@ from .services import (
     reorder_recipes,
     set_meal_plan_recipe,
     set_owned_recipe_favorite,
+    set_share_picture,
     share_recipe,
     unshare_recipe,
     sync_recipe_image,
@@ -428,13 +430,14 @@ def _share_links(request: HttpRequest, recipe: Recipe, share_url: str) -> list[S
 
 
 def _share_context(request: HttpRequest, recipe: Recipe) -> dict[str, object]:
-    """Return the context of the share panel: the recipe and, while shared, its absolute public link and the
-    share pages of the social networks.
+    """Return the context of the share panel: the recipe, whether it has a picture to share and, while shared, its
+    absolute public link and the share pages of the social networks.
     """
+    context: dict[str, object] = {"recipe": recipe, "can_share_picture": can_share_picture(recipe)}
     if not recipe.share_token:
-        return {"recipe": recipe, "share_url": "", "share_links": []}
+        return {**context, "share_url": "", "share_links": []}
     share_url = request.build_absolute_uri(reverse("recipe-public", args=[recipe.share_token]))
-    return {"recipe": recipe, "share_url": share_url, "share_links": _share_links(request, recipe, share_url)}
+    return {**context, "share_url": share_url, "share_links": _share_links(request, recipe, share_url)}
 
 
 def _generate_picture_context(request: HttpRequest, recipe: Recipe) -> dict[str, object]:
@@ -449,8 +452,8 @@ def _generate_picture_context(request: HttpRequest, recipe: Recipe) -> dict[str,
 class RecipeGeneratePictureView(UserRecipeMixin, View):
     """Generate an AI picture for an owned recipe.
 
-    An HTMX request gets the re-rendered picture, with the reason when it failed; a plain form post goes
-    back to the recipe page.
+    An HTMX request gets the re-rendered picture, with the reason when it failed, and the share panel, which
+    offers to share the new picture; a plain form post goes back to the recipe page.
     """
 
     def post(self, request: HttpRequest, pk: int) -> HttpResponse:
@@ -462,26 +465,39 @@ class RecipeGeneratePictureView(UserRecipeMixin, View):
         except ServiceError as error:
             error_message = str(error)
         if request.headers.get("HX-Request") == "true":
-            return render(request, "mampio/recipes/detail.html#picture", {
-                "recipe": recipe, **_generate_picture_context(request, recipe), "picture_error": error_message,
-            })
+            context = {
+                **_share_context(request, recipe), **_generate_picture_context(request, recipe),
+                "picture_error": error_message, "share_panel_oob": True,
+            }
+            return HttpResponse(
+                render_to_string("mampio/recipes/detail.html#picture", context, request)
+                + render_to_string("mampio/recipes/detail.html#share_panel", context, request)
+            )
         if error_message:
             messages.error(request, error_message)
         return redirect("mampio:recipe-detail", pk=recipe.pk)
 
 
 class RecipeShareView(UserRecipeMixin, View):
-    """Start (`action=share`) or stop (`action=unshare`) sharing an owned recipe through a public link.
+    """Start (`action=share`) or stop (`action=unshare`) sharing an owned recipe through a public link, or change
+    whether the public page shows its picture (`action=picture`).
 
+    `share_picture` is the checkbox for the picture; it counts only when the recipe has a picture to share.
     An HTMX request gets the re-rendered share panel; a plain form post goes back to the recipe page.
     """
 
     def post(self, request: HttpRequest, pk: int) -> HttpResponse:
-        """Share or unshare the recipe; other recipes than the user's answer 404, other actions 400."""
+        """Change the sharing of the recipe; other recipes than the user's answer 404, other actions 400."""
         recipe = get_object_or_404(self.get_queryset(), pk=pk)
         action = request.POST.get("action")
+        share_picture = "share_picture" in request.POST
         if action == "share":
-            recipe = share_recipe(signed_in_user(request), recipe_id=recipe.pk)
+            recipe = share_recipe(
+                signed_in_user(request), recipe_id=recipe.pk,
+                share_picture=share_picture if can_share_picture(recipe) else None,
+            )
+        elif action == "picture":
+            recipe = set_share_picture(signed_in_user(request), recipe_id=recipe.pk, share_picture=share_picture)
         elif action == "unshare":
             recipe = unshare_recipe(signed_in_user(request), recipe_id=recipe.pk)
         else:
@@ -489,6 +505,16 @@ class RecipeShareView(UserRecipeMixin, View):
         if request.headers.get("HX-Request") == "true":
             return render(request, "mampio/recipes/detail.html#share_panel", _share_context(request, recipe))
         return redirect("mampio:recipe-detail", pk=recipe.pk)
+
+
+# The contact address of the website's legal notice, where its terms of use ask to report content.
+REPORT_EMAIL = "kai.diefenbach@mampio.com"
+
+
+def _report_url(page_url: str) -> str:
+    """Return a mailto link that reports the shared recipe at `page_url` to the operator."""
+    # Not urlencode's default quoting: mail programs would show its plus signs instead of spaces.
+    return f"mailto:{REPORT_EMAIL}?" + urlencode({"subject": _("Report recipe"), "body": page_url}, quote_via=quote)
 
 
 class RecipePublicView(View):
@@ -522,6 +548,7 @@ class RecipePublicView(View):
             "step_rows": (len(steps) + 1) // 2,
             "share_image": image,
             "page_url": request.build_absolute_uri(),
+            "report_url": _report_url(request.build_absolute_uri(request.path)),
         })
 
 
