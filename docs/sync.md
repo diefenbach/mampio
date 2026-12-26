@@ -208,7 +208,8 @@ and the deletions since then, and `"full": false`.
      "carbohydrates": null, "fiber": null, "fat": null, "preparation_minutes": 20, "servings": 2, "position": 1,
      "created_at": "2026-12-01T10:00:00+00:00", "updated_at": "2026-12-17T19:00:00+00:00",
      "ingredients": [{"id": 9, "name": "Flour", "quantity": "200 g", "position": 1}],
-     "steps": [{"id": 4, "text": "Mix everything.", "position": 1}]}
+     "steps": [{"id": 4, "text": "Mix the flour with the milk.", "position": 1,
+                "ingredients": [{"index": 0, "quantity": "200 g", "partly": false}]}]}
   ],
   "meal_plan_entries": [
     {"id": 8, "date": "2026-12-19", "meal": "dinner", "recipe_id": 5, "updated_at": "2026-12-17T18:00:00+00:00"}
@@ -226,6 +227,12 @@ Rules:
 - **Records are whole.** Each record has all its fields; replace the local copy. A recipe always comes with all its
   ingredients and steps: a change to one ingredient or step changes the recipe. Shopping lists come without their
   items; items are their own records and name their list in `list_id`.
+- **Steps name their ingredients.** Each step's `ingredients` lists what the step needs, as the web cooking mode
+  shows it: `index` is the 0-based position in the recipe's own `ingredients`, in the order of the response (look the
+  name up there); `quantity` is ready to show and may be `""`; `partly` is true when the step gives no quantity and
+  other steps use the ingredient too. `[]` means that the step names none. The server works this out from the texts:
+  do not do it in the app, and never send the field. Where a step uses the rest of an ingredient, `quantity` is a word in
+  the language of the request (`remaining`, `Rest`).
 - **Records may repeat.** The server returns a little more than strictly needed (everything changed in the minute
   before the cursor) so that no change is ever missed. Applying a record twice must do no harm; compare
   `updated_at` and keep the newer copy.
@@ -241,6 +248,12 @@ Rules:
 - **Pictures are URLs.** `picture_url` is absolute or `""`. Download pictures only for the recipes the app keeps
   offline (favourites, recently opened); a changed `updated_at` may mean a changed picture.
 - There is no paging: one response carries all changes. A first sync of a large account can be a few megabytes.
+
+**Fetching everything again.** The app may drop its cursor at any time and sync without `since`. It has to do that once when
+it starts to use a field that it did not store before: a new field does not change `updated_at`, so recipes that are
+already on the device do not come again on their own. The same holds for texts in the request's language (a department's
+`label`, the word for the rest in a step's `quantity`) after the user changed the language. In a full sync, take every
+record of the response, also when its `updated_at` is the same as in the local copy.
 
 **Expired cursors.** Tombstones are kept for **90 days**. A cursor older than that, or one the server cannot read,
 answers HTTP 410 with `code` `cursor_expired` (or 400 `invalid_cursor` for a malformed one): sync again without
