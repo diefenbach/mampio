@@ -10,7 +10,7 @@ from rest_framework.response import Response
 
 from mampio.authentication import signed_in_user
 from mampio.errors import ServiceError
-from mampio.forms import DeleteAccountForm
+from mampio.forms import DeleteAccountForm, delete_confirmation
 from mampio.services import (
     CursorExpiredError,
     delete_account,
@@ -40,13 +40,19 @@ class AccountView(ServiceErrorsMixin):
     """What the app needs to know about the signed-in account before it deletes it."""
 
     @extend_schema(
-        summary="The account's Apple connection",
-        responses={200: inline_serializer("Account", {"apple_connected": serializers.BooleanField()})},
+        summary="What deleting the account needs",
+        responses={200: inline_serializer("Account", {
+            "apple_connected": serializers.BooleanField(),
+            "delete_confirmation": serializers.ChoiceField(choices=["password", "email", "word"]),
+        })},
     )
     def get(self, request: Request) -> Response:
-        """Tell whether Sign in with Apple is connected, so the app gets a fresh code for deleting the account."""
-        connected = SocialAccount.objects.filter(user=signed_in_user(request), provider="apple").exists()
-        return Response({"apple_connected": connected})
+        """Tell whether Sign in with Apple is connected, so the app gets a fresh code for deleting the account, and
+        what confirms the deletion: the password, the email address or the word (`DELETE` or `LÖSCHEN`).
+        """
+        user = signed_in_user(request)
+        connected = SocialAccount.objects.filter(user=user, provider="apple").exists()
+        return Response({"apple_connected": connected, "delete_confirmation": delete_confirmation(user)})
 
 
 class AccountDeleteView(ServiceErrorsMixin):

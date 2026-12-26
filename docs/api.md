@@ -50,7 +50,9 @@ All collections accept `q`, `limit` and `offset`. Search is case-insensitive and
 
 ## Shared input and update contract
 
-REST and MCP use the same business validation and record projections. Requests accept only writable fields: unknown fields and attempts to submit read-only metadata are rejected. Names and titles cannot consist only of whitespace; supplied ingredients and steps cannot contain blank names/text. Invalid input leaves existing records and their children unchanged.
+REST and MCP use the same business validation and record projections (with one exception, the `ingredients` of recipe steps, below). Requests accept only writable fields: unknown fields and attempts to submit read-only metadata are rejected. Names and titles cannot consist only of whitespace; supplied ingredients and steps cannot contain blank names/text. Invalid input leaves existing records and their children unchanged.
+
+In REST responses, each step of a recipe also has the read-only field `ingredients`: the ingredients its text names, as the web cooking mode shows them, for example `[{"index": 0, "quantity": "2 EL", "partly": false}]`. `index` is the 0-based position in the recipe's `ingredients`; `quantity` is the one the step gives, else the ingredient's full quantity, else `""`; `partly` is true when the step gives no quantity and other steps use the ingredient too. For "den restlichen Oregano" the quantity is the word `remaining` in the language of the request. Like `id`, the field cannot be sent back: leave it out of `steps` when you write. MCP results and the JSON export do not have it.
 
 Recipe descriptions are limited to 5,000 characters, names/titles to 255, ingredient quantities to 100, step text to 2,000, and image URLs to 500. Nutrition (`calories`, `protein`, `carbohydrates`, `fiber`, `fat`, each for the whole dish) and preparation time accept whole numbers from 0 to 2,147,483,647 or explicit null; booleans and fractional values are rejected. Checked and favorite states require JSON booleans.
 

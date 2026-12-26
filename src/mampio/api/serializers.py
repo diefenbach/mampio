@@ -16,7 +16,7 @@ from mampio.validation import (
 )
 from mampio.models import Article, Department, MealPlanEntry, Recipe, RecipeIngredient, RecipeStep, ShoppingItem, ShoppingList
 from mampio.services import (
-    DepartmentResolutionError, create_recipe, create_shopping_list, resolve_department,
+    DepartmentResolutionError, create_recipe, create_shopping_list, resolve_department, step_ingredients,
     update_owned_article, update_owned_department, update_owned_shopping_item,
     update_owned_shopping_list, update_owned_recipe,
 )
@@ -367,16 +367,29 @@ class RecipeIngredientSerializer(CompleteChildSerializer):
         }
 
 
+class StepIngredientSerializer(StrictSerializer):
+    """An ingredient a step mentions, as the web cooking mode shows it."""
+
+    index = serializers.IntegerField(help_text="0-based position in the recipe's `ingredients`.")
+    quantity = serializers.CharField(
+        allow_blank=True, help_text="The quantity the step gives, else the ingredient's full quantity, else empty."
+    )
+    partly = serializers.BooleanField(
+        help_text="True when the step gives no quantity and other steps use the ingredient too."
+    )
+
+
 class RecipeStepSerializer(CompleteChildSerializer):
     """One preparation step for the API."""
 
     required_replacement_field = "text"
 
     text = serializers.CharField(max_length=STEP_LIMIT)
+    ingredients = StepIngredientSerializer(many=True, read_only=True)
 
     class Meta:
         model = RecipeStep
-        fields = ("id", "text", "position")
+        fields = ("id", "text", "position", "ingredients")
         read_only_fields = ("id",)
         extra_kwargs = {"position": {"required": False}}
 
@@ -443,7 +456,10 @@ class RecipeSerializer(BoundedLinesMixin, StrictUpdateSerializer):
         """Return the recipe in the shared JSON shape with an absolute picture URL; summary omits
         ingredients and steps.
         """
-        return recipe_data(instance, absolute_url=self._absolute, summary=self.context.get("summary", False))
+        return recipe_data(
+            instance, absolute_url=self._absolute, summary=self.context.get("summary", False),
+            step_ingredients=step_ingredients,
+        )
 
     def update(self, instance, validated_data):
         """Update the recipe through the shared service."""

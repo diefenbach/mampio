@@ -1,5 +1,15 @@
 """Canonical public record shapes shared by REST and MCP."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
+
+from .models import Recipe, RecipeIngredient, RecipeStep
+
+if TYPE_CHECKING:
+    from .services import StepNeed  # services imports this module
+
 
 def article_data(article):
     """Return an article as JSON-ready data with its department code."""
@@ -28,11 +38,19 @@ def shopping_list_data(shopping_list, *, summary=False):
     return data
 
 
-def recipe_data(recipe, *, absolute_url=lambda value: value, summary=False):
+def recipe_data(
+    recipe: Recipe,
+    *,
+    absolute_url: Callable[[str], str] = lambda value: value,
+    summary: bool = False,
+    step_ingredients: Callable[[list[RecipeIngredient], list[RecipeStep]], list[list[StepNeed]]] | None = None,
+) -> dict[str, Any]:
     """Return a recipe as JSON-ready data; without `summary` it includes ingredients and steps.
 
     `absolute_url` turns the stored image's path into a full URL for API and MCP clients. When the
-    image URL could not be downloaded in this request, `image_download_error` says why.
+    image URL could not be downloaded in this request, `image_download_error` says why. The REST API and the
+    change feed pass `services.step_ingredients`, which adds to each step the `ingredients` it needs; MCP does
+    not, because an assistant reads the text itself.
     """
     picture_url = absolute_url(recipe.image.url) if recipe.image else ""
     data = {
@@ -47,8 +65,11 @@ def recipe_data(recipe, *, absolute_url=lambda value: value, summary=False):
     if recipe.image_download_error:
         data["image_download_error"] = recipe.image_download_error
     if not summary:
+        ingredients, steps = list(recipe.ingredients.all()), list(recipe.steps.all())
         data["ingredients"] = [{"id": line.pk, "name": line.name, "quantity": line.quantity,
-                                "position": line.position} for line in recipe.ingredients.all()]
-        data["steps"] = [{"id": line.pk, "text": line.text, "position": line.position}
-                         for line in recipe.steps.all()]
+                                "position": line.position} for line in ingredients]
+        data["steps"] = [{"id": line.pk, "text": line.text, "position": line.position} for line in steps]
+        if step_ingredients is not None:
+            for step, needed in zip(data["steps"], step_ingredients(ingredients, steps)):
+                step["ingredients"] = needed
     return data
