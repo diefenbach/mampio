@@ -69,6 +69,27 @@ def test_the_detail_the_list_and_the_change_feed_name_the_ingredients_of_each_st
     assert needed(synced) == NEEDED
 
 
+@pytest.mark.parametrize(
+    ("quantity", "shown"),
+    [("nach Geschmack", ""), ("etwas", ""), ("optional", ""), ("½", "½"), ("½ Bund", "½ Bund"), ("ca. 3 EL", "ca. 3 EL")],
+)
+def test_a_partly_used_ingredient_gives_its_full_quantity_only_when_that_has_a_number(api, user, quantity, shown):
+    recipe = create_recipe(
+        user,
+        title="Salat",
+        ingredients=[{"name": "Petersilie", "quantity": quantity}],
+        steps=["Petersilie hacken.", "Mit 1 EL Petersilie bestreuen.", "Petersilie dazu reichen."],
+    )
+    partly = [{"index": 0, "quantity": shown, "partly": True}]
+    own = [{"index": 0, "quantity": "1 EL", "partly": False}]
+
+    detail = api.get(f"/api/v1/recipes/{recipe.pk}/").json()
+    [synced] = api.get(SYNC_URL).json()["recipes"]
+
+    assert needed(detail) == [partly, own, partly]
+    assert needed(synced) == [partly, own, partly]
+
+
 def test_created_changed_and_imported_recipes_answer_with_the_ingredients_of_each_step(api):
     body = {"title": "Gyros-Pfanne", "ingredients": INGREDIENTS, "steps": [{"text": text} for text in STEPS]}
 

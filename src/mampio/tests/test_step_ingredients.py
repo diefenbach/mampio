@@ -235,11 +235,12 @@ def test_cooking_mode_in_german_translates_the_labels_and_the_rest(client, user,
     ]
 
 
-def test_a_partly_used_ingredient_without_a_quantity_shows_only_its_name(client, user):
+@pytest.mark.parametrize("quantity", ["", "nach Geschmack", "etwas", "optional"])
+def test_a_partly_used_ingredient_without_a_number_shows_only_its_name(client, user, quantity):
     recipe = create_recipe(
         user,
         title="Salat",
-        ingredients=[{"name": "Olivenöl", "quantity": ""}],
+        ingredients=[{"name": "Olivenöl", "quantity": quantity}],
         steps=["Olivenöl erhitzen.", "Mit Olivenöl beträufeln."],
     )
     client.force_login(user)
@@ -247,6 +248,20 @@ def test_a_partly_used_ingredient_without_a_quantity_shows_only_its_name(client,
     html = client.get(reverse("mampio:recipe-cook", args=[recipe.pk])).content.decode()
 
     assert cook_cards(html) == [[("0", ["Olivenöl"])], [("0", ["Olivenöl"])]]
+
+
+def test_a_word_quantity_stays_when_only_one_step_uses_the_ingredient(client, user):
+    recipe = create_recipe(
+        user,
+        title="Salat",
+        ingredients=[{"name": "Olivenöl", "quantity": "nach Geschmack"}],
+        steps=["Mit Olivenöl beträufeln."],
+    )
+    client.force_login(user)
+
+    html = client.get(reverse("mampio:recipe-cook", args=[recipe.pk])).content.decode()
+
+    assert cook_cards(html) == [[("0", ["nach", "Geschmack", "Olivenöl"])]]
 
 
 def test_cooking_mode_shows_only_the_same_named_ingredient_each_step_means(client, user):
