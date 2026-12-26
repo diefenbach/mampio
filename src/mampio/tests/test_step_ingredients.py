@@ -216,7 +216,7 @@ def test_cooking_mode_shows_what_each_step_needs_with_the_steps_own_quantity(cli
     assert cook_cards(html) == [
         [("0", ["400", "g", "Seitan"]), ("1", ["1", "TL", "Oregano,", "getrocknet"]), ("3", ["1", "TL", "Paprikapulver,", "edelsüß"])],
         [("2", ["1", "Paprika,", "rot"])],
-        [("0", ["400", "g", "Seitan", "partly"]), ("1", ["remaining", "Oregano,", "getrocknet"]), ("2", ["1", "Paprika,", "rot", "partly"])],
+        [("0", ["Seitan", "of", "400", "g"]), ("1", ["remaining", "Oregano,", "getrocknet"]), ("2", ["Paprika,", "rot", "of", "1"])],
     ]
 
 
@@ -229,10 +229,24 @@ def test_cooking_mode_in_german_translates_the_labels_and_the_rest(client, user,
     assert html.count("Du brauchst") == 3
     last = cook_cards(html)[2]
     assert last == [
-        ("0", ["400", "g", "Seitan", "teilweise"]),
+        ("0", ["Seitan", "von", "400", "g"]),
         ("1", ["Rest", "Oregano,", "getrocknet"]),
-        ("2", ["1", "Paprika,", "rot", "teilweise"]),
+        ("2", ["Paprika,", "rot", "von", "1"]),
     ]
+
+
+def test_a_partly_used_ingredient_without_a_quantity_shows_only_its_name(client, user):
+    recipe = create_recipe(
+        user,
+        title="Salat",
+        ingredients=[{"name": "Olivenöl", "quantity": ""}],
+        steps=["Olivenöl erhitzen.", "Mit Olivenöl beträufeln."],
+    )
+    client.force_login(user)
+
+    html = client.get(reverse("mampio:recipe-cook", args=[recipe.pk])).content.decode()
+
+    assert cook_cards(html) == [[("0", ["Olivenöl"])], [("0", ["Olivenöl"])]]
 
 
 def test_cooking_mode_shows_only_the_same_named_ingredient_each_step_means(client, user):

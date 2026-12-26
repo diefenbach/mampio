@@ -59,9 +59,9 @@
                   <ul>
                     {% for chip in needed %}
                       <li><button type="button" class="cook-needed-chip" data-cook-ingredient="{{ chip.index }}" aria-pressed="false">
-                        {% if chip.quantity %}<span class="cook-ingredient-quantity">{{ chip.quantity }}</span>{% endif %}
+                        {% if chip.quantity and not chip.partly %}<span class="cook-ingredient-quantity">{{ chip.quantity }}</span>{% endif %}
                         <span>{{ chip.ingredient.name }}</span>
-                        {% if chip.partly %}<small class="cook-needed-partly">{% translate "partly" %}</small>{% endif %}
+                        {% if chip.quantity and chip.partly %}<small class="cook-needed-partly">{% blocktranslate with quantity=chip.quantity %}of {{ quantity }}{% endblocktranslate %}</small>{% endif %}
                       </button></li>
                     {% endfor %}
                   </ul>
