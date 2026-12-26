@@ -2270,12 +2270,6 @@ msgstr "Verbindung zu %(provider)s entfernen? Du kannst dich dann nicht mehr dam
 msgid "Connect an account"
 msgstr "Konto verbinden"
 
-msgid "Sign in faster with Face ID?"
-msgstr "Schneller anmelden mit Face ID?"
-
-msgid "Dismiss"
-msgstr "Ausblenden"
-
 msgid "passkey hint dismissed"
 msgstr "Passkey-Hinweis ausgeblendet"
 
