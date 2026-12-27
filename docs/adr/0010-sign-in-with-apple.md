@@ -1,6 +1,7 @@
 # 0010. Sign in with Apple next to Google
 
-**Status:** Accepted, 2026-12-17
+**Status:** Accepted, 2026-12-17. Partly superseded by [0025](0025-no-names-from-google-and-apple.md): Apple is no
+longer asked for the name.
 
 ## Context
 
