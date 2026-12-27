@@ -4,8 +4,13 @@ authenticated user's records.
 Writes go through mampio.services, so the API and MCP share their rules and error codes.
 """
 
+from collections.abc import Sequence
+from contextlib import ExitStack
 from typing import Any
 
+from django.db.models import prefetch_related_objects
+from django.http import HttpRequest
+from django.http.response import HttpResponseBase
 from django.utils.translation import gettext as _
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
@@ -15,6 +20,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from accounts.models import User
 from mampio.authentication import signed_in_user
 from mampio.errors import ObjectNotFoundError, ServiceError, TooManyRequestsError
 from mampio.models import Article, Department, Recipe, ShoppingItem, ShoppingList
@@ -47,9 +53,10 @@ from mampio.services import (
     query_owned_shopping_lists,
     query_owned_shopping_items,
     query_owned_articles,
+    recipe_text_size,
 )
 from mampio.validation import check_import_size
-from mampio.workload import count_user_work
+from mampio.workload import LARGE_READ_TEXT, count_user_work, large_read_slot
 from .idempotency import IdempotencyMixin
 from .serializers import (
     DepartmentSerializer,
@@ -126,6 +133,30 @@ class ServiceErrorsMixin(APIView):
         else:
             response.data = {"code": "invalid_input", "errors": response.data}
         return response
+
+
+class LargeReadMixin(APIView):
+    """Lets a view answer only one large read of recipes at a time per container (docs/adr/0024)."""
+
+    _large_read: ExitStack
+    _holds_slot = False
+
+    def dispatch(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponseBase:
+        """Answer the request and free the slot afterwards, whatever happened."""
+        with ExitStack() as self._large_read:
+            response = super().dispatch(request, *args, **kwargs)
+            if self._holds_slot and isinstance(response, Response):
+                response.render()  # Django would do it after dispatch, and megabytes of JSON are part of the work.
+            return response
+
+    def limit_large_read(self, text_size: int) -> None:
+        """Take the slot until the response is rendered when `text_size` (services.recipe_text_size) is large.
+
+        Call it before reading the recipes' lines. Raises TooManyRequestsError when another large read runs.
+        """
+        if text_size > LARGE_READ_TEXT:
+            self._large_read.enter_context(large_read_slot())
+            self._holds_slot = True
 
 
 @extend_schema_view(
@@ -344,7 +375,7 @@ class ShoppingListViewSet(IdempotencyMixin, ServiceErrorsMixin, viewsets.ModelVi
     reorder_steps=extend_schema(summary="Reorder a recipe's steps"),
     import_json=extend_schema(summary="Import recipes"),
 )
-class RecipeViewSet(IdempotencyMixin, ServiceErrorsMixin, viewsets.ModelViewSet):
+class RecipeViewSet(IdempotencyMixin, LargeReadMixin, ServiceErrorsMixin, viewsets.ModelViewSet):
     """Recipes of the authenticated user, including reorder and JSON import."""
 
     serializer_class = RecipeSerializer
@@ -352,9 +383,17 @@ class RecipeViewSet(IdempotencyMixin, ServiceErrorsMixin, viewsets.ModelViewSet)
     @extend_schema(parameters=[RecipeListQuerySerializer], responses=RecipeSerializer(many=True))
     def list(self, request):
         """Return one page of recipes, filtered by ?q= and ?is_favorite=; ?summary=true omits
-        ingredients and steps.
+        ingredients and steps. Answers 429 when the page is large and another large read runs.
         """
-        return _collection_response(self, request, RecipeListQuerySerializer, query_owned_recipes)
+        return _collection_response(self, request, RecipeListQuerySerializer, self._recipe_page)
+
+    def _recipe_page(self, user: User, *, summary: bool = False, **selection: Any) -> Sequence[Recipe]:
+        """Find the page's recipes first, and read their ingredients and steps once their size is known."""
+        recipes = list(query_owned_recipes(user, summary=True, **selection))
+        if not summary:
+            self.limit_large_read(recipe_text_size(recipes))
+            prefetch_related_objects(recipes, "ingredients", "steps")
+        return recipes
 
     def get_queryset(self):
         """Return the user's recipes with ingredients and steps."""
@@ -435,9 +474,12 @@ class RecipeViewSet(IdempotencyMixin, ServiceErrorsMixin, viewsets.ModelViewSet)
     @action(detail=False, methods=["post"], url_path="reorder")
     def reorder_recipes(self, request):
         """Set the order of the user's recipes; `recipe_ids` must be exactly the user's recipes.
+
+        The answer has every recipe, so it counts as a large read when they are large; a 429 changes nothing.
         """
         selection = ReorderRecipesSerializer(data=request.data)
         selection.is_valid(raise_exception=True)
+        self.limit_large_read(recipe_text_size(self.get_queryset()))
         reorder_recipes(request.user, selection.validated_data["recipe_ids"])
         return Response(self.get_serializer(self.get_queryset(), many=True).data)
 

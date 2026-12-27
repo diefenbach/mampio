@@ -1,4 +1,4 @@
-"""Bound the expensive work: how often one client may start it, and how many pictures are processed at a time.
+"""Bound the expensive work: how often one client may start it, and how many pictures or large reads run at a time.
 
 Production runs a few single-request gunicorn workers, so a handful of slow requests can take the whole site down.
 The rates are in `REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]` and count per process, like those of the API.
@@ -7,7 +7,7 @@ The rates are in `REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]` and count per proces
 import fcntl
 import time
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from math import ceil
 from pathlib import Path
 from typing import Literal
@@ -24,6 +24,10 @@ from .errors import TooManyRequestsError
 # Must stay below the number of gunicorn workers (3 in production), so that slow image servers or Gemini never hold
 # all of them. It also bounds the memory: a decoded picture takes up to about 200 MB.
 PICTURE_SLOTS = 2
+# Characters of recipe text (steps and ingredient names) from which a read is large. Finding each step's ingredients
+# takes most of the time of a full read, and it grows with this number: 0.25 to 0.6 seconds of CPU per million on a
+# developer's Mac. Far above normal use: 150 recipes with six steps of 200 characters have about 200,000 (ADR 0024).
+LARGE_READ_TEXT = 1_000_000
 _SLOT_POLL = 0.05
 
 
@@ -70,16 +74,17 @@ def count_shared_page(request: HttpRequest) -> None:
 
 
 @contextmanager
-def picture_slot(*, wait: float = 0) -> Iterator[None]:
-    """Hold one of the few slots for downloading, decoding or generating a picture.
+def _slot(name: str, count: int, *, wait: float, busy: str) -> Iterator[None]:
+    """Hold one of `count` slots called `name`; TooManyRequestsError with the message `busy` when none gets free
+    within `wait` seconds.
 
     The slots are file locks, so all workers of a container share them, and the slot of a killed worker is free at
-    once. Raises TooManyRequestsError when none gets free within `wait` seconds. Do not nest.
+    once.
     """
     deadline = time.monotonic() + wait
     while True:
-        for number in range(PICTURE_SLOTS):
-            with open(Path(settings.PICTURE_SLOTS_DIR) / f"mampio-picture-{number}.lock", "w") as lock:
+        for number in range(count):
+            with open(Path(settings.PICTURE_SLOTS_DIR) / f"mampio-{name}-{number}.lock", "w") as lock:
                 try:
                     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 except BlockingIOError:
@@ -87,7 +92,27 @@ def picture_slot(*, wait: float = 0) -> Iterator[None]:
                 yield
                 return
         if time.monotonic() >= deadline:
-            raise TooManyRequestsError(
-                _("The server is busy with other pictures. Please try again in a moment."), retry_after=10
-            )
+            raise TooManyRequestsError(busy, retry_after=10)
         time.sleep(_SLOT_POLL)
+
+
+def picture_slot(*, wait: float = 0) -> AbstractContextManager[None]:
+    """Hold one of the few slots for downloading, decoding or generating a picture.
+
+    Raises TooManyRequestsError when none gets free within `wait` seconds. Do not nest.
+    """
+    return _slot(
+        "picture", PICTURE_SLOTS, wait=wait,
+        busy=_("The server is busy with other pictures. Please try again in a moment."),
+    )
+
+
+def large_read_slot() -> AbstractContextManager[None]:
+    """Hold the only slot for a read of more than LARGE_READ_TEXT characters of recipe text.
+
+    Raises TooManyRequestsError at once when another large read runs: a request that waits would hold a worker too.
+    """
+    return _slot(
+        "large-read", 1, wait=0,
+        busy=_("The server is busy with another large request. Please try again in a moment."),
+    )
