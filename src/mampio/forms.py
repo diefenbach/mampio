@@ -800,3 +800,14 @@ class PlannedMealsForm(forms.Form):
         widget=forms.CheckboxSelectMultiple,
         error_messages={"required": _("Choose at least one meal.")},
     )
+
+
+class NameForm(forms.Form):
+    """Enter the optional name in the settings; an empty one is valid and deletes the stored name."""
+
+    name = forms.CharField(
+        label=_("Name"),
+        required=False,
+        max_length=150,  # as the column User.first_name
+        help_text=_("Optional. It is shown in the menu instead of your email address. Only you and the operator of Mampio see it."),
+    )

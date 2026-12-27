@@ -153,6 +153,24 @@
           <a href="{% url 'account_set_password' %}">{% translate "Set password" %}</a>
         {% endif %}
       </p>
+      {% partialdef name_form inline %}
+      <form class="mb-3" id="settings-name" method="post" action="{% url 'mampio:settings-name' %}" hx-post="{% url 'mampio:settings-name' %}" hx-swap="outerHTML" novalidate>
+        {% csrf_token %}
+        {% with field=name_form.name %}
+        <label class="form-label small mb-1" for="settings-name-field">{{ field.label }}</label>
+        <div class="d-flex gap-2">
+          <input class="form-control form-control-sm{% if field.errors %} is-invalid{% endif %}" id="settings-name-field" type="text" name="name" value="{{ field.value|default_if_none:'' }}" maxlength="{{ field.field.max_length }}" autocomplete="name" aria-describedby="settings-name-hint{% if field.errors %} settings-name-error{% endif %}"{% if field.errors %} aria-invalid="true"{% endif %}>
+          <button class="btn btn-sm btn-outline-secondary" id="settings-name-save" type="submit">{% translate "Save" %}</button>
+        </div>
+        <div class="form-text" id="settings-name-hint">{{ field.help_text }}</div>
+        <div class="settings-status small" aria-live="polite">
+          {% if field.errors %}<span class="text-danger" id="settings-name-error"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> {{ field.errors|join:" " }}</span>{% endif %}
+          {% if name_saved %}<span class="text-success"><i class="bi bi-check2" aria-hidden="true"></i> {% translate "Saved" %}</span>{% endif %}
+        </div>
+        {% endwith %}
+      </form>
+      {% if update_menu %}{% include "mampio/components/account_button.html" with oob=True %}{% endif %}
+      {% endpartialdef %}
       <div class="settings-actions">
         <form method="post" action="{% url 'account_logout' %}" data-logout>
           {% csrf_token %}

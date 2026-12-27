@@ -1,0 +1,7 @@
+{% comment %}The button that opens the account menu, with the user's name or else the email address. With `oob` it
+replaces the one on the page, after the name was saved without a reload.{% endcomment %}
+{% firstof user.get_full_name user.get_username as account_label %}
+<button class="btn btn-sm btn-outline-secondary dropdown-toggle" id="account-menu-button" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ account_label }}"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <i class="bi bi-person" aria-hidden="true"></i>
+  <span class="d-none {% if user.get_full_name %}d-lg-inline-block text-truncate align-bottom account-name{% else %}d-lg-inline{% endif %}">{{ account_label }}</span>
+</button>

@@ -2572,3 +2572,6 @@ msgid "Too many requests. Please try again in %(count)d minute."
 msgid_plural "Too many requests. Please try again in %(count)d minutes."
 msgstr[0] "Zu viele Anfragen. Bitte versuch es in %(count)d Minute noch einmal."
 msgstr[1] "Zu viele Anfragen. Bitte versuch es in %(count)d Minuten noch einmal."
+
+msgid "Optional. It is shown in the menu instead of your email address. Only you and the operator of Mampio see it."
+msgstr "Freiwillig. Er steht im Menü statt deiner E-Mail-Adresse. Nur du und der Betreiber von Mampio sehen ihn."
