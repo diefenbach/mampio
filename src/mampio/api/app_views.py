@@ -17,10 +17,11 @@ from mampio.services import (
     parse_sync_cursor,
     revoke_device_token,
     sync_changes,
+    sync_text_size,
 )
 
 from .idempotency import IdempotencyMixin
-from .views import ServiceErrorsMixin
+from .views import LargeReadMixin, ServiceErrorsMixin
 
 
 class DeviceTokenView(IdempotencyMixin, ServiceErrorsMixin):
@@ -89,7 +90,7 @@ class AccountDeleteView(ServiceErrorsMixin):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class SyncChangesView(IdempotencyMixin, ServiceErrorsMixin):
+class SyncChangesView(IdempotencyMixin, LargeReadMixin, ServiceErrorsMixin):
     """The app's change feed (docs/sync.md)."""
 
     @extend_schema(
@@ -102,11 +103,13 @@ class SyncChangesView(IdempotencyMixin, ServiceErrorsMixin):
         """Return the user's records changed since `since` and the deletions since; everything without it.
 
         An unreadable cursor answers 400 `invalid_cursor`, one older than the tombstones 410 `cursor_expired`.
+        Many changed recipes make a large read: 429 with `Retry-After` while another one runs.
         """
         user = signed_in_user(request)
         since = request.query_params.get("since")
         try:
             moment = None if since is None else parse_sync_cursor(since)
+            self.limit_large_read(sync_text_size(user, moment))
             data = sync_changes(user, moment, absolute_url=request.build_absolute_uri)
         except CursorExpiredError as error:
             return Response({"code": error.code, "detail": str(error)}, status=status.HTTP_410_GONE)

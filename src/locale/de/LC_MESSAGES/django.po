@@ -2558,6 +2558,9 @@ msgstr "Das Bild wurde nicht heruntergeladen, weil der Import zu viele Bilder ha
 msgid "The server is busy with other pictures. Please try again in a moment."
 msgstr "Der Server ist gerade mit anderen Bildern beschäftigt. Bitte versuch es gleich noch einmal."
 
+msgid "The server is busy with another large request. Please try again in a moment."
+msgstr "Der Server ist gerade mit einer anderen großen Anfrage beschäftigt. Bitte versuch es gleich noch einmal."
+
 #, python-format
 msgid "Too many requests. Please try again in %(count)d second."
 msgid_plural "Too many requests. Please try again in %(count)d seconds."

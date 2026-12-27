@@ -26,7 +26,8 @@ from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
 from django.db.models.fields.files import FieldFile
-from django.db.models import CharField, Exists, F, Manager, Max, Model, OuterRef, Q, QuerySet
+from django.db.models import CharField, Exists, F, Manager, Max, Model, OuterRef, Q, QuerySet, Sum
+from django.db.models.functions import Length
 from django.utils import timezone
 from django.utils.text import slugify
 from django.utils.translation import gettext as _, override
@@ -1988,6 +1989,33 @@ def _changed_since(queryset: QuerySet, threshold: datetime | None) -> QuerySet:
     return queryset if threshold is None else queryset.filter(updated_at__gte=threshold)
 
 
+def _sync_threshold(since: datetime | None) -> datetime | None:
+    """Return from when on changed records belong in the feed; raises CursorExpiredError for too old a cursor."""
+    if since is None:
+        return None
+    if since < timezone.now() - TOMBSTONE_RETENTION:
+        raise CursorExpiredError(_("The sync cursor has expired. Sync everything again."), field="since")
+    return since - SYNC_OVERLAP
+
+
+def recipe_text_size(recipes: QuerySet[Recipe] | Sequence[Recipe]) -> int:
+    """Return how many characters the steps and ingredient names of the recipes have, without reading them.
+
+    Finding the ingredients of the steps takes time in proportion to it (see workload.LARGE_READ_TEXT).
+    """
+    steps = RecipeStep.objects.filter(recipe__in=recipes).aggregate(size=Sum(Length("text")))["size"]
+    names = RecipeIngredient.objects.filter(recipe__in=recipes).aggregate(size=Sum(Length("name")))["size"]
+    return (steps or 0) + (names or 0)
+
+
+def sync_text_size(user: User, since: datetime | None) -> int:
+    """Return the `recipe_text_size` of the recipes that `sync_changes` would return.
+
+    Raises CursorExpiredError as sync_changes does.
+    """
+    return recipe_text_size(_changed_since(user.recipes.all(), _sync_threshold(since)))
+
+
 def sync_changes(
     user: User, since: datetime | None, *, absolute_url: Callable[[str], str] = lambda value: value
 ) -> SyncChangesData:
@@ -1997,11 +2025,8 @@ def sync_changes(
     that. `absolute_url` turns stored image paths into full URLs.
     """
     now = timezone.now()
-    oldest = now - TOMBSTONE_RETENTION
-    if since is not None and since < oldest:
-        raise CursorExpiredError(_("The sync cursor has expired. Sync everything again."), field="since")
-    user.tombstones.filter(deleted_at__lt=oldest).delete()
-    threshold = None if since is None else since - SYNC_OVERLAP
+    threshold = _sync_threshold(since)
+    user.tombstones.filter(deleted_at__lt=now - TOMBSTONE_RETENTION).delete()
     lists = _changed_since(user.shopping_lists.all(), threshold)
     items = _changed_since(
         ShoppingItem.objects.filter(shopping_list__user=user).select_related("department"), threshold

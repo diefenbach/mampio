@@ -269,6 +269,13 @@ record of the response, also when its `updated_at` is the same as in the local c
 response has the field: a server that does not send it yet has not said that its value is false or empty.
 `image_ai_generated` is such a field: until the app has read it for a recipe, the mark is unknown.
 
+**One large read at a time.** A response with very many recipes, more than about a million characters of steps and
+ingredient names, takes the server several seconds. It answers only one such request at a time, for all users
+together. While one runs, another gets HTTP 429 with `code` `too_many_requests` and `Retry-After` (10 seconds): keep the
+local copy, the queued writes and the cursor, and send the same request again after that time, also when no write is
+queued. This can happen to a sync without `since`, to one with an old `since`, and to `GET /api/v1/recipes/`. A
+smaller read is never refused for this reason, nor is a sync with a recent `since` that brings few recipes.
+
 **Expired cursors.** Tombstones are kept for **90 days**. A cursor older than that, or one the server cannot read,
 answers HTTP 410 with `code` `cursor_expired` (or 400 `invalid_cursor` for a malformed one): sync again without
 `since`, which returns `"full": true`.
@@ -358,6 +365,7 @@ The server keeps no versions; it applies writes in the order they arrive.
 | 410 | `cursor_expired` | The cursor is older than 90 days | Sync without `since` |
 | 422 | `idempotency_key_reused` | The key was used for another request | Bug in the client; drop the write |
 | 429 | — | Rate limit (120 requests per minute, 5,000 per day per user) | Wait `Retry-After` seconds |
+| 429 | `too_many_requests` | The server is busy with work of this kind, such as another large read (see "Reading changes"), or a limit on expensive work is reached | Wait `Retry-After` seconds, then send the same request again |
 | 5xx | — | Server error | Retry later with the same key |
 
 ## Versioning
