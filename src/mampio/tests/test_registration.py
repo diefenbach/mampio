@@ -16,7 +16,7 @@ from mampio.tests.language import browser_language
 GOOGLE_PROVIDERS = {
     "google": {
         "APPS": [{"client_id": "google-client-id", "secret": "google-secret", "key": ""}],
-        "SCOPE": ["profile", "email"],
+        "SCOPE": ["openid", "email"],
     }
 }
 
@@ -30,7 +30,7 @@ APPLE_PROVIDERS = {
                 "settings": {"certificate_key": "not-used-because-the-token-endpoint-is-mocked"},
             }
         ],
-        "SCOPE": ["name", "email"],
+        "SCOPE": ["email"],
     }
 }
 APPLE_ENVIRONMENT = {

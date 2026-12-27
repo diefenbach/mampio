@@ -166,7 +166,7 @@ def google_provider_from_environment():
                 {"client_id": client_id, "secret": secret, "key": ""},
                 *native_app_from_environment("GOOGLE_APP_CLIENT_ID"),
             ],
-            "SCOPE": ["profile", "email"],
+            "SCOPE": ["openid", "email"],
             "AUTH_PARAMS": {"prompt": "select_account"},
         }
     }
@@ -197,7 +197,7 @@ def apple_provider_from_environment() -> dict[str, dict[str, object]]:
                 },
                 *native_app_from_environment("APPLE_APP_CLIENT_ID"),
             ],
-            "SCOPE": ["name", "email"],
+            "SCOPE": ["email"],
         }
     }
 
