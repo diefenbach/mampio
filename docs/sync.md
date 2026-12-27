@@ -104,7 +104,8 @@ X-Device-Name: Anna's iPhone
 {"email": "<address from the ID token>", "at_least_18": true}
 ```
 
-The `provider/token` request of a first Apple sign-in may also send `"user": {"name": {...}}` as allauth documents, to store the name.
+Mampio does not store the user's name: do not ask Apple for it (`requestedScopes` without `.fullName`), and do not
+send it; the server ignores a `user` field in these requests.
 
 ### Passkeys
 
