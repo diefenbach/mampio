@@ -93,6 +93,7 @@ FORMS: dict[str, Callable[[Records], dict]] = {
     "mampio:recipe-reorder": lambda victim: {"recipe_ids": [victim.recipe.pk]},
     "mampio:settings": lambda victim: {"meals": "lunch"},
     "mampio:settings-api-token": lambda victim: {"action": "create"},
+    "mampio:settings-name": lambda victim: {"name": "forged"},
 }
 NOTHING_TO_FORGE = {
     "mampio:export-json": "writes nothing", "mampio:passkey-create": "needs a credential made for the session",

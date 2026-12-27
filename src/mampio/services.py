@@ -1680,6 +1680,15 @@ def set_planned_meals(user: User, meals: Collection[str]) -> None:
     user.save(update_fields=["planned_meals"])
 
 
+def set_name(user: User, name: str) -> None:
+    """Store the name the user entered as one text; an empty one deletes it.
+
+    It goes in `first_name`. `last_name` is emptied: only accounts from before ADR 0025 have one, from Google or Apple.
+    """
+    user.first_name, user.last_name = name, ""
+    user.save(update_fields=["first_name", "last_name"])
+
+
 def meal_plan_entries_for_week(user: User, week_start: date, meals: Collection[str]) -> list[MealPlanEntry]:
     """Return the week's planned entries of the given meals that have a recipe, by date and meal of the day."""
     entries = MealPlanEntry.objects.filter(

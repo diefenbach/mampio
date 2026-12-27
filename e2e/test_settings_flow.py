@@ -101,3 +101,29 @@ def test_cards_in_a_row_are_equally_tall_with_their_actions_at_the_bottom(authen
         assert boxes[0]["x"] < boxes[1]["x"]
         bottoms = [_box(card.locator(".settings-actions")) for card in cards]
         assert round(bottoms[0]["y"] + bottoms[0]["height"]) == round(bottoms[1]["y"] + bottoms[1]["height"])
+
+
+def test_name_is_saved_in_place_and_deleted_again(authenticated_page, live_server, user):
+    page = authenticated_page
+    page.goto(f"{live_server.url}/settings/")
+    account = page.locator("#settings-account")
+    name = account.get_by_label("Name", exact=True)
+    saved = account.get_by_text("Saved", exact=True)
+    expect(name).to_have_value("")
+
+    name.fill("  Anna Ünal ")
+    name.press("Enter")
+    expect(saved).to_be_visible()
+    # The field shows what is stored, and the rest of the page stays.
+    expect(name).to_have_value("Anna Ünal")
+    expect(page).to_have_url(f"{live_server.url}/settings/")
+    expect(account.get_by_role("link", name="Delete account")).to_be_visible()
+    page.reload()
+    expect(name).to_have_value("Anna Ünal")
+    expect(saved).to_have_count(0)
+
+    name.fill("")
+    account.get_by_role("button", name="Save", exact=True).click()
+    expect(saved).to_be_visible()
+    user.refresh_from_db()
+    assert user.get_full_name() == ""

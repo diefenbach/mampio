@@ -20,13 +20,14 @@ from django.views.generic import TemplateView
 from accounts.models import User
 
 from .authentication import signed_in_user
-from .forms import PlannedMealsForm
+from .forms import NameForm, PlannedMealsForm
 from .errors import ObjectNotFoundError
 from .services import (
     api_token,
     create_api_token,
     planned_meals,
     revoke_api_token,
+    set_name,
     set_planned_meals,
     sign_out_device,
 )
@@ -61,13 +62,25 @@ class SettingsView(LoginRequiredMixin, View):
 
 
 def settings_context(
-    request: HttpRequest, user: User, *, saved: bool = False, errors: ErrorList | None = None, new_token: str = ""
+    request: HttpRequest,
+    user: User,
+    *,
+    saved: bool = False,
+    errors: ErrorList | None = None,
+    new_token: str = "",
+    name_form: NameForm | None = None,
+    name_saved: bool = False,
 ) -> dict[str, Any]:
-    """Everything the whole settings page shows; `new_token` is a personal token created by this very request."""
+    """Everything the whole settings page shows; `new_token` is a personal token created by this very request.
+
+    `name_form` is a submitted name with its errors; without one the field shows the stored name.
+    """
     return {
         "meals_form": PlannedMealsForm(initial={"meals": planned_meals(user)}),
         "meals_saved": saved,
         "meals_errors": errors or [],
+        "name_form": name_form or NameForm(initial={"name": user.get_full_name()}),
+        "name_saved": name_saved,
         "return_list": return_list_for(request),
         **api_context(user, new_token=new_token),
         **sign_in_context(user),
@@ -81,6 +94,28 @@ def sign_in_context(user: User) -> dict[str, Any]:
         "passkeys": Authenticator.objects.filter(user=user, type=Authenticator.Type.WEBAUTHN).order_by("pk"),
         "devices": user.device_tokens.order_by("-created_at", "-pk"),
     }
+
+
+class NameView(LoginRequiredMixin, View):
+    """Save or delete the signed-in user's optional name. An HTMX request gets back only the name form."""
+
+    def get(self, request: HttpRequest) -> HttpResponse:
+        """Lead back to the settings, for example after switching the language on the page that answered a save."""
+        return redirect(f"{reverse('mampio:settings')}#settings-account")
+
+    def post(self, request: HttpRequest) -> HttpResponse:
+        """Save the name, an empty one deletes it; one that is too long shows an error and keeps the stored name."""
+        user = signed_in_user(request)
+        form = NameForm(request.POST)
+        saved = form.is_valid()
+        if saved:
+            set_name(user, form.cleaned_data["name"])
+        # After saving, the field shows what is stored, trimmed; after an error, what the user typed.
+        context = settings_context(request, user, name_form=None if saved else form, name_saved=saved)
+        if request.headers.get("HX-Request") == "true":
+            # HTMX swaps only successful responses by default, so the form with its error comes back as 200.
+            return render(request, "mampio/settings.html#name_form", context)
+        return render(request, "mampio/settings.html", context, status=200 if saved else 422)
 
 
 class DeviceSignOutView(LoginRequiredMixin, View):
