@@ -87,6 +87,9 @@ h1, h2, .navbar-brand { color: var(--ek-sage-dark); font-family: Fraunces, Georg
 }
 .navbar .btn.is-active,
 .navbar .dropdown-toggle.show { background: var(--ek-blush); border-color: transparent; color: #8a4d55; }
+/* A long name is cut off so that the German menu stays on one line; the button's label holds all of it. */
+.account-name { max-width: 8rem; }
+@media (min-width: 1200px) { .account-name { max-width: 14rem; } }
 .navbar .dropdown-toggle::after { margin-left: .45rem; vertical-align: .2em; }
 .import-hint {
   background: var(--ek-cream);

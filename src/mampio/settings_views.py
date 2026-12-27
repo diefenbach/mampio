@@ -97,7 +97,10 @@ def sign_in_context(user: User) -> dict[str, Any]:
 
 
 class NameView(LoginRequiredMixin, View):
-    """Save or delete the signed-in user's optional name. An HTMX request gets back only the name form."""
+    """Save or delete the signed-in user's optional name.
+
+    An HTMX request gets back only the name form, after saving with the account menu's button, which shows the name.
+    """
 
     def get(self, request: HttpRequest) -> HttpResponse:
         """Lead back to the settings, for example after switching the language on the page that answered a save."""
@@ -114,7 +117,7 @@ class NameView(LoginRequiredMixin, View):
         context = settings_context(request, user, name_form=None if saved else form, name_saved=saved)
         if request.headers.get("HX-Request") == "true":
             # HTMX swaps only successful responses by default, so the form with its error comes back as 200.
-            return render(request, "mampio/settings.html#name_form", context)
+            return render(request, "mampio/settings.html#name_form", context | {"update_menu": saved})
         return render(request, "mampio/settings.html", context, status=200 if saved else 422)
 
 

@@ -809,5 +809,5 @@ class NameForm(forms.Form):
         label=_("Name"),
         required=False,
         max_length=150,  # as the column User.first_name
-        help_text=_("Optional. It tells the operator of Mampio who you are; nobody else sees it."),
+        help_text=_("Optional. It is shown in the menu instead of your email address. Only you and the operator of Mampio see it."),
     )

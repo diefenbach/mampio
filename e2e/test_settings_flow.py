@@ -103,8 +103,9 @@ def test_cards_in_a_row_are_equally_tall_with_their_actions_at_the_bottom(authen
         assert round(bottoms[0]["y"] + bottoms[0]["height"]) == round(bottoms[1]["y"] + bottoms[1]["height"])
 
 
-def test_name_is_saved_in_place_and_deleted_again(authenticated_page, live_server, user):
+def test_name_is_saved_in_place_shown_in_the_menu_and_deleted_again(authenticated_page, live_server, user):
     page = authenticated_page
+    navigation = page.get_by_role("navigation").first
     page.goto(f"{live_server.url}/settings/")
     account = page.locator("#settings-account")
     name = account.get_by_label("Name", exact=True)
@@ -118,12 +119,43 @@ def test_name_is_saved_in_place_and_deleted_again(authenticated_page, live_serve
     expect(name).to_have_value("Anna Ünal")
     expect(page).to_have_url(f"{live_server.url}/settings/")
     expect(account.get_by_role("link", name="Delete account")).to_be_visible()
+    # The menu follows without a reload and still opens.
+    menu = navigation.get_by_role("button", name="Anna Ünal", exact=True)
+    expect(menu).to_have_text("Anna Ünal")
+    expect(navigation.get_by_role("button", name=user.email, exact=True)).to_have_count(0)
+    menu.click()
+    expect(navigation.get_by_role("link", name="Help", exact=True)).to_be_visible()
+    menu.click()
+    expect(navigation.get_by_role("link", name="Help", exact=True)).to_be_hidden()
     page.reload()
     expect(name).to_have_value("Anna Ünal")
     expect(saved).to_have_count(0)
 
     name.fill("")
     account.get_by_role("button", name="Save", exact=True).click()
+    expect(navigation.get_by_role("button", name=user.email, exact=True)).to_be_visible()
     expect(saved).to_be_visible()
     user.refresh_from_db()
     assert user.get_full_name() == ""
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+@pytest.mark.parametrize("width", [390, 992, 1280])
+def test_a_very_long_name_keeps_the_header_on_one_line(authenticated_page, live_server, user, width, language):
+    page = authenticated_page
+    page.context.add_cookies([{"name": "django_language", "value": language, "url": live_server.url}])
+    page.set_viewport_size({"width": width, "height": 900})
+    page.goto(f"{live_server.url}/settings/")
+    header = page.locator("nav.navbar")
+    height = _box(header)["height"]
+    links = [_box(link)["height"] for link in header.locator("a.btn").all()]
+
+    for name in ("W" * 150, "Wolfeschlegel " * 10):
+        user.first_name = name.strip()
+        user.save()
+        page.reload()
+
+        assert _box(header)["height"] == height
+        assert [_box(link)["height"] for link in header.locator("a.btn").all()] == links
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        expect(header.get_by_role("button", name=name.strip(), exact=True)).to_be_visible()

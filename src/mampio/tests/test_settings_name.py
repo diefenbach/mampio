@@ -1,4 +1,5 @@
-"""The optional name in the account card of the settings: saving, changing and deleting it, and who may."""
+"""The optional name in the account card of the settings: saving, changing and deleting it, who may, and the
+account menu, which shows it instead of the email address."""
 
 import html
 import re
@@ -33,6 +34,15 @@ def shown_name(response) -> str:
     [field] = re.findall(r'<input[^>]* name="name"[^>]*>', response.content.decode())
     value = re.search(r' value="([^"]*)"', field)
     return html.unescape(value[1]) if value else ""
+
+
+def menu_buttons(response) -> list[tuple[str, str]]:
+    """Return the label for assistive technology and the visible text of every account menu button in the answer."""
+    buttons = re.findall(r'<button[^>]* id="account-menu-button".*?</button>', response.content.decode(), re.S)
+    return [
+        (re.search(r'aria-label="([^"]*)"', button)[1], re.search(r"<span[^>]*>(.*?)</span>", button, re.S)[1])
+        for button in buttons
+    ]
 
 
 @pytest.fixture
@@ -131,6 +141,39 @@ def test_opening_the_address_of_the_form_leads_back_to_the_settings(client, name
     assert shown_name(response) == "Kai Muster"
 
 
+def test_the_menu_of_every_page_shows_the_name_and_without_one_the_email_address(client, named):
+    recipes = reverse("mampio:recipes")
+    assert menu_buttons(client.get(recipes)) == [("Kai Muster", "Kai Muster")]
+
+    client.post(NAME, {"name": ""})
+
+    assert menu_buttons(client.get(recipes)) == [(named.email, named.email)]
+
+
+@pytest.mark.parametrize("name", ["Anna", ""])
+def test_saving_with_htmx_brings_the_new_menu_button_along(client, named, name):
+    response = client.post(NAME, {"name": name}, **HTMX)
+
+    shown = name or named.email
+    assert menu_buttons(response) == [(shown, shown)]
+    # Marked for the button in the page header; without it HTMX would put a second one in the form's place.
+    assert response.content.decode().count('hx-swap-oob="true"') == 1
+
+
+def test_a_refused_name_leaves_the_menu_alone(client, named):
+    assert menu_buttons(client.post(NAME, {"name": "x" * 151}, **HTMX)) == []
+    assert menu_buttons(client.post(NAME, {"name": "x" * 151})) == [("Kai Muster", "Kai Muster")]
+
+
+def test_the_menu_escapes_the_name(client, user):
+    client.force_login(user)
+    escaped = "&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"
+
+    saved = client.post(NAME, {"name": '"><script>alert(1)</script>'}, **HTMX)
+
+    assert menu_buttons(saved) == menu_buttons(client.get(SETTINGS)) == [(escaped, escaped)]
+
+
 @pytest.mark.usefixtures("identity_keys", "configured_providers")
 @pytest.mark.parametrize("provider", ["google", "apple"])
 @pytest.mark.parametrize("name", ["Anna", ""])
@@ -151,4 +194,7 @@ def test_the_form_explains_itself_in_german(client, user):
     with browser_language(client, "de"):
         content = client.get(SETTINGS).content.decode()
 
-    assert "Freiwillig. Damit weiß der Betreiber von Mampio, wer du bist; sonst sieht den Namen niemand." in content
+    assert (
+        "Freiwillig. Er steht im Menü statt deiner E-Mail-Adresse. Nur du und der Betreiber von Mampio sehen ihn."
+        in content
+    )

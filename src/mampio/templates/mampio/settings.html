@@ -169,6 +169,7 @@
         </div>
         {% endwith %}
       </form>
+      {% if update_menu %}{% include "mampio/components/account_button.html" with oob=True %}{% endif %}
       {% endpartialdef %}
       <div class="settings-actions">
         <form method="post" action="{% url 'account_logout' %}" data-logout>
