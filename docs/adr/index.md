@@ -31,4 +31,5 @@ implements it. See [0001](0001-record-architecture-decisions.md) for how records
 0022-api-token-stored-as-a-hash
 0023-apple-tokens-are-revoked-on-account-deletion
 0024-one-large-read-at-a-time
+0025-no-names-from-google-and-apple
 ```

@@ -1,6 +1,6 @@
 """Mampio's allauth adapters: passkeys sign in on their own and never become a second factor, a fresh sign-in counts
-as recent authentication, only the account that owns an email address is reached through it, and a first Google or
-Apple sign-in can wait in the session for the sign-up form."""
+as recent authentication, only the account that owns an email address is reached through it, a first Google or Apple
+sign-in can wait in the session for the sign-up form, and no name or picture from Google or Apple is stored."""
 
 import copy
 import time
@@ -25,6 +25,8 @@ from .email_ownership import owner_of_email
 MFA_AUTHENTICATE_STAGE = "allauth.mfa.stages.AuthenticateStage"
 # Set after a password sign-in of a user without a passkey; the next page asks the browser to save one quietly.
 PASSKEY_UPGRADE_SESSION_KEY = "passkey_upgrade"
+# What Google and Apple may tell about the person beyond the email address. Mampio needs none of it.
+NAME_CLAIMS = {"name", "given_name", "family_name", "picture"}
 
 
 def signed_in_recently(request: HttpRequest) -> bool:
@@ -82,8 +84,18 @@ class AccountAdapter(DefaultAccountAdapter):
 
 
 class SocialAccountAdapter(DefaultSocialAccountAdapter):
-    """Connects a first Google or Apple sign-in only to the account that owns its email address, and lets allauth keep
-    it in the session until the sign-up form is answered."""
+    """Connects a first Google or Apple sign-in only to the account that owns its email address, lets allauth keep
+    it in the session until the sign-up form is answered, and drops the name and picture a provider sends."""
+
+    def populate_user(self, request: HttpRequest, sociallogin: SocialLogin, data: dict[str, Any]) -> AbstractBaseUser:
+        """Take over only the email address, and drop the name and picture from the provider's stored answer.
+
+        Mampio does not ask for them, but a token from an app build before 9 may carry them all the same. Every
+        sign-in passes here before anything is saved.
+        """
+        account = sociallogin.account
+        account.extra_data = {key: value for key, value in account.extra_data.items() if key not in NAME_CLAIMS}
+        return super().populate_user(request, sociallogin, {"email": data.get("email")})
 
     def authenticate_by_email(self, sociallogin: SocialLogin) -> tuple[AbstractUser, str] | None:
         """Return the account that owns one of the provider's verified addresses, and that address.
