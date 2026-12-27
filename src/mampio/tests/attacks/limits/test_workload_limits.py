@@ -1,6 +1,7 @@
 """One account must not be able to keep the site busy: limits on the size of recipes, lists and imports, on the
-records of a user, and on how often and how many at a time the expensive work (pictures, imports, shared pages) runs."""
+records of a user, and on how often and how many at a time the expensive work (pictures, imports, shared pages, large reads) runs."""
 
+import datetime
 import fcntl
 import json
 import time
@@ -11,10 +12,14 @@ import pytest
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
+from django.db import connection
 from django.test.client import BOUNDARY, MULTIPART_CONTENT, encode_multipart
 from django.urls import reverse
+from django.utils import timezone
+from rest_framework.renderers import JSONRenderer
 from rest_framework.throttling import SimpleRateThrottle
 
+from accounts.models import DeviceToken, User
 from mampio.models import Article, MealPlanEntry, Recipe, RecipeIngredient, RecipeStep, ShoppingItem, ShoppingList
 from mampio.recipe_pdf import build_recipe_pdf
 from mampio.services import create_recipe, create_shopping_list, share_recipe
@@ -381,6 +386,120 @@ def test_shared_pages_are_limited_per_forwarded_client_ip(client, user, clock):
     assert refused.status_code == 429
     assert refused["Retry-After"] == "45"
     assert client.get(url, HTTP_X_FORWARDED_FOR="203.0.113.2").status_code == 200
+
+
+# Large reads: the work of a full sync grows with the text of the recipes
+
+
+SYNC_URL = "/api/v1/sync/changes/"
+RECIPES_URL = "/api/v1/recipes/"
+
+
+def device(user: User) -> dict[str, str]:
+    """Headers of a newly signed-in device of the user."""
+    return {"HTTP_AUTHORIZATION": f"Bearer {DeviceToken.issue(user, 'iPhone')}"}
+
+
+def large_read_lock(settings) -> Path:
+    return Path(settings.PICTURE_SLOTS_DIR) / "mampio-large-read-0.lock"
+
+
+def large_read_runs(settings) -> bool:
+    """Whether some request holds the slot, seen from another worker."""
+    with open(large_read_lock(settings), "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+    return False
+
+
+@pytest.fixture
+def other_large_read(settings) -> Iterator[None]:
+    """Hold the slot, as another worker answering a large read would."""
+    with open(large_read_lock(settings), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+
+
+@pytest.fixture
+def large_account(user) -> User:
+    """A user whose recipes have 1.2 million characters of steps, last changed 30 days ago."""
+    recipes = Recipe.objects.bulk_create([Recipe(user=user, title=f"Recipe {n}", position=n) for n in range(6)])
+    RecipeStep.objects.bulk_create([
+        RecipeStep(recipe=recipe, text="Stir the soup. " * 133, position=n) for recipe in recipes for n in range(1, 101)
+    ])
+    user.recipes.update(updated_at=timezone.now() - datetime.timedelta(days=30))
+    return user
+
+
+def days_ago(days: int) -> str:
+    return (timezone.now() - datetime.timedelta(days=days)).isoformat()
+
+
+@pytest.mark.parametrize(("url", "days"), [(SYNC_URL, None), (SYNC_URL, 60), (RECIPES_URL, None)],
+                         ids=["full sync", "sync with an old cursor", "recipe list"])
+def test_a_second_large_read_is_refused_until_the_first_is_done(client, large_account, other_large_read, url, days):
+    refused = client.get(url, {} if days is None else {"since": days_ago(days)}, **device(large_account))
+
+    assert refused.status_code == 429
+    assert refused["Retry-After"] == "10"
+    assert refused.json()["code"] == "too_many_requests"
+
+
+def test_small_reads_get_through_while_a_large_one_runs(client, large_account, other_user, other_large_read):
+    create_recipe(other_user, title="Soup", steps=steps(3))
+    small, large = device(other_user), device(large_account)
+
+    assert [recipe["title"] for recipe in client.get(SYNC_URL, **small).json()["recipes"]] == ["Soup"]
+    assert [recipe["title"] for recipe in client.get(RECIPES_URL, **small).json()] == ["Soup"]
+    # The large account itself only waits for its large reads.
+    assert client.get(SYNC_URL, {"since": days_ago(1)}, **large).json()["recipes"] == []
+    assert len(client.get(RECIPES_URL, {"summary": "true"}, **large).json()) == 6
+    assert len(client.get(RECIPES_URL, {"limit": 2}, **large).json()) == 2
+
+
+def test_an_expired_cursor_is_named_also_while_a_large_read_runs(client, large_account, other_large_read):
+    """The app drops an expired cursor only after 410; a 429 would make it send the same one again."""
+    assert client.get(SYNC_URL, {"since": days_ago(91)}, **device(large_account)).status_code == 410
+
+
+def test_a_refused_reorder_changes_nothing(api, large_account, other_large_read):
+    order = list(large_account.recipes.values_list("pk", flat=True))
+
+    assert api("post", "recipe-reorder-recipes", {"recipe_ids": order[::-1]}).status_code == 429
+
+    assert list(large_account.recipes.values_list("pk", flat=True)) == order
+
+
+@pytest.mark.parametrize("url", [SYNC_URL, RECIPES_URL])
+@pytest.mark.parametrize("fails", [False, True])
+def test_the_slot_is_held_while_recipes_are_read_and_rendered_and_free_afterwards(
+    client, settings, mocker, large_account, url, fails
+):
+    render = JSONRenderer.render
+    held = {}
+
+    def watched_query(execute, sql, params, many, context):
+        if sql.startswith(f'SELECT "{RecipeStep._meta.db_table}"."id"'):
+            held["reading the steps"] = large_read_runs(settings)
+        return execute(sql, params, many, context)
+
+    def watched(*args, **kwargs):
+        held["rendering"] = large_read_runs(settings)
+        if fails:
+            raise RuntimeError("rendering failed")
+        return render(*args, **kwargs)
+
+    mocker.patch.object(JSONRenderer, "render", watched)
+    client.raise_request_exception = False
+
+    with connection.execute_wrapper(watched_query):
+        response = client.get(url, **device(large_account))
+
+    assert response.status_code == (500 if fails else 200)
+    assert held == {"reading the steps": True, "rendering": True}
+    assert not large_read_runs(settings)
 
 
 # The records of one user

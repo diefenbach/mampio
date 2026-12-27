@@ -30,4 +30,5 @@ implements it. See [0001](0001-record-architecture-decisions.md) for how records
 0021-sentry-reports-are-scrubbed
 0022-api-token-stored-as-a-hash
 0023-apple-tokens-are-revoked-on-account-deletion
+0024-one-large-read-at-a-time
 ```

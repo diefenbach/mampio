@@ -217,7 +217,8 @@ APPLE_APP_ID = apple_app_id_from_environment()
 
 # Google AI Studio key for generated recipe pictures; empty hides the feature and the command refuses to run.
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-# Lock files that bound how many pictures the workers of one container process at a time (mampio.workload).
+# Lock files that bound how many pictures and large reads the workers of one container process at a time
+# (mampio.workload).
 PICTURE_SLOTS_DIR = tempfile.gettempdir()
 REST_FRAMEWORK = {
     # The DRF token as the standard `Authorization: Bearer <token>`; DRF's own `Token <token>` is not accepted.
