@@ -278,7 +278,8 @@ smaller read is never refused for this reason, nor is a sync with a recent `sinc
 
 **Expired cursors.** Tombstones are kept for **90 days**. A cursor older than that, or one the server cannot read,
 answers HTTP 410 with `code` `cursor_expired` (or 400 `invalid_cursor` for a malformed one): sync again without
-`since`, which returns `"full": true`.
+`since`, which returns `"full": true`. This is the normal case for a device that was away for longer than that: the
+server deletes older tombstones every night, for all users, so nothing else would tell the app what is gone.
 
 ## Sending changes
 
@@ -311,7 +312,9 @@ Idempotency-Key: 6f1c7a52-3f4e-4a51-9a0e-6d0c1b9e2a11
 {"name": "Milk", "quantity": "1 l"}
 ```
 
-- The first request with a key is carried out and its response (status and body) is stored for **30 days**.
+- The first request with a key is carried out and its response (status and body) is stored for **30 days**. After
+  that the server deletes the response, at the latest the following night, and forgets the key: the same request would
+  be carried out again.
 - A repeat with the same key, method, path and body (for a picture upload, `multipart/form-data`: the same size)
   is **not carried out again**: the server answers with the stored
   status and body and the header `Idempotent-Replayed: true`. This makes a retry after a lost response safe, also for

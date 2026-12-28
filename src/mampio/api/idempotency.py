@@ -9,13 +9,11 @@ committed in one transaction, so a request that fails or is killed leaves either
 import hashlib
 import json
 import re
-from datetime import timedelta
 from typing import Any
 
 from django.db import IntegrityError, transaction
 from django.http import HttpRequest
 from django.http.response import HttpResponseBase
-from django.utils import timezone
 from django.utils.translation import gettext as _
 from rest_framework.exceptions import APIException
 from rest_framework.permissions import SAFE_METHODS
@@ -26,10 +24,10 @@ from rest_framework.views import APIView
 
 from mampio.authentication import signed_in_user
 from mampio.models import IdempotencyRecord
+from mampio.services import expired_idempotency_records
 
 HEADER = "Idempotency-Key"
 REPLAYED_HEADER = "Idempotent-Replayed"
-RETENTION = timedelta(days=30)
 _VALID_KEY = re.compile(r"[\x21-\x7e]{1,255}")
 
 
@@ -75,7 +73,7 @@ def _begin(request: Request, key: str) -> IdempotencyRecord:
     """
     user = signed_in_user(request)
     fingerprint = _fingerprint(request)
-    user.idempotency_records.filter(created_at__lt=timezone.now() - RETENTION).delete()
+    expired_idempotency_records().filter(user=user).delete()
     # Only versions before ADR 0016 committed a key without a response; their request was killed.
     user.idempotency_records.filter(key=key, status_code__isnull=True).delete()
     try:

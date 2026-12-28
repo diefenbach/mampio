@@ -167,6 +167,16 @@ python manage.py generate_recipe_image --missing --user 1 --output /tmp/previews
 
 To roll back, run `gh workflow run deploy.yml -R diefenbach/mampio -f tag=<older-tag>`.
 
+### Nightly cleanup
+
+The server keeps the responses to the app's writes for 30 days and a note of every deleted record (type, ID and time) for 90 days ({doc}`sync`). Syncing removes a user's own expired data; for everyone who no longer uses the app, or never did, cron has to run this every night:
+
+```bash
+docker exec mampio python manage.py delete_expired_sync_data
+```
+
+It deletes the expired data of all users and prints only two counts. It may run at any time and more than once: it works in short transactions, skips what a request is deleting at that moment, and leaves everything that is not expired alone. If it was not run for a while, the next run catches up. The decision is recorded in ADR 0026.
+
 ### Logs
 
 Production logs warnings and errors from Django and the app, with traceback, to stderr. Gunicorn writes every request and its own messages to the same stream. Read both on the server with `docker logs --since 1h mampio`, and the MCP server with `docker logs mampio-mcp`. Nginx logs every request for all sites to its own container log; each line starts with the host name, so `docker logs nginx 2>&1 | grep '^app.mampio.com'` shows Mampio. Docker keeps at most 5 × 10 MB per container. `iqpp_prod/docs/deploy.md` lists the deploy and backup logs.
