@@ -1,8 +1,8 @@
 import { copyText } from "./clipboard.js";
 
 // Settings API card and help page: copy the new personal token or a connection snippet, and remember which
-// client's connection instructions were open last. The copy label swaps through CSS (data-copied on the button),
-// so the button does not change its width.
+// client's connection instructions were open last, until the browser tab is closed. The copy label swaps through
+// CSS (data-copied on the button), so the button does not change its width.
 const CLIENT_KEY = "mampio.apiClient";
 
 document.addEventListener("click", async (event) => {
@@ -19,13 +19,13 @@ document.addEventListener("click", async (event) => {
 });
 
 function restoreClient(card) {
-  const tab = card.querySelector(`[data-api-client="${localStorage.getItem(CLIENT_KEY)}"]`);
+  const tab = card.querySelector(`[data-api-client="${sessionStorage.getItem(CLIENT_KEY)}"]`);
   if (tab) globalThis.bootstrap.Tab.getOrCreateInstance(tab).show();
 }
 
 document.addEventListener("shown.bs.tab", (event) => {
   const client = event.target.dataset.apiClient;
-  if (client) localStorage.setItem(CLIENT_KEY, client);
+  if (client) sessionStorage.setItem(CLIENT_KEY, client);
 });
 
 globalThis.htmx?.onLoad((element) => {
