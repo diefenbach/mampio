@@ -40,3 +40,8 @@ bin/test    # everything CI checks
 
 Django 6.1 on Python 3.15, server-rendered templates with HTMX, Bootstrap, and PostgreSQL. Setup, production, JSON
 formats, and conventions are in the [documentation](https://docs.mampio.com); agent rules in [`AGENTS.md`](AGENTS.md).
+
+## License
+
+BSD 3-Clause, see [`LICENSE`](LICENSE). Bundled third-party files keep their own licenses, which lie next to them in
+`src/mampio/static/mampio/vendor/`.
