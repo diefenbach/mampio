@@ -296,10 +296,12 @@ function clearPrivateHistory() {
 }
 // Remove legacy snapshots on entry as well as when ending the session.
 clearPrivateHistory();
-// Until December 2026 api-token.js stored the last opened guide here for good. Removed on every page, because its
-// owner may never open the help page again.
+// Until December 2026 api-token.js stored the last opened guide here for good, and the API documentation (Swagger UI)
+// the token entered there, under "authorized". Removed on every page, because their owner may never open those two
+// again.
 try {
   localStorage.removeItem("mampio.apiClient");
+  localStorage.removeItem("authorized");
 } catch {
   // Storage may be unavailable in restricted browser profiles.
 }

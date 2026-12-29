@@ -71,3 +71,30 @@ def test_an_old_sign_in_confirms_the_password_and_then_gets_the_token(authentica
 
     page.goto(f"{live_server.url}/settings/")
     expect(card).to_contain_text("You have a token, created on")
+
+
+def test_the_api_documentation_forgets_the_token_on_a_reload(page, live_server, user):
+    key = token_for(user).key
+    page.goto(f"{live_server.url}/api/v1/")
+    page.get_by_role("button", name="Authorize", exact=True).click()
+    dialog = page.locator(".dialog-ux")
+    bearer = dialog.locator(".auth-container", has_text="Bearer")
+    bearer.get_by_role("textbox").fill(key)
+    bearer.get_by_role("button", name="Apply credentials").click()
+    expect(bearer.get_by_role("button", name="Remove authorization")).to_be_visible()
+    assert key not in page.evaluate("JSON.stringify(localStorage)")
+
+    page.reload()
+
+    page.get_by_role("button", name="Authorize", exact=True).click()
+    expect(bearer.get_by_role("button", name="Apply credentials")).to_be_visible()
+
+
+def test_a_token_the_api_documentation_stored_earlier_is_removed_on_any_page(authenticated_page, live_server):
+    page = authenticated_page
+    page.goto(f"{live_server.url}/settings/")
+    page.evaluate("""localStorage.setItem("authorized", '{"bearerAuth": {"value": "old-token"}}')""")
+
+    page.goto(f"{live_server.url}/")
+
+    page.wait_for_function("localStorage.getItem('authorized') === null", timeout=5000)
