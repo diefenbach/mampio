@@ -385,7 +385,8 @@ class Tombstone(models.Model):
     """The record of a deleted list, item, department, article, recipe or meal plan entry, for the app's change feed.
 
     Written by the post_delete signals in mampio.signals, so every way of deleting leaves one, except deleting the
-    whole account. Kept for TOMBSTONE_RETENTION in services; the change feed removes older ones (docs/sync.md).
+    whole account. Kept for TOMBSTONE_RETENTION in services; the change feed and the nightly command
+    `delete_expired_sync_data` remove older ones (docs/sync.md).
     """
 
     class Type(models.TextChoices):
@@ -415,7 +416,8 @@ class IdempotencyRecord(models.Model):
     """The first response to an API write sent with an `Idempotency-Key`, so a retry gets it again (docs/sync.md).
 
     `status_code` is empty only inside the first request's transaction. Written and read by mampio.api.idempotency;
-    records older than its RETENTION are removed when the user sends the next key.
+    records older than IDEMPOTENCY_RETENTION in services are removed when the user sends the next key and by the nightly
+    command `delete_expired_sync_data`.
     """
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="idempotency_records")

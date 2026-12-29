@@ -32,4 +32,5 @@ implements it. See [0001](0001-record-architecture-decisions.md) for how records
 0023-apple-tokens-are-revoked-on-account-deletion
 0024-one-large-read-at-a-time
 0025-no-names-from-google-and-apple
+0026-expired-sync-data-is-deleted-every-night
 ```

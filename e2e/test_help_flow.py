@@ -48,6 +48,26 @@ def test_only_one_client_is_shown_and_the_choice_is_remembered(authenticated_pag
     expect(section.get_by_role("tabpanel")).to_contain_text("codex mcp add")
 
 
+def test_the_choice_is_forgotten_with_the_browser_session(authenticated_page, live_server):
+    page = authenticated_page
+    page.goto(f"{live_server.url}/help/")
+    page.locator("#assistants").get_by_role("tab", name="Codex").click()
+    expect(page.locator("#assistants").get_by_role("tabpanel")).to_contain_text("codex mcp add")
+
+    # Local storage outlives the browser session, session storage does not.
+    assert page.evaluate("Object.values(localStorage)") == []
+
+
+def test_a_choice_stored_for_good_by_an_earlier_version_is_removed_on_any_page(authenticated_page, live_server):
+    page = authenticated_page
+    page.goto(f"{live_server.url}/settings/")
+    page.evaluate("localStorage.setItem('mampio.apiClient', 'codex')")
+
+    page.goto(f"{live_server.url}/")
+
+    page.wait_for_function("localStorage.getItem('mampio.apiClient') === null", timeout=5000)
+
+
 def test_without_a_token_the_help_page_leads_to_the_settings(authenticated_page, live_server):
     page = authenticated_page
     page.goto(f"{live_server.url}/help/")

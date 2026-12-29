@@ -1,14 +1,17 @@
-"""On PostgreSQL, with real commits: tombstones and deleting an account, and one idempotency key sent twice at once."""
+"""On PostgreSQL, with real commits: tombstones and deleting an account, one idempotency key sent twice at once, and
+deleting expired sync data while a request holds some of it."""
 
 import json
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, timedelta
 from threading import Barrier
 
 import pytest
 from django.contrib.auth import get_user_model
-from django.db import close_old_connections, connection, connections
+from django.core.management import call_command
+from django.db import close_old_connections, connection, connections, transaction
 from django.test import Client
+from django.utils import timezone
 
 from accounts.models import DeviceToken
 from mampio.models import MealPlanEntry, Tombstone
@@ -129,3 +132,26 @@ def test_a_request_whose_connection_dies_after_the_write_is_carried_out_once():
     assert retry.status_code == 200
     assert not retry.has_header("Idempotent-Replayed")
     assert shopping_list.items.get(name="Eggs").quantity == "6"
+
+
+def test_deleting_expired_sync_data_does_not_wait_for_a_request_that_holds_some_of_it():
+    """Waiting while it holds rows itself could deadlock with a request that deletes its user's expired records."""
+    postgres_only()
+    user, _list = filled_account("nightly@example.com")
+    held, free = Tombstone.objects.bulk_create(
+        Tombstone(user=user, type=Tombstone.Type.ARTICLE, object_id=number, deleted_at=timezone.now() - timedelta(days=91))
+        for number in (1, 2)
+    )
+
+    def command() -> None:
+        close_old_connections()
+        try:
+            call_command("delete_expired_sync_data")
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=1) as pool, transaction.atomic():
+        Tombstone.objects.select_for_update().get(pk=held.pk)
+        pool.submit(command).result(timeout=10)
+
+    assert Tombstone.objects.filter(pk__in=[held.pk, free.pk]).get() == held

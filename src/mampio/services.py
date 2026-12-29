@@ -53,6 +53,7 @@ from .models import (
     Article,
     Department,
     GeneratedPicture,
+    IdempotencyRecord,
     MealPlanEntry,
     Recipe,
     RecipeIngredient,
@@ -1909,6 +1910,10 @@ def export_records(
 SYNC_OVERLAP = timedelta(minutes=1)
 # Deleted records are reported for this long; an older cursor must sync everything again.
 TOMBSTONE_RETENTION = timedelta(days=90)
+# The stored response to a write with an `Idempotency-Key` is replayed for this long (mampio.api.idempotency).
+IDEMPOTENCY_RETENTION = timedelta(days=30)
+# The nightly cleanup deletes this many expired records per transaction, so its row locks are short.
+EXPIRED_BATCH = 1000
 
 TOMBSTONE_TYPES: dict[type[Model], str] = {
     ShoppingList: Tombstone.Type.SHOPPING_LIST,
@@ -1971,6 +1976,43 @@ def record_tombstone(instance: Model, origin: object = None) -> None:
     Tombstone.objects.create(user_id=user_id, type=record_type, object_id=instance.pk)
 
 
+def expired_tombstones() -> QuerySet[Tombstone]:
+    """Return the tombstones of all users that no accepted cursor needs any more.
+
+    They outlive TOMBSTONE_RETENTION by SYNC_OVERLAP, because the feed reaches that much further back than the cursor.
+    """
+    return Tombstone.objects.filter(deleted_at__lt=timezone.now() - TOMBSTONE_RETENTION - SYNC_OVERLAP)
+
+
+def expired_idempotency_records() -> QuerySet[IdempotencyRecord]:
+    """Return the stored responses of all users that are older than IDEMPOTENCY_RETENTION."""
+    return IdempotencyRecord.objects.filter(created_at__lt=timezone.now() - IDEMPOTENCY_RETENTION)
+
+
+def _delete_in_batches(expired: QuerySet[Any]) -> int:
+    """Delete the records in short transactions of EXPIRED_BATCH and return how many there were.
+
+    Records locked by a request are skipped: that request is deleting them itself. Waiting for it while holding other
+    records could deadlock with it.
+    """
+    total = 0
+    while True:
+        with transaction.atomic():
+            batch = list(expired.select_for_update(skip_locked=True).values_list("pk", flat=True)[:EXPIRED_BATCH])
+            expired.filter(pk__in=batch).delete()
+        total += len(batch)
+        if len(batch) < EXPIRED_BATCH:
+            return total
+
+
+def delete_expired_sync_data() -> tuple[int, int]:
+    """Delete the expired sync data of all users; return the number of stored responses and of tombstones.
+
+    For the nightly command, not for a request: unlike the rest of this module it is not bound to one user.
+    """
+    return _delete_in_batches(expired_idempotency_records()), _delete_in_batches(expired_tombstones())
+
+
 def touch_department_references(department: Department, origin: object = None) -> None:
     """Mark the items and articles of a department that is being deleted as changed for the change feed."""
     if _deletes_the_account(origin):
@@ -2030,12 +2072,12 @@ def sync_changes(
 ) -> SyncChangesData:
     """Return the user's records changed since the cursor `since` (all of them for None) and the deletions since.
 
-    Removes the user's tombstones older than TOMBSTONE_RETENTION. Raises CursorExpiredError for a cursor older than
-    that. `absolute_url` turns stored image paths into full URLs.
+    Removes the user's expired tombstones. Raises CursorExpiredError for a cursor older than TOMBSTONE_RETENTION.
+    `absolute_url` turns stored image paths into full URLs.
     """
     now = timezone.now()
     threshold = _sync_threshold(since)
-    user.tombstones.filter(deleted_at__lt=now - TOMBSTONE_RETENTION).delete()
+    expired_tombstones().filter(user=user).delete()
     lists = _changed_since(user.shopping_lists.all(), threshold)
     items = _changed_since(
         ShoppingItem.objects.filter(shopping_list__user=user).select_related("department"), threshold
