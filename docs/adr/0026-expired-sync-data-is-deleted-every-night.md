@@ -1,7 +1,7 @@
 # 0026. Expired sync data is deleted every night
 
-**Status:** Proposed, 2026-12-28. Once accepted, it supersedes the part of [0012](0012-native-app-sync-and-device-tokens.md)
-that leaves the cleanup to the feed and to the next write. The retention periods of 0012 and
+**Status:** Accepted, 2026-12-29. Supersedes the part of [0012](0012-native-app-sync-and-device-tokens.md) that leaves
+the cleanup to the feed and to the next write. The retention periods of 0012 and
 [0016](0016-idempotency-in-one-transaction-and-owner-lock.md) stay.
 
 ## Context
