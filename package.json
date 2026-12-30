@@ -15,12 +15,12 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@fontsource-variable/fraunces": "5.3.2",
-    "@fontsource-variable/nunito": "5.3.1",
+    "@fontsource-variable/fraunces": "6.0.0",
+    "@fontsource-variable/nunito": "6.0.0",
     "bootstrap": "5.3.9",
     "bootstrap-icons": "1.13.2",
     "eslint": "10.17.0",
-    "globals": "17.15.0",
+    "globals": "17.15.1",
     "htmx.org": "2.0.11",
     "prettier": "3.10.3",
     "sortablejs": "1.15.7"
